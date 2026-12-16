@@ -1,0 +1,236 @@
+# PlanMi
+
+**Diş poliklinikleri için online randevu ve klinik tanıtım platformu.** Bir Devora Yazılım Ltd. Şti. ürünüdür.
+
+> Durum: **Faz 1, 1. aşama tamamlandı** (altyapı, kimlik doğrulama, roller, süper admin, audit log).
+> Sıradaki aşama: randevu motoru. Kilometre taşları için [CLAUDE.md](CLAUDE.md) dosyasına bakın.
+
+---
+
+## İçindekiler
+1. [Mimari](#mimari)
+2. [Lokal kurulum (Windows + VS Code)](#lokal-kurulum-windows--vs-code)
+3. [Ortam değişkenleri](#ortam-değişkenleri)
+4. [Testler](#testler)
+5. [Azure'a deploy](#azurea-deploy)
+6. [Başka bir sağlayıcıya taşıma](#başka-bir-sağlayıcıya-taşıma)
+7. [Güvenlik ve KVKK notları](#güvenlik-ve-kvkk-notları)
+
+---
+
+## Mimari
+
+| Katman | Teknoloji | Canlı ortam (başlangıç) |
+|---|---|---|
+| Frontend | React + Vite + TypeScript, react-i18next (TR/EN) | Azure Static Web Apps |
+| API | ASP.NET Core Web API (.NET 10 LTS), EF Core | Azure App Service (F1 → B1) |
+| Veritabanı | SQL Server | Azure SQL Database (ücretsiz teklif) |
+| Zamanlanmış işler | `PlanMi.Jobs` kütüphanesi + Azure Functions (Timer) | Azure Functions *(4. aşama)* |
+| Dosyalar | `IFileStorage` | Azure Blob Storage |
+| E-posta | `INotificationSender` → SMTP (MailKit) | Brevo ücretsiz katman |
+| Yapay zekâ | `IAiProvider` → Groq, yedek olarak Gemini | *(3. aşama)* |
+
+```
+backend/
+  src/PlanMi.Domain          entity'ler, enum'lar
+  src/PlanMi.Application     iş kuralları, servisler, arayüzler (Azure'dan bağımsız)
+  src/PlanMi.Infrastructure  EF Core, SMTP, Blob/LocalDisk, AI sağlayıcıları
+  src/PlanMi.Jobs            bildirim/KVKK işleri (tetikleyiciden bağımsız)
+  src/PlanMi.Api             HTTP katmanı, JWT, rate limit
+  tests/                     birim + entegrasyon (Testcontainers) testleri
+frontend/                    React uygulaması
+docker-compose.yml           lokal ortam: API + SQL Server + frontend + Mailpit
+```
+
+**Önemli tasarım kararları**
+- **Tenant izolasyonu:** Klinik verisi içeren her tablo `ClinicId` taşır ve EF Core global query filter ile otomatik olarak filtrelenir. `ClinicId` her zaman JWT'den okunur, istemci gönderemez. Başka bir kliniğe veri yazma girişimi DbContext seviyesinde engellenir.
+- **Süper admin klinik erişimi:** Süper admin bir kliniği varsayılan olarak salt okunur görüntüler. Düzenleme modu için gerekçe girmesi zorunludur. Bu oturumda yapılan her istek, okuma istekleri de dahil, `AuditLogs` tablosuna yazılır.
+- **API mobil uygulamaya hazır:** REST + JSON + Bearer token kullanılır. Cookie veya tarayıcıya özel bir mekanizma yoktur.
+
+---
+
+## Lokal kurulum (Windows + VS Code)
+
+### Gereksinimler
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js 22 LTS](https://nodejs.org/)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (SQL Server ve Mailpit için)
+- VS Code eklentileri: C# Dev Kit, ESLint/Oxc (isteğe bağlı)
+
+### 1) Ortam değişkenleri
+```powershell
+copy .env.example .env
+```
+`.env` içinde en azından `Jwt__SigningKey` değerini değiştirin. Rastgele bir anahtarı şöyle üretebilirsiniz:
+```powershell
+[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))
+```
+
+### 2a) Her şeyi Docker ile çalıştırmak
+```powershell
+docker compose up --build
+```
+- Web: http://localhost:5173
+- API: http://localhost:5080 (sağlık kontrolü için `/health`)
+- Mailpit (gönderilen e-postalar): http://localhost:8025
+
+### 2b) Geliştirme modu (hot reload)
+```powershell
+docker compose up -d sqlserver mailpit
+dotnet run --project backend/src/PlanMi.Api
+```
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+API ilk açılışta migration'ları uygular. Veritabanında hiç süper admin yoksa `.env` dosyasındaki `Seed__SuperAdmin*` değerleriyle ilk süper admini oluşturur (varsayılan: `admin@planmi.local` / `ChangeMe!12345`).
+
+### Deneme senaryosu
+1. `admin@planmi.local` ile giriş yapın, ardından **Klinikler → Yeni klinik** ile bir klinik oluşturun.
+2. Mailpit'te (http://localhost:8025) yöneticiye giden davet e-postasını açın, bağlantıdan şifre belirleyin.
+3. Klinik yöneticisi olarak giriş yapın ve **Personel** sayfasından hekim ya da sekreter ekleyin.
+4. Süper admin olarak **Paneli görüntüle**'ye basın, salt okunur modda değişiklik yapamadığınızı görün. Ardından **Denetim kayıtları**'nı kontrol edin.
+
+### Migration oluşturma
+```powershell
+dotnet tool install -g dotnet-ef --version 10.0.16
+dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Infrastructure -o Persistence/Migrations
+```
+
+---
+
+## Ortam değişkenleri
+
+Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç içe ayarları `__` ile ayırır (`Jwt__SigningKey` → `Jwt:SigningKey`).
+
+| Değişken | Açıklama |
+|---|---|
+| `ConnectionStrings__Default` | SQL Server bağlantı dizesi |
+| `Jwt__SigningKey` | **Gizli.** En az 32 karakter |
+| `Jwt__Issuer`, `Jwt__Audience`, `Jwt__AccessTokenMinutes`, `Jwt__RefreshTokenDays`, `Jwt__ViewSessionMinutes` | Token ayarları |
+| `Cors__AllowedOrigins` | Virgülle ayrılmış izinli frontend adresleri |
+| `App__PublicWebUrl` | E-posta linklerinin işaret edeceği frontend adresi |
+| `Seed__SuperAdminEmail/Password/Name` | Yalnızca DB'de süper admin yoksa kullanılır |
+| `Email__Smtp__Host/Port/UseStartTls/Username/Password`, `Email__FromAddress`, `Email__FromName` | SMTP ayarları |
+| `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
+| `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
+| `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
+| `Ai__Groq__ApiKey`, `Ai__Gemini__ApiKey` (+ `__Model`) | **Gizli.** Yalnızca backend'de tutulur *(3. aşama)* |
+| `Database__MigrateOnStartup` | `true` (varsayılan): açılışta migration uygulanır |
+| `ForwardedHeaders__Enabled` | Reverse proxy arkasında `true` yapılır (gerçek istemci IP'si için) |
+| `RateLimits__AuthPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 60) |
+| `VITE_API_BASE_URL` | Frontend build'ine gömülen API adresi (gizli bilgi değildir) |
+
+> `.env` dosyası `.gitignore` içindedir ve **asla commit edilmez**. Canlı ortamda bu değerler platformun ayar ekranından girilir.
+
+---
+
+## Testler
+
+```powershell
+dotnet test backend/PlanMi.slnx      # Docker çalışıyor olmalı (entegrasyon testleri SQL Server container açar)
+cd frontend; npm run i18n:check; npm run lint; npm run build
+```
+- **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları.
+- **Entegrasyon testleri** (gerçek SQL Server):
+  - Rol bazlı erişim ve klinikler arası izolasyon
+  - Hesap kilitleme
+  - Refresh token rotasyonu ve yeniden kullanım tespiti
+  - Şifre sıfırlama tokenının tek kullanımlık olması
+  - Askıya alınan kliniğin kullanıcılarının giriş yapamaması
+  - Süper admin görüntüleme oturumu (salt okunur / düzenleme) ve audit kayıtları
+
+---
+
+## Azure'a deploy
+
+Önerilen kaynak grubu: `rg-planmi-prod`, bölge: **West Europe** veya **Germany West Central**. Kaynakların hepsi aynı bölgede olmalı.
+
+### 1) Azure SQL Database
+1. Azure Portal → **SQL databases → Create**. Yeni bir sunucu oluşturun ve kimlik doğrulama olarak *SQL authentication* seçin.
+2. "Apply free offer" seçeneğini işaretleyin (ücretsiz teklif; aylık vCore saniyesi sınırı vardır).
+3. **Networking:** "Allow Azure services and resources to access this server" seçeneğini açın.
+4. Bağlantı dizesini (ADO.NET) kopyalayın. Bu değer App Service'te `ConnectionStrings__Default` olarak kullanılacak.
+
+### 2) Azure Blob Storage
+1. **Storage accounts → Create** (Standard, LRS).
+2. **Configuration** bölümünde "Allow Blob anonymous access" seçeneğini açın. Logo, hekim fotoğrafı ve galeri gibi herkese açık görseller için gereklidir. Hasta verisi blob'a yazılmaz.
+3. **Access keys** bölümünden bağlantı dizesini kopyalayın. App Service ayarları:
+   - `Storage__Provider=AzureBlob`
+   - `Storage__AzureBlob__ConnectionString=...`
+   - `Storage__AzureBlob__Container=planmi-public`
+
+### 3) Azure App Service (API)
+1. **App Services → Create → Web App:** Publish: *Code*, Runtime: *.NET 10 (LTS)*, OS: *Linux*, Plan: **F1 (Free)**.
+2. **Settings → Environment variables** bölümüne `.env.example`'daki backend değişkenlerini girin. Ek olarak:
+   - `ASPNETCORE_ENVIRONMENT=Production`
+   - `ForwardedHeaders__Enabled=true`
+   - `Cors__AllowedOrigins=https://<static-web-app-adresi>`
+   - `App__PublicWebUrl=https://<static-web-app-adresi>`
+3. **Deployment:** Overview → *Download publish profile*. GitHub'da:
+   - Secret: `AZURE_WEBAPP_PUBLISH_PROFILE` (dosyanın içeriği)
+   - Variable: `AZURE_WEBAPP_NAME` (uygulamanın adı)
+4. `main` dalına push yapıldığında `.github/workflows/backend.yml` testleri çalıştırır ve API'yi deploy eder.
+
+> F1 planının günlük CPU kotası vardır ve "Always On" özelliği yoktur, bu yüzden ilk istek yavaş gelebilir (cold start). Gerçek kullanıma geçerken plan **B1**'e yükseltilmelidir. Kodda değişiklik gerekmez.
+
+### 4) Azure Static Web Apps (frontend)
+1. **Static Web Apps → Create**, Plan: *Free*, Deployment source: *Other*. Workflow'u kendimiz yönetiyoruz.
+2. **Manage deployment token** ile token'ı kopyalayıp GitHub'a ekleyin:
+   - Secret: `AZURE_STATIC_WEB_APPS_API_TOKEN`
+   - Variable: `API_BASE_URL=https://<app-service-adı>.azurewebsites.net`
+3. `main` dalına push yapıldığında `.github/workflows/frontend.yml` önce i18n kontrolü, lint ve build adımlarını çalıştırır, sonra deploy eder.
+4. SPA yönlendirmesi ve güvenlik başlıkları `frontend/public/staticwebapp.config.json` dosyasında. Static Web Apps'in yerleşik auth özelliği **kullanılmıyor**.
+
+### 5) E-posta (Brevo)
+1. [Brevo](https://www.brevo.com) hesabı açın ve gönderici alan adınızı doğrulayın (SPF/DKIM kayıtları).
+2. **SMTP & API → SMTP** sayfasından kullanıcı adı ve SMTP anahtarını alın. App Service ayarları:
+   - `Email__Smtp__Host=smtp-relay.brevo.com`
+   - `Email__Smtp__Port=587`
+   - `Email__Smtp__UseStartTls=true`
+   - `Email__Smtp__Username=...`, `Email__Smtp__Password=...`
+   - `Email__FromAddress=no-reply@<alanadınız>`
+3. Ücretsiz katmanın güncel günlük gönderim limitini Brevo'nun fiyat sayfasından kontrol edin.
+
+### 6) Azure Functions (zamanlanmış bildirimler)
+*4. aşamada eklenecek.* İş mantığı `PlanMi.Jobs` kütüphanesinde olacak; Function yalnızca Timer Trigger ile bu kütüphaneyi tetikleyecek.
+
+---
+
+## Başka bir sağlayıcıya taşıma
+
+PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a özel kod yalnızca şu implementasyonlarda bulunur:
+
+| Arayüz | Azure implementasyonu | Alternatif |
+|---|---|---|
+| `IFileStorage` | `AzureBlobFileStorage` | `LocalDiskFileStorage` (hazır). S3/MinIO için yeni bir sınıf yazıp `Storage__Provider` ile seçin |
+| `INotificationSender` | — (zaten SMTP) | Herhangi bir SMTP sunucusu; ileride SMS için yeni bir sınıf |
+| Zamanlanmış işler | Azure Functions Timer | Aynı `PlanMi.Jobs` kodu bir .NET `BackgroundService`, Hangfire veya cron ile çalıştırılabilir *(4. aşama)* |
+
+### Adım adım (ör. Hetzner / DigitalOcean / Türkiye'de bir VPS, Docker ile)
+1. **Veritabanını taşıyın:** Azure SQL'den bir `.bacpac` dışa aktarın (Portal → Export) ve hedef SQL Server'a içe aktarın (`SqlPackage /Action:Import`). Alternatif olarak boş bir SQL Server'da uygulamayı başlatın; migration'lar şemayı kendisi kurar, ardından veriyi taşırsınız.
+2. **Sunucuyu hazırlayın:** Docker ve Docker Compose kurun. Repoyu klonlayın.
+3. **`.env` dosyasını oluşturun.** Şunları değiştirin:
+   - `ConnectionStrings__Default` → yeni SQL Server
+   - `Storage__Provider=LocalDisk` (veya S3 implementasyonu) ve `Storage__LocalDisk__PublicBaseUrl=https://api.<alanadı>/files`
+   - `Cors__AllowedOrigins`, `App__PublicWebUrl` → yeni alan adları
+   - `ForwardedHeaders__Enabled=true` (nginx veya Caddy arkasında)
+   - SMTP, JWT ve AI anahtarlarını aynen taşıyın
+4. **Mevcut blob dosyalarını kopyalayın:** `azcopy copy` ile yeni depolamaya aktarın ve veritabanındaki URL alanlarını yeni adrese güncelleyin.
+5. **Çalıştırın:** `docker compose up -d --build`. Canlı ortamda SQL Server'ı ayrı veya yönetilen bir servis olarak kullanmanız önerilir; compose dosyasındaki `sqlserver` ve `mailpit` servislerini çıkarın.
+6. **TLS:** Önüne Caddy veya nginx + Let's Encrypt koyun.
+7. **CI/CD:** `backend.yml` ve `frontend.yml` dosyalarındaki `deploy` işlerini hedef platforma göre değiştirin. Örneğin imajı GHCR'a push edip sunucuda `docker compose pull && up -d` çalıştırın.
+
+---
+
+## Güvenlik ve KVKK notları
+- **Şifreler:** ASP.NET Identity `PasswordHasher` (PBKDF2) ile hash'lenir. Politika: en az 10 karakter, harf ve rakam. 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.
+- **Token'lar:** Access token 15 dakika geçerlidir ve tarayıcıda yalnızca bellekte tutulur. Refresh token her kullanımda yenilenir; daha önce kullanılmış bir refresh token tekrar gelirse kullanıcının tüm oturumları kapatılır. Refresh token tarayıcıda `localStorage`'da tutulur. Bu, frontend ve API farklı alan adlarında çalıştığı için seçilmiş pratik bir çözümdür ve XSS riskine karşı hassastır. Canlıya özel alan adıyla geçildiğinde httpOnly cookie'ye geçiş değerlendirilecek.
+- **Veritabanındaki token'lar:** Şifre sıfırlama ve diğer tüm link token'ları veritabanında yalnızca SHA-256 hash'i olarak saklanır.
+- **Audit log:** Süper adminin tüm değiştirici işlemleri ve klinik paneline her erişimi; ayrıca giriş, şifre değişikliği ve personel değişiklikleri.
+- **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
+- **CORS:** Yalnızca `Cors__AllowedOrigins` içindeki adreslere açıktır.
+- **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek.
+- **Fontlar:** Yerelden sunulur. Google Fonts kullanılmaz, böylece kullanıcı IP'si üçüncü tarafa gitmez.
+- **Veritabanı:** Tüm metin alanları NVARCHAR'dır (Türkçe karakter desteği).

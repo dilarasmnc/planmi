@@ -1,5 +1,6 @@
 # PlanMi API — herhangi bir Docker ortamında çalışır (Azure App Service, AWS, Hetzner...)
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 WORKDIR /src
 COPY Directory.Build.props PlanMi.slnx ./
 COPY src/ src/

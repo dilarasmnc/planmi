@@ -98,5 +98,10 @@ docker compose up -d sqlserver mailpit        # bağımlılıklar
 dotnet run --project backend/src/PlanMi.Api   # API (http://localhost:5080)
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
-dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Api
+dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Infrastructure -o Persistence/Migrations
 ```
+
+## Durum
+- [x] 1. aşama: altyapı, JWT auth (dönen refresh token, hesap kilidi), roller, süper admin + görüntüleme oturumu,
+      audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 19 birim + 25 entegrasyon.
+- [ ] 2. aşama: randevu motoru

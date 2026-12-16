@@ -1,0 +1,44 @@
+name: Frontend (Web)
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+  pull_request:
+    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run i18n:check
+      - run: npm run lint
+      - run: npm run build
+        env:
+          # Public API adresi (gizli değil). Repo değişkeni olarak tanımlanır.
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: frontend/dist }
+
+  deploy:
+    # Static Web Apps token'ı (secret) tanımlanana kadar atlanır.
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.API_BASE_URL != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web-dist, path: dist }
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          skip_app_build: true
+          skip_api_build: true
