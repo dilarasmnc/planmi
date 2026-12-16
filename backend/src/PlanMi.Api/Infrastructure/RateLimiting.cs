@@ -8,8 +8,10 @@ public static class RateLimitPolicies
     public const string Auth = "auth";
     public const string Public = "public";
 
-    public static IServiceCollection AddPlanMiRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddPlanMiRateLimiting(this IServiceCollection services, IConfiguration config)
     {
+        var authLimit = config.GetValue("RateLimits:AuthPerMinute", 10);
+        var publicLimit = config.GetValue("RateLimits:PublicPerMinute", 60);
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -18,11 +20,11 @@ public static class RateLimitPolicies
 
             // Giriş/şifre sıfırlama: IP başına dakikada 10 istek (kaba kuvvete karşı; hesap kilidi ayrıca var).
             o.AddPolicy(Auth, ctx => RateLimitPartition.GetFixedWindowLimiter(Ip(ctx),
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = authLimit, Window = TimeSpan.FromMinutes(1) }));
 
             // Herkese açık uçlar: IP başına dakikada 60 istek.
             o.AddPolicy(Public, ctx => RateLimitPartition.GetFixedWindowLimiter(Ip(ctx),
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = publicLimit, Window = TimeSpan.FromMinutes(1) }));
         });
         return services;
     }

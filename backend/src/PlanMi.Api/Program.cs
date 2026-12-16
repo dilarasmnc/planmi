@@ -16,7 +16,7 @@ var config = builder.Configuration;
 builder.Services.AddApplication(config);
 builder.Services.AddInfrastructure(config);
 builder.Services.AddPlanMiAuth(config);
-builder.Services.AddPlanMiRateLimiting();
+builder.Services.AddPlanMiRateLimiting(config);
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
