@@ -63,6 +63,11 @@ public sealed class SuperAdminService(
         var admin = await NewUserAsync(clinic.Id, req.AdminFullName, req.AdminEmail, UserRole.ClinicAdmin, req.AdminLanguage, ct);
         db.Clinics.Add(clinic);
         db.Users.Add(admin);
+        // Klinik verisi (IClinicScoped) platform bağlamında yazılıyor: bilinçli olarak tenant koruması kapatılır.
+        db.DisableTenantGuard();
+        db.TreatmentTypes.AddRange(Clinics.ClinicDefaults.TreatmentTypes(clinic.Id));
+        db.Units.Add(Clinics.ClinicDefaults.FirstUnit(clinic.Id));
+        db.ClinicOpeningHours.AddRange(Clinics.ClinicDefaults.OpeningHours(clinic.Id));
         audit.Add("admin.clinic.create", nameof(Clinic), clinic.Id.ToString(), new { clinic.Name, clinic.Slug, adminEmail = admin.Email }, clinic.Id);
         await db.SaveChangesAsync(ct);
 

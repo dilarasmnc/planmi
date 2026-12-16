@@ -76,6 +76,34 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.BreakTime", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DentistId", "DayOfWeek");
+
+                    b.ToTable("BreakTimes");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.Clinic", b =>
                 {
                     b.Property<Guid>("Id")
@@ -177,6 +205,112 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("Clinics");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicOpeningHour", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly?>("Close")
+                        .HasColumnType("time");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("bit");
+
+                    b.Property<TimeOnly?>("Open")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("ClinicId", "DayOfWeek")
+                        .IsUnique();
+
+                    b.ToTable("ClinicOpeningHours");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ExperienceYears")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsBookableOnline")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsVisibleOnPage")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(50)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("Dentists");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.DentistTreatmentType", b =>
+                {
+                    b.Property<Guid>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TreatmentTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("DentistId", "TreatmentTypeId");
+
+                    b.HasIndex("TreatmentTypeId");
+
+                    b.ToTable("DentistTreatmentTypes");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.PasswordResetToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -251,6 +385,182 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.ReservedBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("DentistId", "StartUtc");
+
+                    b.ToTable("ReservedBlocks");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TimeOff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("DentistId");
+
+                    b.HasIndex("ClinicId", "StartUtc", "EndUtc");
+
+                    b.ToTable("TimeOffs");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DefaultSessionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DefaultSessionIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsEmergencyType")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsMultiSession")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsOnlineBookable")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.ToTable("TreatmentTypes");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentTypeUnit", b =>
+                {
+                    b.Property<Guid>("TreatmentTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TreatmentTypeId", "UnitId");
+
+                    b.HasIndex("UnitId");
+
+                    b.ToTable("TreatmentTypeUnits");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Unit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.ToTable("Units");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -318,6 +628,169 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.WorkingHour", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DentistId", "DayOfWeek");
+
+                    b.ToTable("WorkingHours");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.BreakTime", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany("Breaks")
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicOpeningHour", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Bio", b1 =>
+                        {
+                            b1.Property<Guid>("DentistId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("Bio_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("Bio_Tr");
+
+                            b1.HasKey("DentistId");
+
+                            b1.ToTable("Dentists");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DentistId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Education", b1 =>
+                        {
+                            b1.Property<Guid>("DentistId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(1000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(1000)")
+                                .HasColumnName("Education_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(1000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(1000)")
+                                .HasColumnName("Education_Tr");
+
+                            b1.HasKey("DentistId");
+
+                            b1.ToTable("Dentists");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DentistId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Specialty", b1 =>
+                        {
+                            b1.Property<Guid>("DentistId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(200)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("Specialty_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(200)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("Specialty_Tr");
+
+                            b1.HasKey("DentistId");
+
+                            b1.ToTable("Dentists");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DentistId");
+                        });
+
+                    b.Navigation("Bio")
+                        .IsRequired();
+
+                    b.Navigation("Education")
+                        .IsRequired();
+
+                    b.Navigation("Specialty")
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.DentistTreatmentType", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany("TreatmentTypes")
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.TreatmentType", "TreatmentType")
+                        .WithMany()
+                        .HasForeignKey("TreatmentTypeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("TreatmentType");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.PasswordResetToken", b =>
                 {
                     b.HasOne("PlanMi.Domain.Entities.User", "User")
@@ -340,6 +813,129 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.ReservedBlock", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany()
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TimeOff", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany()
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Description", b1 =>
+                        {
+                            b1.Property<Guid>("TreatmentTypeId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("Description_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("Description_Tr");
+
+                            b1.HasKey("TreatmentTypeId");
+
+                            b1.ToTable("TreatmentTypes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TreatmentTypeId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Name", b1 =>
+                        {
+                            b1.Property<Guid>("TreatmentTypeId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(150)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(150)")
+                                .HasColumnName("Name_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(150)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(150)")
+                                .HasColumnName("Name_Tr");
+
+                            b1.HasKey("TreatmentTypeId");
+
+                            b1.ToTable("TreatmentTypes");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TreatmentTypeId");
+                        });
+
+                    b.Navigation("Description")
+                        .IsRequired();
+
+                    b.Navigation("Name")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentTypeUnit", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.TreatmentType", null)
+                        .WithMany("AllowedUnits")
+                        .HasForeignKey("TreatmentTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Unit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Unit", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.User", b =>
                 {
                     b.HasOne("PlanMi.Domain.Entities.Clinic", "Clinic")
@@ -350,9 +946,32 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Navigation("Clinic");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.WorkingHour", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany("WorkingHours")
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.Clinic", b =>
                 {
                     b.Navigation("Users");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>
+                {
+                    b.Navigation("Breaks");
+
+                    b.Navigation("TreatmentTypes");
+
+                    b.Navigation("WorkingHours");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>
+                {
+                    b.Navigation("AllowedUnits");
                 });
 #pragma warning restore 612, 618
         }

@@ -16,6 +16,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Dentist> Dentists => Set<Dentist>();
+    public DbSet<TreatmentType> TreatmentTypes => Set<TreatmentType>();
+    public DbSet<DentistTreatmentType> DentistTreatmentTypes => Set<DentistTreatmentType>();
+    public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<TreatmentTypeUnit> TreatmentTypeUnits => Set<TreatmentTypeUnit>();
+    public DbSet<WorkingHour> WorkingHours => Set<WorkingHour>();
+    public DbSet<BreakTime> BreakTimes => Set<BreakTime>();
+    public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
+    public DbSet<ReservedBlock> ReservedBlocks => Set<ReservedBlock>();
+    public DbSet<ClinicOpeningHour> ClinicOpeningHours => Set<ClinicOpeningHour>();
 
     /// <summary>
     /// Global query filter bu değeri kullanır. Klinik bağlamı yoksa Guid.Empty → hiçbir klinik verisi dönmez
@@ -28,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     /// tenant korumasını kapatır. Okumada ayrıca IgnoreQueryFilters() gerekir.
     /// </summary>
     public bool TenantGuardDisabled { get; set; }
+
+    public void DisableTenantGuard() => TenantGuardDisabled = true;
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {

@@ -1,18 +1,55 @@
 {
-  "app": { "name": "PlanMi", "tagline": "Easy online booking for dental clinics" },
-  "common": {
-    "save": "Save", "cancel": "Cancel", "close": "Close", "edit": "Edit", "create": "Create",
-    "search": "Search", "loading": "Loading…", "actions": "Actions", "yes": "Yes", "no": "No",
-    "previous": "Previous", "next": "Next", "page": "Page {{page}} / {{total}}", "empty": "No records found.",
-    "language": "Language", "all": "All", "active": "Active", "inactive": "Inactive", "never": "Never",
-    "confirm": "Confirm", "details": "Details", "saved": "Saved."
+  "app": {
+    "name": "PlanMi",
+    "tagline": "Easy online booking for dental clinics"
   },
-  "languages": { "Tr": "Türkçe", "En": "English" },
-  "roles": { "SuperAdmin": "Super admin", "ClinicAdmin": "Clinic manager", "Dentist": "Dentist", "Receptionist": "Receptionist" },
-  "clinicStatus": { "Active": "Active", "Suspended": "Suspended" },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "edit": "Edit",
+    "create": "Create",
+    "search": "Search",
+    "loading": "Loading…",
+    "actions": "Actions",
+    "yes": "Yes",
+    "no": "No",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} / {{total}}",
+    "empty": "No records found.",
+    "language": "Language",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "never": "Never",
+    "confirm": "Confirm",
+    "details": "Details",
+    "saved": "Saved."
+  },
+  "languages": {
+    "Tr": "Türkçe",
+    "En": "English"
+  },
+  "roles": {
+    "SuperAdmin": "Super admin",
+    "ClinicAdmin": "Clinic manager",
+    "Dentist": "Dentist",
+    "Receptionist": "Receptionist"
+  },
+  "clinicStatus": {
+    "Active": "Active",
+    "Suspended": "Suspended"
+  },
   "nav": {
-    "dashboard": "Overview", "clinics": "Clinics", "users": "Users", "auditLogs": "Audit logs",
-    "staff": "Staff", "logout": "Log out", "login": "Log in", "menu": "Menu"
+    "dashboard": "Overview",
+    "clinics": "Clinics",
+    "users": "Users",
+    "auditLogs": "Audit logs",
+    "staff": "Staff",
+    "logout": "Log out",
+    "login": "Log in",
+    "menu": "Menu"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -20,80 +57,173 @@
     "staffLogin": "Clinic login"
   },
   "auth": {
-    "loginTitle": "Sign in to the panel", "email": "Email", "password": "Password", "submit": "Sign in",
-    "forgot": "Forgot password", "forgotTitle": "Reset password",
+    "loginTitle": "Sign in to the panel",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "forgot": "Forgot password",
+    "forgotTitle": "Reset password",
     "forgotHelp": "Enter your email address. If an account exists, we will send you a reset link.",
     "forgotSent": "If an account exists for this address, a reset link has been sent. Please check your email.",
-    "sendLink": "Send link", "backToLogin": "Back to sign in",
-    "resetTitle": "Set a new password", "newPassword": "New password", "newPasswordRepeat": "New password (again)",
+    "sendLink": "Send link",
+    "backToLogin": "Back to sign in",
+    "resetTitle": "Set a new password",
+    "newPassword": "New password",
+    "newPasswordRepeat": "New password (again)",
     "passwordRule": "At least 10 characters, including at least one letter and one digit.",
-    "passwordMismatch": "Passwords do not match.", "resetDone": "Your password has been updated. You can sign in now.",
+    "passwordMismatch": "Passwords do not match.",
+    "resetDone": "Your password has been updated. You can sign in now.",
     "missingToken": "Invalid link. Please use the link in the email.",
     "welcome": "Welcome, {{name}}"
   },
   "viewSession": {
     "readonlyBanner": "You are viewing {{clinic}} in READ-ONLY mode. All access is recorded in the audit log.",
     "editBanner": "You are in EDIT MODE for {{clinic}}. All actions are recorded in the audit log.",
-    "exit": "End viewing", "open": "View panel", "title": "View clinic panel",
-    "editMode": "Edit mode (reason required)", "reason": "Reason",
+    "exit": "End viewing",
+    "open": "View panel",
+    "title": "View clinic panel",
+    "editMode": "Edit mode (reason required)",
+    "reason": "Reason",
     "reasonHelp": "At least 10 characters, e.g. \"Support ticket #123: staff invitation issue\"",
     "start": "Start"
   },
   "admin": {
-    "clinicsTitle": "Clinics", "newClinic": "New clinic", "clinicName": "Clinic name", "slug": "Page address (slug)",
+    "clinicsTitle": "Clinics",
+    "newClinic": "New clinic",
+    "clinicName": "Clinic name",
+    "slug": "Page address (slug)",
     "slugHelp": "Lowercase letters, digits and hyphens, e.g. sample-dental → planmi.com/klinik/sample-dental",
-    "phone": "Phone", "clinicEmail": "Clinic email", "address": "Address", "city": "City", "district": "District",
-    "adminSection": "Clinic manager", "adminName": "Full name", "adminEmail": "Email",
+    "phone": "Phone",
+    "clinicEmail": "Clinic email",
+    "address": "Address",
+    "city": "City",
+    "district": "District",
+    "adminSection": "Clinic manager",
+    "adminName": "Full name",
+    "adminEmail": "Email",
     "invitationInfo": "An invitation email will be sent so the manager can set a password.",
-    "created": "Clinic created.", "emailNotSent": "The invitation email could not be sent; you can resend it from the users page.",
-    "userCount": "Users", "status": "Status", "suspend": "Suspend", "activate": "Activate",
-    "suspendReason": "Reason for suspension", "suspendConfirm": "{{name}} will be suspended. Its users will not be able to sign in.",
-    "usersTitle": "Users", "newUser": "New user", "role": "Role", "clinic": "Clinic", "lastLogin": "Last sign-in",
-    "changeRole": "Change role", "sendReset": "Send password reset", "resetSent": "Password reset email sent.",
-    "deactivate": "Deactivate", "activateUser": "Activate",
-    "auditTitle": "Audit logs", "when": "When", "actor": "Who", "action": "Action", "target": "Target", "ip": "IP",
-    "filterAction": "Action prefix (e.g. admin.)", "allClinics": "All clinics"
+    "created": "Clinic created.",
+    "emailNotSent": "The invitation email could not be sent; you can resend it from the users page.",
+    "userCount": "Users",
+    "status": "Status",
+    "suspend": "Suspend",
+    "activate": "Activate",
+    "suspendReason": "Reason for suspension",
+    "suspendConfirm": "{{name}} will be suspended. Its users will not be able to sign in.",
+    "usersTitle": "Users",
+    "newUser": "New user",
+    "role": "Role",
+    "clinic": "Clinic",
+    "lastLogin": "Last sign-in",
+    "changeRole": "Change role",
+    "sendReset": "Send password reset",
+    "resetSent": "Password reset email sent.",
+    "deactivate": "Deactivate",
+    "activateUser": "Activate",
+    "auditTitle": "Audit logs",
+    "when": "When",
+    "actor": "Who",
+    "action": "Action",
+    "target": "Target",
+    "ip": "IP",
+    "filterAction": "Action prefix (e.g. admin.)",
+    "allClinics": "All clinics"
   },
   "staff": {
-    "title": "Staff", "new": "Add staff", "fullName": "Full name", "email": "Email", "role": "Role",
-    "status": "Status", "invite": "Send invitation / password reset", "invited": "Email sent."
+    "title": "Staff",
+    "new": "Add staff",
+    "fullName": "Full name",
+    "email": "Email",
+    "role": "Role",
+    "status": "Status",
+    "invite": "Send invitation / password reset",
+    "invited": "Email sent."
   },
   "dashboard": {
-    "title": "Overview", "comingSoon": "Calendar, appointments and reports will be added here in the next stage (booking engine)."
+    "title": "Overview",
+    "comingSoon": "Calendar, appointments and reports will be added here in the next stage (booking engine)."
   },
   "errors": {
     "common": {
       "unexpected": "An unexpected error occurred. Please try again later.",
       "network": "Could not reach the server. Please check your connection.",
-      "notFound": "Record not found.", "tooManyRequests": "Too many attempts. Please wait a moment.",
+      "notFound": "Record not found.",
+      "tooManyRequests": "Too many attempts. Please wait a moment.",
       "concurrency": "This record was changed by someone else while you were editing. Please refresh."
     },
     "auth": {
-      "invalidCredentials": "Email or password is incorrect.", "lockedOut": "Too many failed attempts. Your account is locked for 15 minutes.",
-      "userInactive": "Your account is inactive.", "clinicSuspended": "Your clinic's account is suspended. Please contact PlanMi.",
-      "invalidRefreshToken": "Your session has expired. Please sign in again.", "unauthorized": "Please sign in.",
-      "forbidden": "You are not allowed to do this.", "weakPassword": "Password must be at least 10 characters and contain letters and digits.",
+      "invalidCredentials": "Email or password is incorrect.",
+      "lockedOut": "Too many failed attempts. Your account is locked for 15 minutes.",
+      "userInactive": "Your account is inactive.",
+      "clinicSuspended": "Your clinic's account is suspended. Please contact PlanMi.",
+      "invalidRefreshToken": "Your session has expired. Please sign in again.",
+      "unauthorized": "Please sign in.",
+      "forbidden": "You are not allowed to do this.",
+      "weakPassword": "Password must be at least 10 characters and contain letters and digits.",
       "invalidResetToken": "The link is invalid or has expired. Please request a new one.",
       "wrongCurrentPassword": "Current password is incorrect."
     },
     "validation": {
-      "invalidRequest": "The submitted data is invalid.", "required": "This field is required.", "tooLong": "This field is too long.",
-      "email": "Enter a valid email address.", "slug": "Invalid address: use lowercase letters, digits and hyphens (3-60 characters).",
-      "timeZone": "Invalid time zone."
+      "invalidRequest": "The submitted data is invalid.",
+      "required": "This field is required.",
+      "tooLong": "This field is too long.",
+      "email": "Enter a valid email address.",
+      "slug": "Invalid address: use lowercase letters, digits and hyphens (3-60 characters).",
+      "timeZone": "Invalid time zone.",
+      "slotStep": "Slot step must be 5, 10, 15, 20, 30 or 60 minutes.",
+      "range": "Value is outside the allowed range.",
+      "multiSession": "Multi-session treatments need a session count (2–20) and interval (1–365 days).",
+      "duplicateDay": "The same day was entered more than once.",
+      "timeRange": "End time must be after start time.",
+      "overlappingRanges": "Time ranges overlap."
     },
-    "clinic": { "notFound": "Clinic not found.", "slugTaken": "This page address is already used by another clinic." },
+    "clinic": {
+      "notFound": "Clinic not found.",
+      "slugTaken": "This page address is already used by another clinic."
+    },
     "user": {
-      "notFound": "User not found.", "emailTaken": "This email address is already registered.",
-      "lastClinicAdmin": "The clinic must keep at least one active manager.", "cannotChangeOwnRole": "You cannot change your own role.",
-      "cannotDeactivateSelf": "You cannot deactivate your own account.", "cannotDemoteSelf": "You cannot remove your own manager role.",
-      "invalidRole": "Invalid role.", "invalidRoleChange": "This role change is not allowed.",
-      "clinicRequired": "A clinic must be selected for clinic roles.", "superAdminNoClinic": "A super admin cannot belong to a clinic."
+      "notFound": "User not found.",
+      "emailTaken": "This email address is already registered.",
+      "lastClinicAdmin": "The clinic must keep at least one active manager.",
+      "cannotChangeOwnRole": "You cannot change your own role.",
+      "cannotDeactivateSelf": "You cannot deactivate your own account.",
+      "cannotDemoteSelf": "You cannot remove your own manager role.",
+      "invalidRole": "Invalid role.",
+      "invalidRoleChange": "This role change is not allowed.",
+      "clinicRequired": "A clinic must be selected for clinic roles.",
+      "superAdminNoClinic": "A super admin cannot belong to a clinic."
     },
     "admin": {
       "editReasonRequired": "Please enter a reason of at least 10 characters for edit mode.",
       "readOnlySession": "You are in read-only viewing mode and cannot make changes.",
       "viewSessionScope": "The viewing session is only valid for the clinic panel."
     },
-    "tenant": { "noClinic": "No clinic context found.", "crossClinicWrite": "You are not allowed to do this." }
+    "tenant": {
+      "noClinic": "No clinic context found.",
+      "crossClinicWrite": "You are not allowed to do this."
+    },
+    "dentist": {
+      "notFound": "Dentist not found.",
+      "notOwnSchedule": "You can only edit your own availability.",
+      "invalidUser": "The selected user must have the \"Dentist\" role in this clinic.",
+      "userAlreadyLinked": "This user is already linked to another dentist profile."
+    },
+    "treatmentType": {
+      "notFound": "Treatment type not found."
+    },
+    "unit": {
+      "notFound": "Unit not found."
+    },
+    "timeOff": {
+      "notFound": "Time-off record not found."
+    },
+    "reservedBlock": {
+      "notFound": "Emergency block not found.",
+      "overlap": "This dentist already has an emergency block at that time."
+    },
+    "file": {
+      "invalidType": "Only JPG, PNG or WEBP files are allowed.",
+      "tooLarge": "File size must be at most 2 MB."
+    }
   }
 }

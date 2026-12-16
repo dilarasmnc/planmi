@@ -8,3 +8,7 @@ public enum ClinicStatus { Active = 1, Suspended = 2 }
 public enum ClinicType { Dental = 1 }
 
 public enum Language { Tr = 1, En = 2 }
+
+public enum TimeOffType { Leave = 1, Holiday = 2, Other = 3 }
+
+public enum ReservedBlockType { Emergency = 1 }

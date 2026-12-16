@@ -17,6 +17,8 @@ public sealed class TestApi(PlanMiFactory f)
         return await res.ReadAs<LoginResult>();
     }
 
+    public async Task<HttpClient> As(string email, string password) => Anon().WithToken((await Login(email, password)).AccessToken);
+
     public async Task<HttpClient> AsSuperAdmin() =>
         Anon().WithToken((await Login(PlanMiFactory.SuperAdminEmail, PlanMiFactory.SuperAdminPassword)).AccessToken);
 

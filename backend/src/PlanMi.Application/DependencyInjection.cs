@@ -19,6 +19,12 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<SuperAdminService>();
         services.AddScoped<StaffService>();
+        services.AddScoped<Clinics.ClinicAccess>();
+        services.AddScoped<Clinics.ClinicSettingsService>();
+        services.AddScoped<Clinics.TreatmentTypeService>();
+        services.AddScoped<Clinics.UnitService>();
+        services.AddScoped<Clinics.DentistService>();
+        services.AddScoped<Clinics.AvailabilityBlocksService>();
         return services;
     }
 }
