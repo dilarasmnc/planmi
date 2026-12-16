@@ -114,8 +114,12 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 
 ## Durum
 - [x] 1. aşama: altyapı, JWT auth (dönen refresh token, hesap kilidi), roller, süper admin + görüntüleme oturumu,
-      audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 27 birim + 25 entegrasyon.
+      audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 46 birim + 31 entegrasyon.
 - [ ] 2. aşama: randevu motoru
+  - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
+  - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
+  - [ ] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si
+  - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
