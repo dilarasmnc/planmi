@@ -1,0 +1,46 @@
+# Lokal geliştirme ortamı: API + SQL Server + Frontend + Mailpit (sahte SMTP)
+# Kullanım:  cp .env.example .env  &&  docker compose up --build
+# Yalnızca bağımlılıklar: docker compose up -d sqlserver mailpit
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports: ["1433:1433"]
+    volumes: [sqldata:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]   # SMTP, web arayüzü
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=PlanMi;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False
+      Email__Smtp__Host: mailpit
+      Storage__LocalDisk__RootPath: /app/uploads
+    ports: ["5080:8080"]
+    volumes: [uploads:/app/uploads]
+    depends_on:
+      sqlserver: { condition: service_healthy }
+      mailpit: { condition: service_started }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:5080
+    ports: ["5173:80"]
+    depends_on: [api]
+
+volumes:
+  sqldata:
+  uploads:

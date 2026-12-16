@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PlanMi.Api/PlanMi.Api.csproj" />
+    <Project Path="src/PlanMi.Application/PlanMi.Application.csproj" />
+    <Project Path="src/PlanMi.Domain/PlanMi.Domain.csproj" />
+    <Project Path="src/PlanMi.Infrastructure/PlanMi.Infrastructure.csproj" />
+    <Project Path="src/PlanMi.Jobs/PlanMi.Jobs.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PlanMi.IntegrationTests/PlanMi.IntegrationTests.csproj" />
+    <Project Path="tests/PlanMi.UnitTests/PlanMi.UnitTests.csproj" />
+  </Folder>
+</Solution>
