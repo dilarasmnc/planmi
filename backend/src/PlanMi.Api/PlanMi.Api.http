@@ -1,6 +1,0 @@
-@PlanMi.Api_HostAddress = http://localhost:5171
-
-GET {{PlanMi.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

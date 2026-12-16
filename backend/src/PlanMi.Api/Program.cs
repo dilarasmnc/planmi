@@ -1,23 +1,75 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using PlanMi.Api.Auth;
+using PlanMi.Api.Infrastructure;
+using PlanMi.Application;
+using PlanMi.Infrastructure;
+using PlanMi.Infrastructure.Persistence;
+
+DotEnv.LoadIfPresent();
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
 
-// Add services to the container.
+// Tüm ayarlar ortam değişkenlerinden de okunur (ör. ConnectionStrings__Default, Jwt__SigningKey).
+builder.Services.AddApplication(config);
+builder.Services.AddInfrastructure(config);
+builder.Services.AddPlanMiAuth(config);
+builder.Services.AddPlanMiRateLimiting();
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
+    {
+        var pd = new ValidationProblemDetails(ctx.ModelState) { Status = 400, Title = "validation.invalidRequest" };
+        pd.Extensions["errorCode"] = "validation.invalidRequest";
+        return new BadRequestObjectResult(pd);
+    });
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
+
+// CORS: yalnızca izinli origin'ler (Cors__AllowedOrigins, virgülle ayrılmış).
+var origins = (config["Cors:AllowedOrigins"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+
+// Reverse proxy (App Service, nginx vb.) arkasında gerçek istemci IP'si (rate limit ve audit için).
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (config.GetValue("ForwardedHeaders:Enabled", false)) app.UseForwardedHeaders();
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
+
+// LocalDisk depolama seçiliyse yüklenen dosyaları /files altında sun.
+if ((config["Storage:Provider"] ?? "LocalDisk").Equals("LocalDisk", StringComparison.OrdinalIgnoreCase))
 {
-    app.MapOpenApi();
+    var root = Path.GetFullPath(config["Storage:LocalDisk:RootPath"] ?? "./uploads");
+    Directory.CreateDirectory(root);
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(root), RequestPath = "/files" });
 }
 
-app.UseHttpsRedirection();
-
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseMiddleware<SuperAdminViewSessionMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
+
+if (config.GetValue("Database:InitializeOnStartup", true))
+    await DbInitializer.InitializeAsync(app.Services);
 
 app.Run();
+
+public partial class Program; // entegrasyon testleri için
