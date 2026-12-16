@@ -1,0 +1,145 @@
+import type { AuthResult, ViewSessionResult } from './types'
+
+const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+const REFRESH_KEY = 'planmi.rt'
+const VIEW_KEY = 'planmi.view'
+
+/** Backend ProblemDetails yanıtından üretilen hata. `errorCode` i18n anahtarıdır (errors.<code>). */
+export class ApiError extends Error {
+  status: number
+  errorCode: string
+  fields?: Record<string, string[]>
+  constructor(status: number, errorCode: string, fields?: Record<string, string[]>) {
+    super(errorCode)
+    this.status = status
+    this.errorCode = errorCode
+    this.fields = fields
+  }
+}
+
+// ---- Token saklama ----
+// Access token yalnızca bellekte. Refresh token localStorage'da (SPA + farklı API alan adı için pratik çözüm;
+// XSS riskine karşı CSP ve kısa access token ömrü kullanılır — README'de açıklandı).
+let accessToken: string | null = null
+let onSessionExpired: () => void = () => {}
+
+export const tokenStore = {
+  setSession(r: AuthResult) {
+    accessToken = r.accessToken
+    localStorage.setItem(REFRESH_KEY, r.refreshToken)
+  },
+  clear() {
+    accessToken = null
+    localStorage.removeItem(REFRESH_KEY)
+    sessionStorage.removeItem(VIEW_KEY)
+  },
+  hasRefreshToken: () => !!localStorage.getItem(REFRESH_KEY),
+  getRefreshToken: () => localStorage.getItem(REFRESH_KEY),
+  onExpired(cb: () => void) {
+    onSessionExpired = cb
+  },
+}
+
+// ---- Süper admin görüntüleme oturumu (sekme bazlı, sessionStorage) ----
+export const viewSessionStore = {
+  get(): ViewSessionResult | null {
+    const raw = sessionStorage.getItem(VIEW_KEY)
+    if (!raw) return null
+    const v = JSON.parse(raw) as ViewSessionResult
+    if (new Date(v.expiresAtUtc).getTime() <= Date.now()) {
+      sessionStorage.removeItem(VIEW_KEY)
+      return null
+    }
+    return v
+  },
+  set: (v: ViewSessionResult) => sessionStorage.setItem(VIEW_KEY, JSON.stringify(v)),
+  clear: () => sessionStorage.removeItem(VIEW_KEY),
+}
+
+/** Klinik paneli istekleri görüntüleme token'ını, diğerleri platform token'ını kullanır. */
+function tokenFor(path: string): string | null {
+  const view = viewSessionStore.get()
+  if (view && (path.startsWith('/api/v1/clinic') || path.startsWith('/api/v1/auth/me'))) return view.accessToken
+  return accessToken
+}
+
+let refreshing: Promise<boolean> | null = null
+
+/** Aynı anda birden çok 401 gelirse tek bir refresh isteği yapılır. */
+export function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const rt = tokenStore.getRefreshToken()
+      if (!rt) return false
+      try {
+        const res = await fetch(`${BASE}/api/v1/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: rt }),
+        })
+        if (!res.ok) {
+          tokenStore.clear()
+          return false
+        }
+        const data = (await res.json()) as AuthResult
+        tokenStore.setSession(data)
+        return true
+      } catch {
+        return false
+      } finally {
+        setTimeout(() => (refreshing = null), 0)
+      }
+    })()
+  }
+  return refreshing
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  try {
+    const body = await res.json()
+    return new ApiError(res.status, body.errorCode ?? 'common.unexpected', body.fields)
+  } catch {
+    return new ApiError(res.status, res.status === 429 ? 'common.tooManyRequests' : 'common.unexpected')
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.json !== undefined) headers.set('Content-Type', 'application/json')
+  const token = tokenFor(path)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      headers,
+      body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
+    })
+  } catch {
+    throw new ApiError(0, 'common.network')
+  }
+
+  if (res.status === 401 && retry && !path.startsWith('/api/v1/auth/')) {
+    const view = viewSessionStore.get()
+    if (view && token === view.accessToken) {
+      viewSessionStore.clear() // görüntüleme oturumu süresi doldu
+      window.location.assign('/panel')
+    } else if (await refreshSession()) {
+      return api<T>(path, init, false)
+    } else {
+      onSessionExpired()
+    }
+  }
+  if (!res.ok) throw await toApiError(res)
+  if (res.status === 204 || res.status === 202) return undefined as T
+  const text = await res.text()
+  return (text ? JSON.parse(text) : undefined) as T
+}
+
+export const qs = (params: Record<string, string | number | undefined | null>) => {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') p.set(k, String(v))
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}

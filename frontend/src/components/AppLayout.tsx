@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useAuth, useClinicAccess } from '../auth/AuthContext'
+import { LanguageSwitcher } from './ui'
+import './layout.css'
+
+export function AppLayout() {
+  const { t } = useTranslation()
+  const { user, logout, viewSession, endViewSession } = useAuth()
+  const { inClinic, isClinicAdmin } = useClinicAccess()
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const isPlatformAdmin = user?.role === 'SuperAdmin' && !viewSession
+
+  const exitView = () => {
+    endViewSession()
+    navigate('/panel/admin/clinics')
+  }
+
+  return (
+    <div className="layout">
+      <header className="topbar">
+        <button className="btn-link menu-toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>☰ <span className="sr-only">{t('nav.menu')}</span></button>
+        <a href="/panel" className="pm-logo">PlanMi</a>
+        <span className="spacer" />
+        <span className="muted hide-sm">{user?.fullName}{user?.clinicName ? ` · ${user.clinicName}` : ''}</span>
+        <LanguageSwitcher />
+        <button className="btn btn-outline btn-sm" onClick={() => void logout().then(() => navigate('/login'))}>{t('nav.logout')}</button>
+      </header>
+
+      {viewSession && (
+        <div className={`view-banner ${viewSession.editMode ? 'edit' : ''}`} role="status">
+          <span>{t(viewSession.editMode ? 'viewSession.editBanner' : 'viewSession.readonlyBanner', { clinic: viewSession.clinicName })}</span>
+          <button className="btn btn-sm btn-outline" onClick={exitView}>{t('viewSession.exit')}</button>
+        </div>
+      )}
+
+      <div className="body">
+        <nav className={`sidebar ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
+          <NavLink to="/panel" end>{t('nav.dashboard')}</NavLink>
+          {isPlatformAdmin && (
+            <>
+              <NavLink to="/panel/admin/clinics">{t('nav.clinics')}</NavLink>
+              <NavLink to="/panel/admin/users">{t('nav.users')}</NavLink>
+              <NavLink to="/panel/admin/audit-logs">{t('nav.auditLogs')}</NavLink>
+            </>
+          )}
+          {inClinic && isClinicAdmin && <NavLink to="/panel/staff">{t('nav.staff')}</NavLink>}
+        </nav>
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

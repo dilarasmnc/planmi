@@ -1,0 +1,99 @@
+{
+  "app": { "name": "PlanMi", "tagline": "Diş klinikleri için kolay online randevu" },
+  "common": {
+    "save": "Kaydet", "cancel": "Vazgeç", "close": "Kapat", "edit": "Düzenle", "create": "Oluştur",
+    "search": "Ara", "loading": "Yükleniyor…", "actions": "İşlemler", "yes": "Evet", "no": "Hayır",
+    "previous": "Önceki", "next": "Sonraki", "page": "Sayfa {{page}} / {{total}}", "empty": "Kayıt bulunamadı.",
+    "language": "Dil", "all": "Tümü", "active": "Aktif", "inactive": "Pasif", "never": "Hiç",
+    "confirm": "Onayla", "details": "Ayrıntılar", "saved": "Kaydedildi."
+  },
+  "languages": { "Tr": "Türkçe", "En": "English" },
+  "roles": { "SuperAdmin": "Süper admin", "ClinicAdmin": "Klinik yöneticisi", "Dentist": "Diş hekimi", "Receptionist": "Sekreter / Resepsiyon" },
+  "clinicStatus": { "Active": "Aktif", "Suspended": "Askıda" },
+  "nav": {
+    "dashboard": "Özet", "clinics": "Klinikler", "users": "Kullanıcılar", "auditLogs": "Denetim kayıtları",
+    "staff": "Personel", "logout": "Çıkış yap", "login": "Giriş yap", "menu": "Menü"
+  },
+  "home": {
+    "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
+    "subtitle": "Hastalarınız birkaç adımda randevu alsın, siz takviminizi tek ekrandan yönetin.",
+    "staffLogin": "Klinik girişi"
+  },
+  "auth": {
+    "loginTitle": "Panele giriş", "email": "E-posta", "password": "Şifre", "submit": "Giriş yap",
+    "forgot": "Şifremi unuttum", "forgotTitle": "Şifre sıfırlama",
+    "forgotHelp": "E-posta adresinizi girin. Kayıtlı bir hesap varsa şifre sıfırlama bağlantısı göndereceğiz.",
+    "forgotSent": "Eğer bu adresle kayıtlı bir hesap varsa, sıfırlama bağlantısı gönderildi. Lütfen e-postanızı kontrol edin.",
+    "sendLink": "Bağlantı gönder", "backToLogin": "Girişe dön",
+    "resetTitle": "Yeni şifre belirleyin", "newPassword": "Yeni şifre", "newPasswordRepeat": "Yeni şifre (tekrar)",
+    "passwordRule": "En az 10 karakter; en az bir harf ve bir rakam içermeli.",
+    "passwordMismatch": "Şifreler eşleşmiyor.", "resetDone": "Şifreniz güncellendi. Şimdi giriş yapabilirsiniz.",
+    "missingToken": "Bağlantı geçersiz. Lütfen e-postadaki bağlantıyı kullanın.",
+    "welcome": "Hoş geldiniz, {{name}}"
+  },
+  "viewSession": {
+    "readonlyBanner": "{{clinic}} kliniğini SALT OKUNUR görüntülüyorsunuz. Tüm erişimleriniz denetim kaydına yazılır.",
+    "editBanner": "{{clinic}} kliniğinde DÜZENLEME MODUNDASINIZ. Tüm işlemleriniz denetim kaydına yazılır.",
+    "exit": "Görüntülemeyi bitir", "open": "Paneli görüntüle", "title": "Klinik panelini görüntüle",
+    "editMode": "Düzenleme modu (gerekçe zorunlu)", "reason": "Gerekçe",
+    "reasonHelp": "En az 10 karakter. Ör. \"Destek talebi #123: personel ekleme sorunu\"",
+    "start": "Başlat"
+  },
+  "admin": {
+    "clinicsTitle": "Klinikler", "newClinic": "Yeni klinik", "clinicName": "Klinik adı", "slug": "Sayfa adresi (slug)",
+    "slugHelp": "Küçük harf, rakam ve tire. Ör. ornek-dis → planmi.com/klinik/ornek-dis",
+    "phone": "Telefon", "clinicEmail": "Klinik e-postası", "address": "Adres", "city": "İl", "district": "İlçe",
+    "adminSection": "Klinik yöneticisi", "adminName": "Ad soyad", "adminEmail": "E-posta",
+    "invitationInfo": "Yöneticiye şifresini belirlemesi için davet e-postası gönderilecek.",
+    "created": "Klinik oluşturuldu.", "emailNotSent": "Davet e-postası gönderilemedi; kullanıcılar sayfasından tekrar gönderebilirsiniz.",
+    "userCount": "Kullanıcı", "status": "Durum", "suspend": "Askıya al", "activate": "Etkinleştir",
+    "suspendReason": "Askıya alma gerekçesi", "suspendConfirm": "{{name}} askıya alınacak. Kullanıcıları giriş yapamayacak.",
+    "usersTitle": "Kullanıcılar", "newUser": "Yeni kullanıcı", "role": "Rol", "clinic": "Klinik", "lastLogin": "Son giriş",
+    "changeRole": "Rolü değiştir", "sendReset": "Şifre sıfırlama gönder", "resetSent": "Şifre sıfırlama e-postası gönderildi.",
+    "deactivate": "Pasifleştir", "activateUser": "Aktifleştir",
+    "auditTitle": "Denetim kayıtları", "when": "Zaman", "actor": "Kim", "action": "İşlem", "target": "Hedef", "ip": "IP",
+    "filterAction": "İşlem öneki (ör. admin.)", "allClinics": "Tüm klinikler"
+  },
+  "staff": {
+    "title": "Personel", "new": "Personel ekle", "fullName": "Ad soyad", "email": "E-posta", "role": "Rol",
+    "status": "Durum", "invite": "Davet / şifre sıfırlama gönder", "invited": "E-posta gönderildi."
+  },
+  "dashboard": {
+    "title": "Özet", "comingSoon": "Takvim, randevular ve raporlar bir sonraki aşamada (randevu motoru) bu ekrana eklenecek."
+  },
+  "errors": {
+    "common": {
+      "unexpected": "Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin.",
+      "network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.",
+      "notFound": "Kayıt bulunamadı.", "tooManyRequests": "Çok fazla deneme yaptınız. Lütfen biraz bekleyin.",
+      "concurrency": "Kayıt siz düzenlerken başka biri tarafından değiştirildi. Sayfayı yenileyin."
+    },
+    "auth": {
+      "invalidCredentials": "E-posta veya şifre hatalı.", "lockedOut": "Çok fazla hatalı deneme. Hesabınız 15 dakika kilitlendi.",
+      "userInactive": "Hesabınız pasif durumda.", "clinicSuspended": "Kliniğinizin hesabı askıya alınmış. PlanMi ile iletişime geçin.",
+      "invalidRefreshToken": "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.", "unauthorized": "Lütfen giriş yapın.",
+      "forbidden": "Bu işlem için yetkiniz yok.", "weakPassword": "Şifre en az 10 karakter olmalı, harf ve rakam içermeli.",
+      "invalidResetToken": "Bağlantı geçersiz veya süresi dolmuş. Yeni bir bağlantı isteyin.",
+      "wrongCurrentPassword": "Mevcut şifre hatalı."
+    },
+    "validation": {
+      "invalidRequest": "Gönderilen bilgiler geçersiz.", "required": "Bu alan zorunlu.", "tooLong": "Bu alan çok uzun.",
+      "email": "Geçerli bir e-posta adresi girin.", "slug": "Geçersiz adres: küçük harf, rakam ve tire kullanın (3-60 karakter).",
+      "timeZone": "Geçersiz saat dilimi."
+    },
+    "clinic": { "notFound": "Klinik bulunamadı.", "slugTaken": "Bu sayfa adresi başka bir klinik tarafından kullanılıyor." },
+    "user": {
+      "notFound": "Kullanıcı bulunamadı.", "emailTaken": "Bu e-posta adresi zaten kayıtlı.",
+      "lastClinicAdmin": "Klinikte en az bir aktif yönetici kalmalı.", "cannotChangeOwnRole": "Kendi rolünüzü değiştiremezsiniz.",
+      "cannotDeactivateSelf": "Kendi hesabınızı pasifleştiremezsiniz.", "cannotDemoteSelf": "Kendi yönetici yetkinizi kaldıramazsınız.",
+      "invalidRole": "Geçersiz rol.", "invalidRoleChange": "Bu rol değişikliği yapılamaz.",
+      "clinicRequired": "Klinik rolleri için klinik seçilmelidir.", "superAdminNoClinic": "Süper admin bir kliniğe bağlı olamaz."
+    },
+    "admin": {
+      "editReasonRequired": "Düzenleme modu için en az 10 karakterlik gerekçe yazın.",
+      "readOnlySession": "Salt okunur görüntüleme modundasınız; değişiklik yapamazsınız.",
+      "viewSessionScope": "Görüntüleme oturumu yalnızca klinik paneli için geçerlidir."
+    },
+    "tenant": { "noClinic": "Klinik bağlamı bulunamadı.", "crossClinicWrite": "Bu işlem için yetkiniz yok." }
+  }
+}

@@ -91,4 +91,16 @@ public class AuthTests(PlanMiFactory f)
         var res = await _api.Anon().PostJson("/api/v1/auth/reset-password", new { token = f.Emails.LastTokenFor(email), newPassword = "kisa" });
         Assert.Equal("auth.weakPassword", await res.ErrorCode());
     }
+
+    [Fact]
+    public async Task Login_is_audited_with_the_signed_in_user_as_actor()
+    {
+        var (clinicId, email, password) = await _api.CreateClinicWithAdmin();
+        await _api.Login(email, password);
+        var sa = await _api.AsSuperAdmin();
+        var logs = await (await sa.GetAsync($"/api/v1/admin/audit-logs?clinicId={clinicId}&action=auth.login")).ReadAs<JsonElement>();
+        var item = logs.GetProperty("items").EnumerateArray().First();
+        Assert.Equal(email, item.GetProperty("actorEmail").GetString());
+        Assert.Equal("ClinicAdmin", item.GetProperty("actorRole").GetString());
+    }
 }

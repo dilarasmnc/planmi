@@ -57,7 +57,7 @@ public sealed class AuthService(
         user.LastLoginAtUtc = now;
 
         var auth = IssueTokens(user);
-        audit.Add("auth.login", nameof(User), user.Id.ToString(), clinicId: user.ClinicId);
+        audit.AddFor(user, "auth.login");
         await db.SaveChangesAsync(ct);
         return auth;
     }
@@ -130,7 +130,7 @@ public sealed class AuthService(
         user.LockoutEndUtc = null;
         token.UsedAtUtc = now;
         await RevokeAllAsync(user.Id, ct, save: false);
-        audit.Add("auth.passwordReset", nameof(User), user.Id.ToString(), clinicId: user.ClinicId);
+        audit.AddFor(user, "auth.passwordReset");
         await db.SaveChangesAsync(ct);
     }
 
@@ -143,7 +143,7 @@ public sealed class AuthService(
         user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
         user.SecurityStamp++;
         await RevokeAllAsync(user.Id, ct, save: false);
-        audit.Add("auth.passwordChanged", nameof(User), user.Id.ToString(), clinicId: user.ClinicId);
+        audit.AddFor(user, "auth.passwordChanged");
         await db.SaveChangesAsync(ct);
     }
 

@@ -12,6 +12,14 @@ public sealed class AuditLogger(AppDbContext db, ITenantContext tenant) : IAudit
     public void Add(string action, string? entityType = null, string? entityId = null, object? details = null, Guid? clinicId = null)
         => db.AuditLogs.Add(Build(action, entityType, entityId, details, clinicId));
 
+    public void AddFor(User actor, string action, object? details = null)
+    {
+        var log = Build(action, nameof(User), actor.Id.ToString(), details, actor.ClinicId);
+        log.ActorUserId = actor.Id;
+        log.ActorRole = actor.Role;
+        db.AuditLogs.Add(log);
+    }
+
     public async Task WriteAsync(string action, string? entityType = null, string? entityId = null, object? details = null, Guid? clinicId = null, CancellationToken ct = default)
     {
         db.AuditLogs.Add(Build(action, entityType, entityId, details, clinicId));
