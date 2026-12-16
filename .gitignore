@@ -6,18 +6,33 @@
 appsettings.Development.local.json
 local.settings.json
 
-# .NET
-bin/
-obj/
+# .NET build çıktıları (hiçbir zaman commit edilmez)
+[Bb]in/
+[Oo]bj/
+**/obj/
+**/bin/
+project.assets.json
+*.nuget.cache
+*.nuget.dgspec.json
+*.nuget.g.props
+*.nuget.g.targets
+publish/
+artifacts/
 *.user
+*.suo
 .vs/
 TestResults/
 *.trx
+*.coverage
+coverage.cobertura.xml
 
 # Node / Vite
 node_modules/
 dist/
+dist-ssr/
 coverage/
+*.tsbuildinfo
+.vite/
 *.log
 
 # IDE / OS

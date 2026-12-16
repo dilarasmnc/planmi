@@ -66,6 +66,17 @@ frontend/src/{api,i18n,theme,components,features/*}
 - **Saklama/silme:** klinik bazında hasta verisi saklama süresi; hasta silme talebi → anonimleştirme
   (randevu istatistikleri korunur, kimlik/iletişim/not/şikâyet silinir); şikâyet metinleri süre sonunda
   (varsayılan 365 gün) otomatik silinir. İşler `PlanMi.Jobs` içinde.
+- **Hasta veri silme talebi (onaylı akış):** hasta e-postadaki güvenli linkten talep oluşturur →
+  hastaya "talebiniz alındı" e-postası gider → talep klinik panelinde listelenir → personel onaylayınca
+  anonimleştirme yapılır (red de mümkün, gerekçeli). DataSubjectRequests'te durum
+  (Received/Approved/Rejected/Completed) ve tüm tarihler (talep, karar, tamamlanma) + karar veren personel tutulur.
+
+## Güvenlik kuralları
+- Repoda build çıktısı/.env olmaz: `scripts/check-no-build-output.sh` (CI: repo-hygiene.yml).
+- Commit yazarı GitHub noreply adresidir; kişisel e-posta commit'lere girmez.
+- İlk süper admin: Development'ta boşsa `admin@planmi.local` geliştirme hesabı; diğer ortamlarda
+  `Seed__SuperAdminEmail/Password` zorunlu, geliştirme varsayılanları reddedilir ve uygulama başlamaz
+  (`SuperAdminSeedPolicy`).
 
 ## Veritabanı (özet)
 Platform: Clinics, Users, RefreshTokens, PasswordResetTokens, AuditLogs
@@ -103,5 +114,10 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 
 ## Durum
 - [x] 1. aşama: altyapı, JWT auth (dönen refresh token, hesap kilidi), roller, süper admin + görüntüleme oturumu,
-      audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 19 birim + 25 entegrasyon.
+      audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 27 birim + 25 entegrasyon.
 - [ ] 2. aşama: randevu motoru
+
+## Yapılacaklar (canlıya geçiş öncesi)
+- [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
+      alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı.
+- [ ] Hedef tarihleri kilometre taşlarına işle (Dilara'dan bekleniyor).

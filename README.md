@@ -84,7 +84,7 @@ cd frontend
 npm install
 npm run dev
 ```
-API ilk açılışta migration'ları uygular. Veritabanında hiç süper admin yoksa `.env` dosyasındaki `Seed__SuperAdmin*` değerleriyle ilk süper admini oluşturur (varsayılan: `admin@planmi.local` / `ChangeMe!12345`).
+API ilk açılışta migration'ları uygular. Veritabanında hiç süper admin yoksa ilk süper admini oluşturur. **Yalnızca Development ortamında**, `Seed__SuperAdmin*` boş bırakılmışsa geliştirme hesabı `admin@planmi.local` / `ChangeMe!12345` kullanılır. Diğer ortamlarda e-posta ve güçlü bir şifre ortam değişkeni olarak verilmek zorundadır.
 
 ### Deneme senaryosu
 1. `admin@planmi.local` ile giriş yapın, ardından **Klinikler → Yeni klinik** ile bir klinik oluşturun.
@@ -111,7 +111,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Jwt__Issuer`, `Jwt__Audience`, `Jwt__AccessTokenMinutes`, `Jwt__RefreshTokenDays`, `Jwt__ViewSessionMinutes` | Token ayarları |
 | `Cors__AllowedOrigins` | Virgülle ayrılmış izinli frontend adresleri |
 | `App__PublicWebUrl` | E-posta linklerinin işaret edeceği frontend adresi |
-| `Seed__SuperAdminEmail/Password/Name` | Yalnızca DB'de süper admin yoksa kullanılır |
+| `Seed__SuperAdminEmail/Password/Name` | Yalnızca DB'de süper admin yoksa kullanılır. **Production'da zorunlu**; geliştirme varsayılanları (`admin@planmi.local` / `ChangeMe!12345`) reddedilir ve uygulama başlamaz. İlk girişten sonra şifre değişkenini silin |
 | `Email__Smtp__Host/Port/UseStartTls/Username/Password`, `Email__FromAddress`, `Email__FromName` | SMTP ayarları |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
@@ -163,7 +163,7 @@ cd frontend; npm run i18n:check; npm run lint; npm run build
 
 ### 3) Azure App Service (API)
 1. **App Services → Create → Web App:** Publish: *Code*, Runtime: *.NET 10 (LTS)*, OS: *Linux*, Plan: **F1 (Free)**.
-2. **Settings → Environment variables** bölümüne `.env.example`'daki backend değişkenlerini girin. Ek olarak:
+2. **Settings → Environment variables** bölümüne `.env.example`'daki backend değişkenlerini girin. `Seed__SuperAdminEmail` ve `Seed__SuperAdminPassword` için gerçek ve güçlü değerler zorunludur; ilk girişten sonra şifre değişkenini silin. Ek olarak:
    - `ASPNETCORE_ENVIRONMENT=Production`
    - `ForwardedHeaders__Enabled=true`
    - `Cors__AllowedOrigins=https://<static-web-app-adresi>`
