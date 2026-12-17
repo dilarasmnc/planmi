@@ -1,0 +1,86 @@
+using PlanMi.Domain.Common;
+using PlanMi.Domain.Enums;
+
+namespace PlanMi.Domain.Entities;
+
+/// <summary>
+/// Hasta kaydı kliniğe aittir (klinikler arası paylaşılmaz). Yalnızca gerekli bilgiler: ad, telefon, e-posta.
+/// Anonimleştirildiğinde kimlik alanları silinir, randevu istatistikleri korunur.
+/// </summary>
+public class Patient : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public string FullName { get; set; } = "";
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public string? NormalizedEmail { get; set; }
+    public Language PreferredLanguage { get; set; } = Language.Tr;
+    public bool IsAnonymized { get; set; }
+    public DateTime? AnonymizedAtUtc { get; set; }
+}
+
+public class Appointment : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public Guid PatientId { get; set; }
+    public Patient? Patient { get; set; }
+    public Guid DentistId { get; set; }
+    public Dentist? Dentist { get; set; }
+    public Guid UnitId { get; set; }
+    public Unit? Unit { get; set; }
+    public Guid TreatmentTypeId { get; set; }
+    public TreatmentType? TreatmentType { get; set; }
+
+    public DateTime StartUtc { get; set; }
+    public DateTime EndUtc { get; set; }
+    public AppointmentStatus Status { get; set; } = AppointmentStatus.Confirmed;
+    public AppointmentSource Source { get; set; } = AppointmentSource.Staff;
+    public bool IsEmergency { get; set; }
+
+    /// <summary>Personel "mesai dışı, yine de kaydet" onayıyla mesai/mola dışına girdi. Takvimde işaretlenir.</summary>
+    public bool IsOutsideWorkingHours { get; set; }
+
+    /// <summary>Hastanın şikâyet metni (sağlık verisi). Yalnızca klinik personeli görür; saklama süresi sonunda silinir.</summary>
+    public string? ComplaintText { get; set; }
+
+    public string? CancelReason { get; set; }
+    public DateTime? CancelledAtUtc { get; set; }
+    public Guid? CreatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+
+    /// <summary>İyimser eşzamanlılık belirteci (sağlayıcıdan bağımsız; her değişiklikte yenilenir).</summary>
+    public Guid Version { get; set; } = Guid.NewGuid();
+
+    public List<AppointmentStatusHistory> History { get; set; } = new();
+    public List<AppointmentNote> Notes { get; set; } = new();
+
+    public static readonly AppointmentStatus[] ActiveStatuses =
+        [AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.NoShow];
+}
+
+/// <summary>Randevunun değişiklik geçmişi: kim, ne zaman, ne yaptı.</summary>
+public class AppointmentStatusHistory : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public Guid AppointmentId { get; set; }
+    public AppointmentChange Change { get; set; }
+    public AppointmentStatus? FromStatus { get; set; }
+    public AppointmentStatus ToStatus { get; set; }
+    public DateTime? OldStartUtc { get; set; }
+    public DateTime? NewStartUtc { get; set; }
+    public Guid? OldDentistId { get; set; }
+    public Guid? NewDentistId { get; set; }
+    /// <summary>Null: hasta (online/e-posta linki) veya sistem.</summary>
+    public Guid? ChangedByUserId { get; set; }
+    public bool OutsideWorkingHoursConfirmed { get; set; }
+    public string? Reason { get; set; }
+}
+
+/// <summary>Personel notu. Yalnızca o kliniğin personeli görür; hastaya veya herkese açık uçlara asla dönmez.</summary>
+public class AppointmentNote : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public Guid AppointmentId { get; set; }
+    public Guid AuthorUserId { get; set; }
+    public string Body { get; set; } = "";
+}

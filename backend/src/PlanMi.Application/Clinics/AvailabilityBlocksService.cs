@@ -61,7 +61,7 @@ public sealed class AvailabilityBlocksService(IAppDbContext db, ClinicAccess acc
             .Select(b => new ReservedBlockDto(b.Id, b.DentistId, b.UnitId, b.StartUtc, b.EndUtc, b.Type, b.Note)).ToListAsync(ct);
     }
 
-    /// <summary>Acil blok: yönetici veya sekreter. (Mevcut randevularla çakışma kontrolü 2.3'te eklenecek.)</summary>
+    /// <summary>Acil blok: yönetici veya sekreter. Hekimin (veya seçilen ünitenin) mevcut randevusuyla çakışamaz.</summary>
     public async Task<ReservedBlockDto> CreateReservedBlockAsync(SaveReservedBlockRequest r, CancellationToken ct)
     {
         access.EnsureFrontDesk();
@@ -71,6 +71,9 @@ public sealed class AvailabilityBlocksService(IAppDbContext db, ClinicAccess acc
         if (e - s > TimeSpan.FromHours(12)) throw new ValidationAppException("validation.range");
         if (await db.ReservedBlocks.AnyAsync(b => b.DentistId == r.DentistId && b.StartUtc < e && b.EndUtc > s, ct))
             throw new ConflictAppException("reservedBlock.overlap");
+        if (await db.Appointments.AnyAsync(a => a.StartUtc < e && a.EndUtc > s && Appointment.ActiveStatuses.Contains(a.Status)
+                && (a.DentistId == r.DentistId || (r.UnitId != null && a.UnitId == r.UnitId)), ct))
+            throw new ConflictAppException("reservedBlock.appointmentConflict");
         var b = new ReservedBlock { DentistId = r.DentistId, UnitId = r.UnitId, StartUtc = s, EndUtc = e, Note = Validate.Optional(r.Note, "note", 500) };
         db.ReservedBlocks.Add(b);
         await db.SaveChangesAsync(ct);

@@ -1,0 +1,345 @@
+using System.Net;
+using System.Text.Json;
+
+namespace PlanMi.IntegrationTests;
+
+/// <summary>Randevu: çakışma, mesai dışı onayı, eşzamanlılık, durumlar, yetki ve tenant izolasyonu.</summary>
+[Collection(ApiCollection.Name)]
+public class AppointmentTests(PlanMiFactory f)
+{
+    private readonly TestApi _api = new(f);
+
+    /// <summary>En az 14 gün sonraki pazartesi (klinik saati İstanbul, +03:00).</summary>
+    private static readonly DateOnly Monday = NextMonday();
+    private static DateOnly NextMonday()
+    {
+        var d = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(14);
+        while (d.DayOfWeek != DayOfWeek.Monday) d = d.AddDays(1);
+        return d;
+    }
+    private static string At(string hhmm, int addDays = 0) => $"{Monday.AddDays(addDays):yyyy-MM-dd}T{hhmm}:00+03:00";
+
+    private sealed record Clinic(HttpClient Admin, Guid DentistA, Guid DentistB, Guid Unit, Guid Exam, string AdminEmail, string Password);
+
+    /// <summary>İki hekim (hafta içi 09–18, 12:30–13:30 mola), tek ünite, 30 dk "Muayene".</summary>
+    private async Task<Clinic> Setup()
+    {
+        var (_, email, pw) = await _api.CreateClinicWithAdmin();
+        var admin = await _api.As(email, pw);
+        var a = await CreateDentist(admin, "Dt. A");
+        var b = await CreateDentist(admin, "Dt. B");
+        var unit = (await (await admin.GetAsync("/api/v1/clinic/units")).ReadAs<JsonElement>())[0].GetProperty("id").GetGuid();
+        var exam = (await (await admin.GetAsync("/api/v1/clinic/treatment-types")).ReadAs<JsonElement>()).EnumerateArray()
+            .First(t => t.GetProperty("name").GetProperty("tr").GetString() == "Muayene").GetProperty("id").GetGuid();
+        return new Clinic(admin, a, b, unit, exam, email, pw);
+    }
+
+    private static async Task<Guid> CreateDentist(HttpClient admin, string name, Guid? userId = null)
+    {
+        var res = await admin.PostJson("/api/v1/clinic/dentists", new
+        {
+            userId, fullName = name, isBookableOnline = true, isVisibleOnPage = true, displayOrder = 0, isActive = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var id = (await res.ReadAs<JsonElement>()).GetProperty("id").GetGuid();
+        var week = Enumerable.Range(1, 5).Select(d => new
+        {
+            dayOfWeek = ((DayOfWeek)d).ToString(),
+            working = new[] { new { start = "09:00:00", end = "18:00:00" } },
+            breaks = new[] { new { start = "12:30:00", end = "13:30:00" } },
+        }).ToArray();
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutJson($"/api/v1/clinic/dentists/{id}/schedule", week)).StatusCode);
+        return id;
+    }
+
+    private static object Booking(Clinic c, Guid dentistId, string start, bool allowOutside = false, Guid? unitId = null,
+        bool emergency = false, string patient = "Ayşe Yılmaz") => new
+    {
+        patient = new { fullName = patient, phone = "0532 000 00 00", email = "hasta@example.com", language = "Tr" },
+        treatmentTypeId = c.Exam, dentistId, unitId, start, isEmergency = emergency, allowOutsideWorkingHours = allowOutside,
+        source = "Phone", complaintText = "Sol alt dişte hassasiyet",
+    };
+
+    private static async Task<JsonElement> Created(HttpResponseMessage res)
+    {
+        Assert.Equal(HttpStatusCode.Created, res.StatusCode);
+        return await res.ReadAs<JsonElement>();
+    }
+
+    private static Guid IdOf(JsonElement detail) => detail.GetProperty("appointment").GetProperty("id").GetGuid();
+    private static Guid VersionOf(JsonElement detail) => detail.GetProperty("appointment").GetProperty("version").GetGuid();
+
+    [Fact]
+    public async Task Double_booking_of_dentist_or_unit_is_never_allowed()
+    {
+        var c = await Setup();
+        var first = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+        Assert.False(first.GetProperty("appointment").GetProperty("isOutsideWorkingHours").GetBoolean());
+        Assert.Equal("Confirmed", first.GetProperty("appointment").GetProperty("status").GetString());
+
+        // Aynı hekim, örtüşen saat — mesai dışı onayı da çift randevuyu açmaz.
+        var res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:15"), allowOutside: true));
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("appointment.dentistBusy", await res.ErrorCode());
+
+        // Başka hekim, aynı saat, tek ünite dolu.
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("10:00"), allowOutside: true));
+        Assert.Equal("appointment.noUnitAvailable", await res.ErrorCode());
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("10:00"), unitId: c.Unit));
+        Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+        Assert.Equal("appointment.unitBusy", await res.ErrorCode());
+
+        // Bitişik randevu (yarı açık aralık) kabul edilir.
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("10:30"))));
+
+        // İkinci ünite eklenince B hekimi 10:00'a alınabilir.
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 2", isActive = true, displayOrder = 1 })).StatusCode);
+        var second = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("10:00"))));
+        Assert.NotEqual(c.Unit, second.GetProperty("appointment").GetProperty("unitId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Concurrent_requests_for_the_same_slot_produce_exactly_one_appointment()
+    {
+        var c = await Setup();
+        var clients = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => _api.As(c.AdminEmail, c.Password)));
+        var results = await Task.WhenAll(clients.Select((cl, i) =>
+            cl.PostJson("/api/v1/clinic/appointments", Booking(c, i % 2 == 0 ? c.DentistA : c.DentistB, At("11:00"), patient: $"Hasta {i}"))));
+        Assert.Equal(1, results.Count(r => r.StatusCode == HttpStatusCode.Created));
+        Assert.All(results.Where(r => r.StatusCode != HttpStatusCode.Created), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+
+        var list = await (await c.Admin.GetAsync($"/api/v1/clinic/appointments?from={Uri.EscapeDataString(At("00:00"))}&to={Uri.EscapeDataString(At("00:00", 1))}"))
+            .ReadAs<JsonElement>();
+        Assert.Equal(1, list.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Outside_working_hours_requires_explicit_confirmation_and_is_recorded()
+    {
+        var c = await Setup();
+        foreach (var t in new[] { "19:00", "12:45", "08:30" })
+        {
+            var res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At(t)));
+            Assert.Equal(HttpStatusCode.Conflict, res.StatusCode);
+            Assert.Equal("appointment.outsideWorkingHours", await res.ErrorCode());
+        }
+        // Mesai bitişine taşan randevu da mesai dışıdır.
+        Assert.Equal("appointment.outsideWorkingHours",
+            await (await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("17:45")))).ErrorCode());
+
+        var a = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("19:00"), allowOutside: true)));
+        Assert.True(a.GetProperty("appointment").GetProperty("isOutsideWorkingHours").GetBoolean());
+        var h = a.GetProperty("history")[0];
+        Assert.Equal("Created", h.GetProperty("change").GetString());
+        Assert.True(h.GetProperty("outsideWorkingHoursConfirmed").GetBoolean());
+        Assert.Equal("Klinik Yönetici", h.GetProperty("changedByName").GetString());
+
+        // Mesai dışında da çift randevu yok.
+        var dup = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("19:15"), allowOutside: true));
+        Assert.Equal("appointment.dentistBusy", await dup.ErrorCode());
+
+        // Onay bayrağı mesai içindeki randevuyu işaretlemez.
+        var inside = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"), allowOutside: true)));
+        Assert.False(inside.GetProperty("appointment").GetProperty("isOutsideWorkingHours").GetBoolean());
+
+        // Audit kaydı: kim, ne zaman.
+        var sa = await _api.AsSuperAdmin();
+        var logs = await (await sa.GetAsync($"/api/v1/admin/audit-logs?action=appointment.outsideWorkingHoursOverride&pageSize=100")).ReadAs<JsonElement>();
+        Assert.Contains(logs.GetProperty("items").EnumerateArray(), l => l.GetProperty("entityId").GetString() == IdOf(a).ToString());
+    }
+
+    [Fact]
+    public async Task Time_off_and_emergency_blocks_cannot_be_overridden_by_normal_booking()
+    {
+        var c = await Setup();
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/time-offs", new
+        {
+            dentistId = c.DentistA, start = At("14:00"), end = At("16:00"), type = "Leave",
+        })).StatusCode);
+        var res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("14:30"), allowOutside: true));
+        Assert.Equal("appointment.dentistTimeOff", await res.ErrorCode());
+
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/reserved-blocks", new
+        {
+            dentistId = c.DentistB, start = At("09:00"), end = At("10:00"),
+        })).StatusCode);
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("09:00")));
+        Assert.Equal("appointment.reservedForEmergency", await res.ErrorCode());
+        var emergency = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("09:00"), emergency: true)));
+        Assert.True(emergency.GetProperty("appointment").GetProperty("isEmergency").GetBoolean());
+
+        // Mevcut randevunun üzerine acil blok tanımlanamaz.
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("11:00"))));
+        var block = await c.Admin.PostJson("/api/v1/clinic/reserved-blocks", new { dentistId = c.DentistA, start = At("11:00"), end = At("12:00") });
+        Assert.Equal(HttpStatusCode.Conflict, block.StatusCode);
+        Assert.Equal("reservedBlock.appointmentConflict", await block.ErrorCode());
+        // Ünite bağlı blok: üniteyi kullanan başka hekimin randevusuyla da çakışamaz.
+        block = await c.Admin.PostJson("/api/v1/clinic/reserved-blocks", new { dentistId = c.DentistB, unitId = c.Unit, start = At("11:00"), end = At("11:30") });
+        Assert.Equal("reservedBlock.appointmentConflict", await block.ErrorCode());
+    }
+
+    [Fact]
+    public async Task Availability_shows_only_free_slots_inside_working_hours()
+    {
+        var c = await Setup();
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("19:00"), allowOutside: true)));
+
+        var slots = await (await c.Admin.GetAsync($"/api/v1/clinic/availability?treatmentTypeId={c.Exam}&from={Monday:yyyy-MM-dd}&dentistId={c.DentistA}"))
+            .ReadAs<JsonElement>();
+        var starts = slots.EnumerateArray().Select(s => s.GetProperty("startUtc").GetDateTime().ToUniversalTime()).ToList();
+        DateTime Utc(string hhmm) => DateTimeOffset.Parse(At(hhmm)).UtcDateTime;
+
+        Assert.Contains(Utc("09:00"), starts);
+        Assert.Contains(Utc("10:30"), starts);
+        Assert.DoesNotContain(Utc("10:00"), starts);
+        Assert.DoesNotContain(Utc("09:45"), starts);   // 10:00 randevusuyla örtüşür
+        Assert.DoesNotContain(Utc("12:30"), starts);   // mola
+        Assert.DoesNotContain(Utc("12:15"), starts);   // molaya taşar
+        Assert.Contains(Utc("17:30"), starts);
+        Assert.DoesNotContain(Utc("17:45"), starts);   // mesai bitişine taşar
+        Assert.True(starts.All(s => s < Utc("18:00")));
+    }
+
+    [Fact]
+    public async Task Move_uses_version_and_rechecks_conflicts()
+    {
+        var c = await Setup();
+        var a = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"))));
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("11:00"))));
+        var id = IdOf(a);
+
+        var res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new { version = Guid.NewGuid(), start = At("14:00") });
+        Assert.Equal("appointment.stale", await res.ErrorCode());
+
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new { version = VersionOf(a), start = At("11:15") });
+        Assert.Equal("appointment.dentistBusy", await res.ErrorCode());
+
+        // Kendi eski saatiyle örtüşen taşıma serbest (kendisi meşgul sayılmaz).
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new { version = VersionOf(a), start = At("09:15") });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var moved = await res.ReadAs<JsonElement>();
+        Assert.NotEqual(VersionOf(a), VersionOf(moved));
+        var last = moved.GetProperty("history").EnumerateArray().Last();
+        Assert.Equal("Rescheduled", last.GetProperty("change").GetString());
+        Assert.Equal(DateTimeOffset.Parse(At("09:00")).UtcDateTime, last.GetProperty("oldStartUtc").GetDateTime().ToUniversalTime());
+
+        // Başka hekime ve mesai dışına sürükleme: onay gerekir.
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new { version = VersionOf(moved), start = At("18:30"), dentistId = c.DentistB });
+        Assert.Equal("appointment.outsideWorkingHours", await res.ErrorCode());
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new
+        {
+            version = VersionOf(moved), start = At("18:30"), dentistId = c.DentistB, allowOutsideWorkingHours = true,
+        });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var final = (await res.ReadAs<JsonElement>()).GetProperty("appointment");
+        Assert.Equal(c.DentistB, final.GetProperty("dentistId").GetGuid());
+        Assert.True(final.GetProperty("isOutsideWorkingHours").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Status_transitions_follow_rules_and_cancel_frees_the_slot()
+    {
+        var c = await Setup();
+        var a = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+        var id = IdOf(a);
+
+        var res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status", new { version = VersionOf(a), status = "Completed" });
+        Assert.Equal("appointment.notStartedYet", await res.ErrorCode());
+
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status", new { version = VersionOf(a), status = "Cancelled", reason = "Hasta aradı" });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var cancelled = await res.ReadAs<JsonElement>();
+        Assert.Equal("Cancelled", cancelled.GetProperty("appointment").GetProperty("status").GetString());
+        Assert.Equal("Hasta aradı", cancelled.GetProperty("cancelReason").GetString());
+
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status", new { version = VersionOf(cancelled), status = "Confirmed" });
+        Assert.Equal("appointment.invalidTransition", await res.ErrorCode());
+        res = await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/move", new { version = VersionOf(cancelled), start = At("11:00") });
+        Assert.Equal("appointment.notEditable", await res.ErrorCode());
+
+        // İptal edilen randevunun saati yeniden kullanılabilir.
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+    }
+
+    [Fact]
+    public async Task Dentist_sees_and_books_only_own_appointments_receptionist_all()
+    {
+        var c = await Setup();
+        var dentistUser = await _api.CreateStaff(c.Admin, "Dentist");
+        var own = await CreateDentist(c.Admin, "Dt. Kendisi", dentistUser.Id);
+        var receptionistUser = await _api.CreateStaff(c.Admin, "Receptionist");
+        var dentist = await _api.As(dentistUser.Email, dentistUser.Password);
+        var receptionist = await _api.As(receptionistUser.Email, receptionistUser.Password);
+
+        var other = await Created(await receptionist.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"))));
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 2", isActive = true, displayOrder = 1 })).StatusCode);
+        var mine = await Created(await dentist.PostJson("/api/v1/clinic/appointments", Booking(c, own, At("09:00"))));
+
+        var res = await dentist.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("14:00")));
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.Equal("appointment.notOwn", await res.ErrorCode());
+
+        var range = $"from={Uri.EscapeDataString(At("00:00"))}&to={Uri.EscapeDataString(At("00:00", 1))}";
+        var list = await (await dentist.GetAsync($"/api/v1/clinic/appointments?{range}")).ReadAs<JsonElement>();
+        Assert.Equal([IdOf(mine)], list.EnumerateArray().Select(x => x.GetProperty("id").GetGuid()));
+        Assert.Equal(HttpStatusCode.NotFound, (await dentist.GetAsync($"/api/v1/clinic/appointments/{IdOf(other)}")).StatusCode);
+        Assert.Equal(2, (await (await receptionist.GetAsync($"/api/v1/clinic/appointments?{range}")).ReadAs<JsonElement>()).GetArrayLength());
+
+        // Hekim kendi randevusuna not ekler; iptal edemez (yalnızca geldi/gelmedi işaretler).
+        res = await dentist.PostJson($"/api/v1/clinic/appointments/{IdOf(mine)}/notes", new { body = "Kontrol 6 ay sonra." });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dentist.PostJson($"/api/v1/clinic/appointments/{IdOf(other)}/notes", new { body = "x" })).StatusCode);
+        res = await dentist.PostJson($"/api/v1/clinic/appointments/{IdOf(mine)}/status", new { version = VersionOf(mine), status = "Cancelled" });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+
+        var detail = await (await receptionist.GetAsync($"/api/v1/clinic/appointments/{IdOf(mine)}")).ReadAs<JsonElement>();
+        Assert.Equal("Kontrol 6 ay sonra.", detail.GetProperty("notes")[0].GetProperty("body").GetString());
+        Assert.Equal("Sol alt dişte hassasiyet", detail.GetProperty("complaintText").GetString());
+    }
+
+    [Fact]
+    public async Task Clinics_cannot_see_or_book_into_each_other()
+    {
+        var a = await Setup();
+        var b = await Setup();
+        var appt = await Created(await a.Admin.PostJson("/api/v1/clinic/appointments", Booking(a, a.DentistA, At("09:00"))));
+        var patientId = appt.GetProperty("appointment").GetProperty("patientId").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await b.Admin.GetAsync($"/api/v1/clinic/appointments/{IdOf(appt)}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(appt)}/status",
+            new { version = VersionOf(appt), status = "Cancelled" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.Admin.PostJson("/api/v1/clinic/appointments", Booking(b, a.DentistA, At("10:00")))).StatusCode);
+
+        // A'nın hastası B'de kullanılamaz ve aramada görünmez.
+        var res = await b.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            patientId, treatmentTypeId = b.Exam, dentistId = b.DentistA, start = At("10:00"),
+        });
+        Assert.Equal("patient.notFound", await res.ErrorCode());
+        Assert.Equal(0, (await (await b.Admin.GetAsync("/api/v1/clinic/patients?q=Ayşe")).ReadAs<JsonElement>()).GetArrayLength());
+        Assert.Equal(1, (await (await a.Admin.GetAsync("/api/v1/clinic/patients?q=Ayşe")).ReadAs<JsonElement>()).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Patient_input_is_validated()
+    {
+        var c = await Setup();
+        var res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            patient = new { fullName = "Ali" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"),
+        });
+        Assert.Equal("patient.contactRequired", await res.ErrorCode());
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            patient = new { fullName = "Ali", phone = "abc" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"),
+        });
+        Assert.Equal("validation.phone", await res.ErrorCode());
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            patient = new { fullName = "Ali", phone = "05320000000" }, treatmentTypeId = c.Exam, dentistId = c.DentistA,
+            start = "2020-01-06T09:00:00+03:00", allowOutsideWorkingHours = true,
+        });
+        Assert.Equal("appointment.inPast", await res.ErrorCode());
+    }
+}

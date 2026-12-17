@@ -51,6 +51,20 @@ public static partial class Validate
         return v;
     }
 
+    /// <summary>Telefon: rakam, boşluk, +, -, ( ) içerebilir; 7–15 rakam. Kaydedilen değer kırpılmış girdidir.</summary>
+    public static string Phone(string? value, string field = "phone")
+    {
+        var v = value?.Trim() ?? "";
+        var digits = v.Count(char.IsAsciiDigit);
+        if (!PhoneRegex().IsMatch(v) || digits is < 7 or > 15)
+            throw new ValidationAppException("validation.phone", "Invalid phone",
+                new Dictionary<string, string[]> { [field] = ["validation.phone"] });
+        return v;
+    }
+
+    [GeneratedRegex(@"^\+?[0-9 ()\-]{7,24}$")]
+    private static partial Regex PhoneRegex();
+
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{1,58})[a-z0-9]$")]
     private static partial Regex SlugRegex();
 }

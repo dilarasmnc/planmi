@@ -175,7 +175,9 @@
       "multiSession": "Çok seanslı tedavide seans sayısı (2–20) ve seans aralığı (1–365 gün) girilmeli.",
       "duplicateDay": "Aynı gün birden fazla kez girilmiş.",
       "timeRange": "Bitiş saati başlangıçtan sonra olmalı.",
-      "overlappingRanges": "Saat aralıkları çakışıyor."
+      "overlappingRanges": "Saat aralıkları çakışıyor.",
+      "invalid": "Geçersiz değer.",
+      "phone": "Geçerli bir telefon numarası girin."
     },
     "clinic": {
       "notFound": "Klinik bulunamadı.",
@@ -219,11 +221,34 @@
     },
     "reservedBlock": {
       "notFound": "Acil blok bulunamadı.",
-      "overlap": "Bu hekimin aynı saatte başka bir acil bloğu var."
+      "overlap": "Bu hekimin aynı saatte başka bir acil bloğu var.",
+      "appointmentConflict": "Bu aralıkta mevcut bir randevu var; acil blok tanımlanamaz."
     },
     "file": {
       "invalidType": "Yalnızca JPG, PNG veya WEBP yükleyebilirsiniz.",
       "tooLarge": "Dosya en fazla 2 MB olabilir."
+    },
+    "patient": {
+      "notFound": "Hasta bulunamadı.",
+      "contactRequired": "Telefon veya e-posta bilgisinden en az biri gerekli."
+    },
+    "appointment": {
+      "notFound": "Randevu bulunamadı.",
+      "stale": "Randevu siz düzenlerken başka biri tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
+      "notEditable": "İptal edilmiş veya tamamlanmış randevu düzenlenemez.",
+      "invalidTransition": "Randevu bu duruma geçirilemez.",
+      "notStartedYet": "Randevu saati gelmeden \"geldi\" veya \"gelmedi\" işaretlenemez.",
+      "notOwn": "Yalnızca kendi randevularınızı oluşturabilir ve değiştirebilirsiniz.",
+      "dentistNotEligible": "Seçilen hekim bu tedavi türü için uygun değil.",
+      "unitNotAllowed": "Seçilen ünite bu tedavi türü için uygun değil.",
+      "noUnitAvailable": "Bu saatte uygun boş ünite yok.",
+      "inPast": "Geçmiş bir saate randevu verilemez.",
+      "dentistBusy": "Hekimin bu saatte başka bir randevusu var.",
+      "unitBusy": "Ünite bu saatte dolu.",
+      "dentistTimeOff": "Hekim bu saatte izinli veya klinik kapalı.",
+      "reservedForEmergency": "Bu saat acil hastalar için ayrılmış. Yalnızca acil randevu verilebilir.",
+      "outsideWorkingHours": "Seçilen saat hekimin mesaisi veya molası dışında.",
+      "conflict": "Bu saat uygun değil."
     }
   }
 }

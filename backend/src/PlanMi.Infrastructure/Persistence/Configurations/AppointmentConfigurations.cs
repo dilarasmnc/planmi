@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using PlanMi.Domain.Entities;
+
+namespace PlanMi.Infrastructure.Persistence.Configurations;
+
+public class PatientConfiguration : IEntityTypeConfiguration<Patient>
+{
+    public void Configure(EntityTypeBuilder<Patient> b)
+    {
+        b.Property(x => x.FullName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Phone).HasMaxLength(32);
+        b.Property(x => x.Email).HasMaxLength(256);
+        b.Property(x => x.NormalizedEmail).HasMaxLength(256);
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.ClinicId, x.NormalizedEmail });
+        b.HasIndex(x => new { x.ClinicId, x.Phone });
+    }
+}
+
+public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
+{
+    public void Configure(EntityTypeBuilder<Appointment> b)
+    {
+        b.Property(x => x.ComplaintText).HasMaxLength(2000);
+        b.Property(x => x.CancelReason).HasMaxLength(500);
+        b.Property(x => x.Version).IsConcurrencyToken();
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Patient).WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Dentist).WithMany().HasForeignKey(x => x.DentistId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Unit).WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.TreatmentType).WithMany().HasForeignKey(x => x.TreatmentTypeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.History).WithOne().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.Notes).WithOne().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        // Çakışma sorguları bu indeksleri kullanır (serializable işlemde aralık kilidi buradan alınır).
+        b.HasIndex(x => new { x.DentistId, x.StartUtc, x.EndUtc });
+        b.HasIndex(x => new { x.UnitId, x.StartUtc, x.EndUtc });
+        b.HasIndex(x => new { x.ClinicId, x.StartUtc });
+        b.HasIndex(x => x.PatientId);
+    }
+}
+
+public class AppointmentStatusHistoryConfiguration : IEntityTypeConfiguration<AppointmentStatusHistory>
+{
+    public void Configure(EntityTypeBuilder<AppointmentStatusHistory> b)
+    {
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.HasIndex(x => x.AppointmentId);
+    }
+}
+
+public class AppointmentNoteConfiguration : IEntityTypeConfiguration<AppointmentNote>
+{
+    public void Configure(EntityTypeBuilder<AppointmentNote> b)
+    {
+        b.Property(x => x.Body).HasMaxLength(2000).IsRequired();
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.AuthorUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.AppointmentId);
+    }
+}

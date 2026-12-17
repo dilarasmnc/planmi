@@ -26,6 +26,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<TimeOff> TimeOffs => Set<TimeOff>();
     public DbSet<ReservedBlock> ReservedBlocks => Set<ReservedBlock>();
     public DbSet<ClinicOpeningHour> ClinicOpeningHours => Set<ClinicOpeningHour>();
+    public DbSet<Patient> Patients => Set<Patient>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<AppointmentStatusHistory> AppointmentStatusHistory => Set<AppointmentStatusHistory>();
+    public DbSet<AppointmentNote> AppointmentNotes => Set<AppointmentNote>();
+
+    public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
+    {
+        var strategy = Database.CreateExecutionStrategy();
+        var attempt = 0;
+        return strategy.ExecuteAsync(async token =>
+        {
+            if (attempt++ > 0) ChangeTracker.Clear(); // önceki denemenin yarım kalan değişiklikleri atılır
+            await using var tx = await Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);
+            // Değeri değiştirmeyen UPDATE: satıra işlem sonuna kadar yazma kilidi alınır (sağlayıcıdan bağımsız düz SQL).
+            await Clinics.Where(c => c.Id == clinicId)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.SlotStepMinutes, c => c.SlotStepMinutes), token);
+            var result = await action(token);
+            await tx.CommitAsync(token);
+            return result;
+        }, ct);
+    }
 
     /// <summary>
     /// Global query filter bu değeri kullanır. Klinik bağlamı yoksa Guid.Empty → hiçbir klinik verisi dönmez

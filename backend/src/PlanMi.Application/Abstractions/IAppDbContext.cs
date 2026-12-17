@@ -20,6 +20,18 @@ public interface IAppDbContext
     DbSet<TimeOff> TimeOffs { get; }
     DbSet<ReservedBlock> ReservedBlocks { get; }
     DbSet<ClinicOpeningHour> ClinicOpeningHours { get; }
+    DbSet<Patient> Patients { get; }
+    DbSet<Appointment> Appointments { get; }
+    DbSet<AppointmentStatusHistory> AppointmentStatusHistory { get; }
+    DbSet<AppointmentNote> AppointmentNotes { get; }
+
+    /// <summary>
+    /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.
+    /// Kilit, aynı klinikteki randevu yazımlarını sıraya sokar (kilitlenme/deadlock olmadan "ya biri ya öteki");
+    /// serializable seviye ise okunan aralıkları ayrıca korur. Geçici hatada değişiklik izleyicisi temizlenip
+    /// işlem baştan tekrarlanır; bu yüzden <paramref name="action"/> ihtiyaç duyduğu her şeyi kendisi yüklemelidir.
+    /// </summary>
+    Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct);
 
     /// <summary>Yalnızca platform işleri (süper admin klinik kurulumu, zamanlanmış işler) için tenant yazma korumasını kapatır.</summary>
     void DisableTenantGuard();

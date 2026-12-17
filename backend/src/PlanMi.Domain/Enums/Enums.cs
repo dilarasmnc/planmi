@@ -12,3 +12,10 @@ public enum Language { Tr = 1, En = 2 }
 public enum TimeOffType { Leave = 1, Holiday = 2, Other = 3 }
 
 public enum ReservedBlockType { Emergency = 1 }
+
+public enum AppointmentStatus { Pending = 1, Confirmed = 2, Cancelled = 3, NoShow = 4, Completed = 5 }
+
+/// <summary>Randevunun nereden geldiği (raporlar için).</summary>
+public enum AppointmentSource { Online = 1, Phone = 2, WalkIn = 3, Staff = 4 }
+
+public enum AppointmentChange { Created = 1, Rescheduled = 2, StatusChanged = 3, Updated = 4 }

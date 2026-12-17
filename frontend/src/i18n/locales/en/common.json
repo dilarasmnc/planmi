@@ -175,7 +175,9 @@
       "multiSession": "Multi-session treatments need a session count (2–20) and interval (1–365 days).",
       "duplicateDay": "The same day was entered more than once.",
       "timeRange": "End time must be after start time.",
-      "overlappingRanges": "Time ranges overlap."
+      "overlappingRanges": "Time ranges overlap.",
+      "invalid": "Invalid value.",
+      "phone": "Enter a valid phone number."
     },
     "clinic": {
       "notFound": "Clinic not found.",
@@ -219,11 +221,34 @@
     },
     "reservedBlock": {
       "notFound": "Emergency block not found.",
-      "overlap": "This dentist already has an emergency block at that time."
+      "overlap": "This dentist already has an emergency block at that time.",
+      "appointmentConflict": "There is an existing appointment in this range; an emergency block cannot be added."
     },
     "file": {
       "invalidType": "Only JPG, PNG or WEBP files are allowed.",
       "tooLarge": "File size must be at most 2 MB."
+    },
+    "patient": {
+      "notFound": "Patient not found.",
+      "contactRequired": "At least a phone number or an email address is required."
+    },
+    "appointment": {
+      "notFound": "Appointment not found.",
+      "stale": "This appointment was changed by someone else while you were editing. Please refresh and try again.",
+      "notEditable": "Cancelled or completed appointments cannot be edited.",
+      "invalidTransition": "The appointment cannot be moved to this status.",
+      "notStartedYet": "An appointment cannot be marked as attended or no-show before its start time.",
+      "notOwn": "You can only create and change your own appointments.",
+      "dentistNotEligible": "The selected dentist does not provide this treatment.",
+      "unitNotAllowed": "The selected unit is not suitable for this treatment.",
+      "noUnitAvailable": "No suitable unit is free at this time.",
+      "inPast": "Appointments cannot be booked in the past.",
+      "dentistBusy": "The dentist already has an appointment at this time.",
+      "unitBusy": "The unit is occupied at this time.",
+      "dentistTimeOff": "The dentist is on leave or the clinic is closed at this time.",
+      "reservedForEmergency": "This time is reserved for emergencies. Only an emergency appointment can be booked.",
+      "outsideWorkingHours": "The selected time is outside the dentist's working hours or during a break.",
+      "conflict": "This time is not available."
     }
   }
 }
