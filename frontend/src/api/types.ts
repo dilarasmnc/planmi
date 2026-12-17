@@ -57,3 +57,55 @@ export interface DentistSummary {
   treatmentTypeIds: string[]
   hasNoTreatmentTypes: boolean
 }
+
+// ---- Klinik kaynakları ve randevular (2.4b) ----
+export interface LocalizedText { tr: string | null; en: string | null }
+export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'NoShow' | 'Completed'
+export type AppointmentSource = 'Online' | 'Phone' | 'WalkIn' | 'Staff'
+
+export interface ClinicSettings { id: string; name: string; timeZoneId: string; slotStepMinutes: number; phone: string | null }
+
+export interface TreatmentType {
+  id: string; name: LocalizedText; description: LocalizedText; durationMinutes: number; isMultiSession: boolean
+  defaultSessionCount: number | null; defaultSessionIntervalDays: number | null; isEmergencyType: boolean
+  isOnlineBookable: boolean; price: number | null; isActive: boolean; displayOrder: number; allowedUnitIds: string[]
+}
+
+export interface Unit { id: string; name: string; isActive: boolean; displayOrder: number }
+
+export interface Dentist extends DentistSummary { title: string | null; displayOrder: number; userId: string | null }
+
+export interface TimeRange { start: string; end: string }
+export interface DaySchedule { dayOfWeek: string; working: TimeRange[]; breaks: TimeRange[] }
+export interface WeeklySchedule { dentistId: string; days: DaySchedule[] }
+
+export interface AppointmentItem {
+  id: string; patientId: string; patientName: string; patientPhone: string | null; dentistId: string; unitId: string
+  treatmentTypeId: string; treatmentName: LocalizedText; startUtc: string; endUtc: string; status: AppointmentStatus
+  source: AppointmentSource; isEmergency: boolean; isOutsideWorkingHours: boolean; version: string
+  seriesId: string | null; sessionNo: number | null; sessionCount: number | null
+}
+
+export interface AppointmentNote { id: string; authorUserId: string; authorName: string; body: string; createdAtUtc: string }
+export interface AppointmentHistory {
+  change: 'Created' | 'Rescheduled' | 'StatusChanged' | 'Updated'; fromStatus: AppointmentStatus | null; toStatus: AppointmentStatus
+  oldStartUtc: string | null; newStartUtc: string | null; changedByName: string | null
+  outsideWorkingHoursConfirmed: boolean; reason: string | null; atUtc: string
+}
+export interface AppointmentDetail {
+  appointment: AppointmentItem; patientEmail: string | null; patientLanguage: Language; complaintText: string | null
+  cancelReason: string | null; notes: AppointmentNote[]; history: AppointmentHistory[]; warnings: string[]
+}
+
+export interface Patient { id: string; fullName: string; phone: string | null; email: string | null; preferredLanguage: Language }
+export interface Slot { startUtc: string; endUtc: string; dentistId: string; unitId: string; inReservedBlock: boolean }
+
+export interface SeriesSession {
+  id: string; sessionNo: number; plannedDate: string; appointmentId: string | null
+  appointmentStartUtc: string | null; appointmentStatus: AppointmentStatus | null
+}
+export interface Series {
+  id: string; patientId: string; patientName: string; treatmentTypeId: string; treatmentName: LocalizedText
+  dentistId: string; intervalDays: number; status: 'Active' | 'Cancelled'; isCompleted: boolean; createdAtUtc: string
+  sessions: SeriesSession[]; futureAppointmentCount: number
+}

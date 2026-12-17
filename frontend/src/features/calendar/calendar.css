@@ -1,0 +1,95 @@
+/* ---- Takvim ---- */
+.cal-toolbar { gap: .5rem; }
+.cal-toolbar input[type='date'], .cal-toolbar select { width: auto; }
+.seg { display: inline-flex; border: 1px solid var(--pm-border); border-radius: 999px; overflow: hidden; }
+.seg button { background: #fff; border: 0; padding: .35rem .8rem; cursor: pointer; font: inherit; font-size: .85rem; color: var(--pm-text); }
+.seg button.on { background: var(--pm-cta); color: #fff; }
+
+.cal-scroll { overflow: auto; max-height: calc(100vh - 230px); background: var(--pm-surface); border-radius: var(--pm-radius); box-shadow: var(--pm-shadow); }
+.cal { display: grid; grid-template-columns: 56px repeat(var(--cols), minmax(150px, 1fr)); position: relative; }
+.cal-head { position: sticky; top: 0; z-index: 3; background: #fff; border-bottom: 1px solid var(--pm-border); padding: .5rem .6rem; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-head.is-today { color: var(--pm-cta); }
+.cal-corner { left: 0; z-index: 4; }
+.cal-times { position: relative; border-right: 1px solid var(--pm-border); }
+.cal-time { position: absolute; right: .4rem; transform: translateY(-.5em); font-size: .72rem; color: var(--pm-muted); }
+.cal-time:first-child { transform: none; }
+
+.cal-col { position: relative; border-right: 1px solid var(--pm-border); cursor: copy; }
+/* Hekim sütununda mesai dışı gri; mesai beyaz; mola taralı */
+.cal-col.has-hours { background: #f1f0f6; }
+.cal-bg { position: absolute; left: 0; right: 0; }
+.cal-open { background: #fff; }
+.cal-break { background: repeating-linear-gradient(45deg, #f4f2fb, #f4f2fb 6px, #e7e3f8 6px, #e7e3f8 12px); }
+.cal-line { height: 0; border-top: 1px solid #eceaf6; pointer-events: none; }
+.cal-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--pm-danger); z-index: 2; pointer-events: none; }
+
+.appt { position: absolute; left: 3px; right: 3px; z-index: 1; text-align: left; border: 1px solid transparent; border-left: 4px solid var(--pm-primary);
+  border-radius: 8px; background: #EEEAFD; color: var(--pm-text); padding: .2rem .4rem; overflow: hidden; cursor: pointer; font: inherit; font-size: .78rem; line-height: 1.25;
+  display: flex; flex-direction: column; gap: 1px; }
+.appt[draggable='true'] { cursor: grab; }
+.appt:focus-visible { outline: 2px solid var(--pm-cta); outline-offset: 1px; }
+.appt-time { font-weight: 600; font-size: .72rem; }
+.appt-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appt-sub { color: var(--pm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appt-flag { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: #FFE2C7; color: #8a4300; }
+.appt-flag-emg { background: var(--pm-danger-bg); color: var(--pm-danger); }
+
+.status-Pending { border-left-color: #E0A100; background: #FFF6DD; }
+.status-Confirmed { border-left-color: var(--pm-cta); }
+.status-Completed { border-left-color: var(--pm-success); background: var(--pm-success-bg); }
+.status-NoShow { border-left-color: var(--pm-danger); background: #F6EDEC; opacity: .85; }
+.status-Cancelled { border-left-color: #999; background: #eee; }
+/* Mesai dışı: kesik turuncu çerçeve + etiket (renk körlüğüne karşı yalnız renge dayanmaz) */
+.appt.is-outside { border: 2px dashed #E07A1F; border-left-width: 4px; }
+.appt.is-emergency { box-shadow: inset 0 0 0 1px var(--pm-danger); }
+
+.badge.status-Pending, .badge.status-Confirmed, .badge.status-Completed, .badge.status-NoShow, .badge.status-Cancelled { border-left: 0; }
+.badge.status-Confirmed { background: #EEEAFD; color: var(--pm-cta); }
+.badge.status-Pending { color: #8a6200; }
+.badge.status-Completed { color: var(--pm-success); }
+.badge.status-NoShow { color: var(--pm-danger); }
+.badge-outside { background: #FFE2C7; color: #8a4300; }
+
+.cal-legend { gap: 1rem; font-size: .8rem; }
+.dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -1px; border-left: 4px solid; }
+.dot-outside { border: 2px dashed #E07A1F; }
+.dot-break { background: repeating-linear-gradient(45deg, #f4f2fb, #f4f2fb 3px, #d9d3f5 3px, #d9d3f5 6px); border: 0; }
+
+/* ---- Form ve ayrıntı ---- */
+.fieldset { border: 1px solid var(--pm-border); border-radius: 10px; padding: .75rem 1rem 0; margin: 0 0 1rem; }
+.fieldset legend { font-weight: 600; padding: 0 .3rem; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .75rem; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 .75rem; }
+@media (max-width: 560px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+.pick-list { list-style: none; padding: 0; margin: .4rem 0 0; max-height: 160px; overflow: auto; }
+.pick-list li { padding: .25rem 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.chip { border: 1px solid var(--pm-border); background: #fff; border-radius: 999px; padding: .2rem .55rem; font: inherit; font-size: .8rem; cursor: pointer; }
+.chip-on { background: var(--pm-cta); border-color: var(--pm-cta); color: #fff; }
+.consent { display: flex; gap: .6rem; align-items: flex-start; background: var(--pm-bg); border-radius: 10px; padding: .75rem; margin-bottom: 1rem; }
+.consent input { margin-top: .2rem; width: auto; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
+.facts dt { color: var(--pm-muted); font-size: .85rem; }
+.facts dd { margin: 0; }
+.card.inset { box-shadow: none; border: 1px solid var(--pm-border); }
+.note-list { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.note-list li { padding: .4rem 0; border-bottom: 1px solid var(--pm-border); }
+.note-list p { margin: 0 0 .15rem; white-space: pre-wrap; }
+.session-list { padding-left: 1.2rem; margin: .25rem 0 .5rem; }
+.session-list li { padding: .2rem 0; }
+.modal:has(.consent) { max-width: 640px; }
+
+/* Takvim formları: .input sınıfıyla aynı görünüm */
+.field input:not([type='checkbox']):not([type='radio']), .field select, .field textarea,
+.cal-toolbar input, .cal-toolbar select, .note-input {
+  border: 1px solid var(--pm-border); border-radius: 10px; padding: .55rem .75rem;
+  font: inherit; color: inherit; background: #fff; width: 100%;
+}
+.cal-toolbar input, .cal-toolbar select { width: auto; padding: .35rem .6rem; }
+.field input:focus, .field select:focus, .field textarea:focus, .note-input:focus { border-color: var(--pm-primary); outline: none; box-shadow: 0 0 0 3px rgba(140,124,240,.2); }
+
+/* Kısa randevu (≈45 dk altı): saat + ad tek satırda, işaret sağda */
+.appt.is-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; row-gap: 0; padding-top: .1rem; }
+.appt.is-compact .appt-name { order: 1; flex: 1; min-width: 0; }
+.appt.is-compact .appt-flag { order: 2; }
+.appt.is-compact .appt-sub { order: 3; width: 100%; }

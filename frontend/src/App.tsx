@@ -7,8 +7,10 @@ import { UsersPage } from './features/admin/UsersPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
+import { CalendarPage } from './features/calendar/CalendarPage'
 import { DashboardPage } from './features/clinic/DashboardPage'
 import { StaffPage } from './features/clinic/StaffPage'
+import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
 
 export default function App() {
@@ -21,6 +23,8 @@ export default function App() {
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="treatment-types" element={<TreatmentTypesPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="admin/clinics" element={<RequireAuth platformAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth platformAdmin><UsersPage /></RequireAuth>} />

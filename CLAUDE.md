@@ -201,7 +201,14 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
   - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 48 entegrasyon (2.4a dahil).
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
-    - [ ] 2.4b takvim ekranı (günlük/haftalık, hekim/ünite, sürükle-bırak, mesai dışı işareti, randevu formu)
+    - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
+          çalışma saatleri/mola gölgesi, şimdi çizgisi; sürükle-bırak taşıma (sütuna göre hekim/ünite değişir,
+          mesai dışında onay penceresi); mesai dışı randevu kesikli turuncu + "Mesai dışı" etiketi; randevu formu
+          (yeni/mevcut hasta, boş slot önerileri, KVKK kutusu zorunlu, e-posta yok uyarısı); detay penceresi (durum,
+          iptal, taşı, not, geçmiş, seriye dönüştür, seri seans randevusu, seri iptali sorusu); tedavi türleri ekranı
+          ("Tüm hekimlere ekle" varsayılan işaretli); özet sayfasında tedavi listesi boş hekim uyarısı.
+          Bilinen sınırlar: izin günleri takvimde gölgelenmez; dokunmatikte sürükle-bırak yok (detaydaki "Taşı"
+          kullanılır); hekim çalışma planı düzenleme ekranı henüz yok (API var).
     - [ ] 2.4c raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)

@@ -46,6 +46,8 @@ export function AppLayout() {
               <NavLink to="/panel/admin/audit-logs">{t('nav.auditLogs')}</NavLink>
             </>
           )}
+          {inClinic && <NavLink to="/panel/calendar">{t('nav.calendar')}</NavLink>}
+          {inClinic && <NavLink to="/panel/treatment-types">{t('nav.treatmentTypes')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/staff">{t('nav.staff')}</NavLink>}
         </nav>
         <main className="content">
