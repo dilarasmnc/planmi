@@ -506,7 +506,7 @@ public class AppointmentTests(PlanMiFactory f)
         // Başka klinik göremez/değiştiremez.
         var other = await Setup();
         Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.GetAsync($"/api/v1/clinic/series/{seriesId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { cancelFutureAppointments = false })).StatusCode);
 
         // Hekim yalnızca kendi serilerini görür.
         var dentistUser = await _api.CreateStaff(c.Admin, "Dentist");
@@ -516,7 +516,9 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.Equal(0, (await (await dentist.GetAsync("/api/v1/clinic/series")).ReadAs<JsonElement>()).GetArrayLength());
 
         // İptal edilen seriye seans randevusu verilemez.
-        var cancelled = await (await c.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { })).ReadAs<JsonElement>();
+        // Gelecek randevuların ne olacağı açıkça belirtilmeli.
+        Assert.Equal("validation.required", await (await c.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { })).ErrorCode());
+        var cancelled = await (await c.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { cancelFutureAppointments = false })).ReadAs<JsonElement>();
         Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString());
         res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
@@ -524,5 +526,66 @@ public class AppointmentTests(PlanMiFactory f)
             seriesSessionId = series.GetProperty("sessions")[0].GetProperty("id").GetGuid(),
         });
         Assert.Equal("series.cancelled", await res.ErrorCode());
+    }
+
+    [Fact]
+    public async Task Cancelling_series_optionally_cancels_future_appointments()
+    {
+        var c = await Setup();
+        var canal = await TreatmentId(c.Admin, "Kanal tedavisi");
+        async Task<(Guid SeriesId, Guid[] Appts)> MakeSeries(string patient, string time)
+        {
+            var first = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", new
+            {
+                patient = new { fullName = patient, phone = "05320000000", email = "x@example.com" },
+                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time), kvkkConsentConfirmed = true,
+            }));
+            var series = await Created(await c.Admin.PostJson("/api/v1/clinic/series", new { fromAppointmentId = IdOf(first) }));
+            var s2 = series.GetProperty("sessions")[1].GetProperty("id").GetGuid();
+            var second = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", new
+            {
+                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time, 7), kvkkConsentConfirmed = true, seriesSessionId = s2,
+            }));
+            return (series.GetProperty("id").GetGuid(), [IdOf(first), IdOf(second)]);
+        }
+
+        var keep = await MakeSeries("Hasta Bir", "09:00");
+        var preview = await (await c.Admin.GetAsync($"/api/v1/clinic/series/{keep.SeriesId}")).ReadAs<JsonElement>();
+        Assert.Equal(2, preview.GetProperty("futureAppointmentCount").GetInt32());
+        await c.Admin.PostJson($"/api/v1/clinic/series/{keep.SeriesId}/cancel", new { cancelFutureAppointments = false });
+        foreach (var id in keep.Appts)
+            Assert.Equal("Confirmed", (await (await c.Admin.GetAsync($"/api/v1/clinic/appointments/{id}")).ReadAs<JsonElement>())
+                .GetProperty("appointment").GetProperty("status").GetString());
+
+        var drop = await MakeSeries("Hasta İki", "11:00");
+        var res = await c.Admin.PostJson($"/api/v1/clinic/series/{drop.SeriesId}/cancel", new { cancelFutureAppointments = true });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal(0, (await res.ReadAs<JsonElement>()).GetProperty("futureAppointmentCount").GetInt32());
+        foreach (var id in drop.Appts)
+        {
+            var d = await (await c.Admin.GetAsync($"/api/v1/clinic/appointments/{id}")).ReadAs<JsonElement>();
+            Assert.Equal("Cancelled", d.GetProperty("appointment").GetProperty("status").GetString());
+            Assert.Equal("series.cancelled", d.GetProperty("cancelReason").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task New_treatment_type_is_added_to_all_dentists_unless_disabled()
+    {
+        var c = await Setup();
+        object Body(string name, bool? addToAll) => new
+        {
+            name = new { tr = name, en = name }, durationMinutes = 30, isOnlineBookable = true, isActive = true, displayOrder = 20,
+            addToAllDentists = addToAll,
+        };
+        var withDefault = (await (await c.Admin.PostJson("/api/v1/clinic/treatment-types", Body("Beyazlatma", null))).ReadAs<JsonElement>()).GetProperty("id").GetGuid();
+        var optedOut = (await (await c.Admin.PostJson("/api/v1/clinic/treatment-types", Body("Protez", false))).ReadAs<JsonElement>()).GetProperty("id").GetGuid();
+        foreach (var dentistId in new[] { c.DentistA, c.DentistB })
+        {
+            var ids = (await (await c.Admin.GetAsync($"/api/v1/clinic/dentists/{dentistId}")).ReadAs<JsonElement>())
+                .GetProperty("treatmentTypeIds").EnumerateArray().Select(x => x.GetGuid()).ToList();
+            Assert.Contains(withDefault, ids);
+            Assert.DoesNotContain(optedOut, ids);
+        }
     }
 }

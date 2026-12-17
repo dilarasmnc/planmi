@@ -14,7 +14,8 @@ public sealed record TreatmentTypeDto(Guid Id, LocalizedText Name, LocalizedText
 
 public sealed record SaveTreatmentTypeRequest(LocalizedText Name, LocalizedText? Description, int DurationMinutes,
     bool IsMultiSession, int? DefaultSessionCount, int? DefaultSessionIntervalDays, bool IsEmergencyType,
-    bool IsOnlineBookable, decimal? Price, bool IsActive, int DisplayOrder, IReadOnlyList<Guid>? AllowedUnitIds);
+    bool IsOnlineBookable, decimal? Price, bool IsActive, int DisplayOrder, IReadOnlyList<Guid>? AllowedUnitIds,
+    bool? AddToAllDentists = null);
 
 public sealed class TreatmentTypeService(IAppDbContext db, ClinicAccess access)
 {
@@ -31,6 +32,11 @@ public sealed class TreatmentTypeService(IAppDbContext db, ClinicAccess access)
         var t = new TreatmentType();
         await ApplyAsync(t, r, ct);
         db.TreatmentTypes.Add(t);
+        // "Tüm hekimlere ekle" (yalnızca oluştururken; verilmezse true). Hekim listesi boş olan hekime randevu
+        // atanamadığı için yeni tedavi varsayılan olarak herkese eklenir; yönetici istemediğinden kaldırır.
+        if (r.AddToAllDentists ?? true)
+            foreach (var dentistId in await db.Dentists.Select(d => d.Id).ToListAsync(ct))
+                db.DentistTreatmentTypes.Add(new DentistTreatmentType { DentistId = dentistId, TreatmentTypeId = t.Id });
         await db.SaveChangesAsync(ct);
         return ToDto(t);
     }

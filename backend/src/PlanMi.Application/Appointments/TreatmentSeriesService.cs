@@ -20,16 +20,22 @@ public sealed record CreateSeriesRequest(
 
 public sealed record ReplanSessionRequest(DateOnly PlannedDate);
 
+/// <summary>
+/// <c>CancelFutureAppointments</c> zorunludur (varsayılan yok): true → seriye bağlı gelecek (Pending/Confirmed)
+/// randevular da iptal edilir; false → randevular olduğu gibi kalır. Arayüz önce <c>FutureAppointmentCount</c>'u sorar.
+/// </summary>
+public sealed record CancelSeriesRequest(bool? CancelFutureAppointments, string? Reason);
+
 public sealed record SeriesSessionDto(Guid Id, int SessionNo, DateOnly PlannedDate, Guid? AppointmentId,
     DateTime? AppointmentStartUtc, AppointmentStatus? AppointmentStatus);
 
 public sealed record SeriesDto(Guid Id, Guid PatientId, string PatientName, Guid TreatmentTypeId, LocalizedText TreatmentName,
     Guid DentistId, int IntervalDays, TreatmentSeriesStatus Status, bool IsCompleted, DateTime CreatedAtUtc,
-    IReadOnlyList<SeriesSessionDto> Sessions);
+    IReadOnlyList<SeriesSessionDto> Sessions, int FutureAppointmentCount);
 
 /// <summary>Çok seanslı tedavi serileri. Yetki: yönetici/sekreter tümü; hekim yalnızca sorumlu olduğu seriler.</summary>
 public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access, AvailabilityService availability,
-    IClock clock, IAuditLogger audit)
+    AppointmentService appointments, IClock clock, IAuditLogger audit)
 {
     public const int MinSessions = 2, MaxSessions = 20, MaxIntervalDays = 365;
 
@@ -39,12 +45,12 @@ public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access
         if (patientId is { } pid) q = q.Where(s => s.PatientId == pid);
         if (!includeCancelled) q = q.Where(s => s.Status == TreatmentSeriesStatus.Active);
         var list = await Query(q).OrderByDescending(s => s.CreatedAtUtc).Take(200).ToListAsync(ct);
-        return list.Select(ToDto).ToList();
+        return list.Select(s => ToDto(s, clock.UtcNow)).ToList();
     }
 
     public async Task<SeriesDto> GetAsync(Guid id, CancellationToken ct) =>
         ToDto(await Query(await ScopedAsync(ct)).FirstOrDefaultAsync(s => s.Id == id, ct)
-              ?? throw new NotFoundAppException("series.notFound"));
+              ?? throw new NotFoundAppException("series.notFound"), clock.UtcNow);
 
     public async Task<SeriesDto> CreateAsync(CreateSeriesRequest r, CancellationToken ct)
     {
@@ -113,14 +119,30 @@ public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access
         return await GetAsync(seriesId, ct);
     }
 
-    /// <summary>Seriyi iptal eder. Bağlı randevular kendiliğinden iptal edilmez (ayrı ayrı yönetilir).</summary>
-    public async Task<SeriesDto> CancelAsync(Guid seriesId, CancellationToken ct)
+    /// <summary>Seriyi iptal eder; gelecek randevuların ne olacağı açık parametreyle belirlenir.</summary>
+    public async Task<SeriesDto> CancelAsync(Guid seriesId, CancelSeriesRequest r, CancellationToken ct)
     {
-        var s = await LoadForWriteAsync(seriesId, ct);
-        s.Status = TreatmentSeriesStatus.Cancelled;
-        s.CancelledAtUtc = clock.UtcNow;
-        audit.Add("series.cancel", nameof(TreatmentSeries), s.Id.ToString());
-        await db.SaveChangesAsync(ct);
+        if (r.CancelFutureAppointments is not { } cancelFuture) throw Bad("cancelFutureAppointments", "validation.required");
+        var reason = Validate.Optional(r.Reason, "reason", 500);
+        await db.InBookingTransactionAsync(access.ClinicId, async tc =>
+        {
+            var s = await LoadForWriteAsync(seriesId, tc);
+            if (!access.IsFrontDesk && cancelFuture) throw new ForbiddenAppException(); // hekim randevu iptal edemez
+            s.Status = TreatmentSeriesStatus.Cancelled;
+            s.CancelledAtUtc = clock.UtcNow;
+            var cancelled = 0;
+            if (cancelFuture)
+            {
+                var ids = s.Sessions.Where(x => x.AppointmentId != null).Select(x => x.AppointmentId!.Value).ToList();
+                var future = await db.Appointments.Where(a => ids.Contains(a.Id) && a.StartUtc > clock.UtcNow
+                        && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed)).ToListAsync(tc);
+                foreach (var a in future) await appointments.CancelTrackedAsync(a, reason ?? "series.cancelled", tc);
+                cancelled = future.Count;
+            }
+            audit.Add("series.cancel", nameof(TreatmentSeries), s.Id.ToString(), new { cancelFutureAppointments = cancelFuture, cancelled });
+            await db.SaveChangesAsync(tc);
+            return cancelled;
+        }, ct);
         return await GetAsync(seriesId, ct);
     }
 
@@ -151,13 +173,14 @@ public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access
         q.AsNoTracking().Include(s => s.Patient).Include(s => s.TreatmentType)
             .Include(s => s.Sessions).ThenInclude(x => x.Appointment);
 
-    private static SeriesDto ToDto(TreatmentSeries s)
+    private static SeriesDto ToDto(TreatmentSeries s, DateTime now)
     {
         var sessions = s.Sessions.OrderBy(x => x.SessionNo).Select(x => new SeriesSessionDto(
             x.Id, x.SessionNo, x.PlannedDate, x.AppointmentId, x.Appointment?.StartUtc, x.Appointment?.Status)).ToList();
         var completed = sessions.All(x => x.AppointmentStatus == AppointmentStatus.Completed);
         return new SeriesDto(s.Id, s.PatientId, s.Patient!.FullName, s.TreatmentTypeId, Localized.Copy(s.TreatmentType!.Name),
-            s.DentistId, s.IntervalDays, s.Status, completed, s.CreatedAtUtc, sessions);
+            s.DentistId, s.IntervalDays, s.Status, completed, s.CreatedAtUtc, sessions,
+            sessions.Count(x => x.AppointmentStartUtc > now && x.AppointmentStatus is AppointmentStatus.Pending or AppointmentStatus.Confirmed));
     }
 
     private static ValidationAppException Bad(string field, string code) =>

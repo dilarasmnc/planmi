@@ -164,12 +164,17 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   aktif tedavi türleri seçili gelir, yönetici istemediklerini kaldırır. Güncellemede liste verilmezse mevcut
   seçim korunur. **Boş liste = hiçbir randevu atanamaz** (`dentist.noTreatments`), panelde uyarı gösterilir
   (`hasNoTreatmentTypes`). Tedavinin ünite listesi boşsa tüm üniteler uygundur.
+  Yeni tedavi türü oluşturulurken "Tüm hekimlere ekle" (`addToAllDentists`, arayüzde varsayılan işaretli;
+  API'de verilmezse true) tüm hekimlerin listesine ekler.
 - Eşzamanlı düzenleme: her randevuda `Version` (Guid); eski sürümle gelen yazma 409 `appointment.stale`.
 - **Çok seanslı seri:** mevcut randevudan (randevu 1. seans olur) veya hasta + tedavi + hekim + ilk gün ile
   oluşturulur; yalnızca `IsMultiSession` tedavi türlerinde. Seans sayısı/aralığı verilmezse tedavi türü varsayılanı
   (2–20 seans, 1–365 gün). Seanslar `TreatmentSeriesSessions`'ta planlanan günle durur; randevu `seriesSessionId`
   ile bağlanır (hasta ve tedavi seriyle aynı olmalı, seans başına tek randevu). Seans randevusu iptal edilince
-  bağ çözülür, seans yeniden planlanır. Seri iptali bağlı randevuları iptal etmez. "Tamamlandı" saklanmaz,
+  bağ çözülür, seans yeniden planlanır. **Seri iptali:** `cancelFutureAppointments` zorunlu (varsayılan yok).
+  Arayüz `futureAppointmentCount` > 0 ise "Bu seriye bağlı X gelecek randevu var, onlar da iptal edilsin mi?" sorar;
+  evet → gelecek Pending/Confirmed randevular iptal edilir (gerekçe `series.cancelled`; hastaya iptal e-postası
+  4. aşamada bildirim sistemine bağlanınca gider), hayır → randevular olduğu gibi kalır. "Tamamlandı" saklanmaz,
   tüm seans randevuları Completed ise hesaplanır. Hekim yalnızca sorumlu olduğu serileri görür.
 
 ## Faz 1 kilometre taşları
@@ -193,7 +198,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 46 entegrasyon (2.4a dahil).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 48 entegrasyon (2.4a dahil).
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [ ] 2.4b takvim ekranı (günlük/haftalık, hekim/ünite, sürükle-bırak, mesai dışı işareti, randevu formu)

@@ -269,18 +269,14 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             if ((r.Status is AppointmentStatus.Completed or AppointmentStatus.NoShow) && a.StartUtc > clock.UtcNow)
                 throw new ConflictAppException("appointment.notStartedYet");
 
-            a.Status = r.Status;
-            if (r.Status == AppointmentStatus.Cancelled)
+            if (r.Status == AppointmentStatus.Cancelled) await CancelTrackedAsync(a, reason, tc);
+            else
             {
-                a.CancelReason = reason;
-                a.CancelledAtUtc = clock.UtcNow;
-                // İptal edilen seans randevusu seriden çözülür; seans yeniden planlanabilir.
-                var linked = await db.TreatmentSeriesSessions.FirstOrDefaultAsync(x => x.AppointmentId == a.Id, tc);
-                if (linked is not null) linked.AppointmentId = null;
+                a.Status = r.Status;
+                Touch(a);
+                AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
+                audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = r.Status.ToString() });
             }
-            Touch(a);
-            AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
-            audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = r.Status.ToString() });
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
@@ -299,6 +295,23 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         await db.SaveChangesAsync(ct);
         var name = await db.Users.AsNoTracking().Where(u => u.Id == n.AuthorUserId).Select(u => u.FullName).FirstOrDefaultAsync(ct) ?? "";
         return new AppointmentNoteDto(n.Id, n.AuthorUserId, name, n.Body, n.CreatedAtUtc);
+    }
+
+    /// <summary>
+    /// İzlenen randevuyu iptal eder (geçmiş + audit; seans bağı çözülür). Kaydetmez — çağıran işlem kaydeder.
+    /// Seri iptalinde de kullanılır. Hastaya iptal e-postası 4. aşamada bildirim sistemine bağlanacak.
+    /// </summary>
+    internal async Task CancelTrackedAsync(Appointment a, string? reason, CancellationToken ct)
+    {
+        var from = a.Status;
+        a.Status = AppointmentStatus.Cancelled;
+        a.CancelReason = reason;
+        a.CancelledAtUtc = clock.UtcNow;
+        var linked = await db.TreatmentSeriesSessions.FirstOrDefaultAsync(x => x.AppointmentId == a.Id, ct);
+        if (linked is not null) linked.AppointmentId = null; // seans yeniden planlanabilir
+        Touch(a);
+        AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
+        audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = nameof(AppointmentStatus.Cancelled) });
     }
 
     // ------------------------------------------------------------------ kurallar

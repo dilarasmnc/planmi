@@ -69,7 +69,8 @@ public sealed class AppointmentsController(AppointmentService appointments, Avai
     public Task<SeriesDto> ReplanSession(Guid id, int sessionNo, ReplanSessionRequest r, CancellationToken ct) =>
         series.ReplanSessionAsync(id, sessionNo, r, ct);
 
-    [HttpPost("series/{id:guid}/cancel")] public Task<SeriesDto> CancelSeries(Guid id, CancellationToken ct) => series.CancelAsync(id, ct);
+    [HttpPost("series/{id:guid}/cancel")]
+    public Task<SeriesDto> CancelSeries(Guid id, CancelSeriesRequest r, CancellationToken ct) => series.CancelAsync(id, r, ct);
 
     [HttpGet("patients")]
     public Task<IReadOnlyList<PatientDto>> SearchPatients([FromQuery] string? q, CancellationToken ct) => appointments.SearchPatientsAsync(q, ct);
