@@ -132,7 +132,8 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 dotnet test backend/PlanMi.slnx      # Docker çalışıyor olmalı (entegrasyon testleri SQL Server container açar)
 cd frontend; npm run i18n:check; npm run lint; npm run build
 ```
-- **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları.
+- **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
+  slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
 - **Entegrasyon testleri** (gerçek SQL Server):
   - Rol bazlı erişim ve klinikler arası izolasyon
   - Hesap kilitleme
@@ -140,6 +141,9 @@ cd frontend; npm run i18n:check; npm run lint; npm run build
   - Şifre sıfırlama tokenının tek kullanımlık olması
   - Askıya alınan kliniğin kullanıcılarının giriş yapamaması
   - Süper admin görüntüleme oturumu (salt okunur / düzenleme) ve audit kayıtları
+  - Randevu: hekim/ünite çift randevusunun engellenmesi (aynı slota eşzamanlı 6 istek → tek kayıt),
+    "mesai dışı, yine de kaydet" onayı ve kaydı, izin/acil blok kuralları, sürükle-bırak taşıma ve sürüm
+    kontrolü, durum geçişleri, hekimin yalnızca kendi randevularını görmesi, klinikler arası izolasyon
 
 ---
 

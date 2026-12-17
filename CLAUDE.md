@@ -70,6 +70,8 @@ frontend/src/{api,i18n,theme,components,features/*}
   hastaya "talebiniz alındı" e-postası gider → talep klinik panelinde listelenir → personel onaylayınca
   anonimleştirme yapılır (red de mümkün, gerekçeli). DataSubjectRequests'te durum
   (Received/Approved/Rejected/Completed) ve tüm tarihler (talep, karar, tamamlanma) + karar veren personel tutulur.
+- Saklama süresi varsayılanları (hasta verisi 120 ay, şikâyet metni 365 gün) MVP için onaylı;
+  **canlıya geçiş öncesi hukukçu teyidi alınacak.**
 
 ## Güvenlik kuralları
 - Repoda build çıktısı/.env olmaz: `scripts/check-no-build-output.sh` (CI: repo-hygiene.yml).
@@ -97,6 +99,28 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed; en fazla 3 deneme; DedupKey ile tekrar yok.
 - Harita: Leaflet + OpenStreetMap. SEO: react-helmet-async + API sitemap.
 
+## Randevu kuralları (2.3)
+Onaylı: çift randevu yasağı, mesai dışı onayı + işaret + kayıt, hastaya yalnızca müsait slot.
+`(öneri)` ile işaretliler 2.3'te uygulanan varsayılanlardır; Dilara'nın onayı bekleniyor.
+- **Çift randevu hiçbir koşulda yok:** aynı hekime veya üniteye örtüşen aktif randevu (Pending/Confirmed/
+  Completed/NoShow) kaydedilemez. Kontrol + yazma tek işlemde: `IAppDbContext.InBookingTransactionAsync`
+  (klinik satırına yazma kilidi + SERIALIZABLE). Aralıklar yarı açık: 10:00–10:30 ile 10:30–11:00 çakışmaz.
+- **Mesai dışı:** personel (yönetici, hekim, sekreter) açık onayla (`allowOutsideWorkingHours=true`,
+  arayüzde "mesai dışı, yine de kaydet") mesai/mola dışına randevu girebilir. Onaysız istek 409
+  `appointment.outsideWorkingHours` alır. Randevu `IsOutsideWorkingHours` ile işaretlenir (takvimde görsel işaret),
+  kim/ne zaman `AppointmentStatusHistory.OutsideWorkingHoursConfirmed` + AuditLog
+  `appointment.outsideWorkingHoursOverride`'da tutulur. Onay; izin/tatili ve çift randevuyu **aşamaz**.
+- `(öneri)` Acil blokları yalnızca `isEmergency=true` randevu kullanır. Mevcut randevunun üzerine acil blok tanımlanamaz.
+- Hastalar online akışta **yalnızca müsait slotları** görür (SlotEngine.FindSlots; mesai dışı seçeneği yok).
+- `(öneri)` Hekim rolü yalnızca kendi randevularını görür/oluşturur/taşır; durumu yalnızca Completed/NoShow yapabilir.
+  Yönetici ve sekreter tüm hekimler için her işlemi yapar.
+- `(öneri)` Durum geçişleri: Pending→Confirmed/Cancelled; Confirmed→Cancelled/Completed/NoShow; Completed↔NoShow (düzeltme);
+  Cancelled son durumdur. Completed/NoShow randevu saati gelmeden işaretlenemez.
+- Eşzamanlı düzenleme: her randevuda `Version` (Guid); eski sürümle gelen yazma 409 `appointment.stale`.
+- `(öneri)` Personel 15 dk geriye dönük kayıt girebilir (kapıya gelen hasta); daha eskisi `appointment.inPast`.
+- `(öneri)` Personel hasta kaydında ad + (telefon veya e-posta) zorunlu; online akışta üçü de zorunlu (3. aşama).
+- `(öneri)` Hekimin tedavi listesi boşsa tüm tedavileri yapar; tedavinin ünite listesi boşsa tüm üniteler uygundur.
+
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
 2. Randevu motoru (kaynaklar, slot, çakışma, seri, acil blok, takvim, raporlar)
@@ -118,10 +142,11 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [ ] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 41 entegrasyon.
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı.
 - [ ] Hedef tarihleri kilometre taşlarına işle (Dilara'dan bekleniyor).
+- [ ] KVKK saklama süreleri için hukukçu teyidi al.
