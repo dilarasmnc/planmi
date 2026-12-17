@@ -178,6 +178,18 @@ public class AppointmentTests(PlanMiFactory f)
         // Ünite bağlı blok: üniteyi kullanan başka hekimin randevusuyla da çakışamaz.
         block = await c.Admin.PostJson("/api/v1/clinic/reserved-blocks", new { dentistId = c.DentistB, unitId = c.Unit, start = At("11:00"), end = At("11:30") });
         Assert.Equal("reservedBlock.appointmentConflict", await block.ErrorCode());
+
+        // İzin, mevcut randevuyu iptal etmez; yanıtta etkilenen aktif randevu sayısı döner (arayüz uyarısı için).
+        var leave = await (await c.Admin.PostJson("/api/v1/clinic/time-offs", new
+        {
+            dentistId = c.DentistA, start = At("10:30"), end = At("12:00"), type = "Leave",
+        })).ReadAs<JsonElement>();
+        Assert.Equal(1, leave.GetProperty("affectedAppointmentCount").GetInt32());
+        var holiday = await (await c.Admin.PostJson("/api/v1/clinic/time-offs", new
+        {
+            start = At("08:00"), end = At("09:30"), type = "Holiday",
+        })).ReadAs<JsonElement>();
+        Assert.Equal(1, holiday.GetProperty("affectedAppointmentCount").GetInt32()); // hekim B'nin acil randevusu
     }
 
     [Fact]

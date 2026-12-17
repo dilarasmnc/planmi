@@ -6,7 +6,10 @@ using PlanMi.Domain.Enums;
 
 namespace PlanMi.Application.Clinics;
 
-public sealed record TimeOffDto(Guid Id, Guid? DentistId, DateTime StartUtc, DateTime EndUtc, TimeOffType Type, string? Reason);
+/// <summary><c>AffectedAppointmentCount</c> yalnızca oluşturma yanıtında dolu: aralıktaki aktif randevu sayısı
+/// (randevular otomatik iptal edilmez; arayüz personeli uyarır).</summary>
+public sealed record TimeOffDto(Guid Id, Guid? DentistId, DateTime StartUtc, DateTime EndUtc, TimeOffType Type, string? Reason,
+    int? AffectedAppointmentCount = null);
 /// <summary>Zamanlar offset'li ISO 8601 olarak gelir (ör. 2027-01-05T09:00:00+03:00) ve UTC'ye çevrilir.</summary>
 public sealed record SaveTimeOffRequest(Guid? DentistId, DateTimeOffset Start, DateTimeOffset End, TimeOffType Type, string? Reason);
 
@@ -40,7 +43,10 @@ public sealed class AvailabilityBlocksService(IAppDbContext db, ClinicAccess acc
         var t = new TimeOff { DentistId = r.DentistId, StartUtc = s, EndUtc = e, Type = r.Type, Reason = Validate.Optional(r.Reason, "reason", 500) };
         db.TimeOffs.Add(t);
         await db.SaveChangesAsync(ct);
-        return new(t.Id, t.DentistId, t.StartUtc, t.EndUtc, t.Type, t.Reason);
+        var affected = await db.Appointments.CountAsync(a => a.StartUtc < e && a.EndUtc > s
+            && Appointment.ActiveStatuses.Contains(a.Status) && a.Status != AppointmentStatus.Completed && a.Status != AppointmentStatus.NoShow
+            && (r.DentistId == null || a.DentistId == r.DentistId), ct);
+        return new(t.Id, t.DentistId, t.StartUtc, t.EndUtc, t.Type, t.Reason, affected);
     }
 
     public async Task DeleteTimeOffAsync(Guid id, CancellationToken ct)

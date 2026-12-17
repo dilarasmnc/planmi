@@ -53,7 +53,8 @@
     "login": "Log in",
     "menu": "Menu",
     "calendar": "Calendar",
-    "treatmentTypes": "Treatment types"
+    "treatmentTypes": "Treatment types",
+    "schedule": "Working schedule"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -292,7 +293,9 @@
     "session": "Session {{no}}/{{count}}",
     "dragHint": "Drag an appointment to move it; click an empty area for a new appointment.",
     "outsideHoursTitle": "Out-of-hours appointment",
-    "outsideHoursQuestion": "The selected time ({{when}}) for {{name}} is outside the dentist's working hours or during a break. Do you want to save it anyway?"
+    "outsideHoursQuestion": "The selected time ({{when}}) for {{name}} is outside the dentist's working hours or during a break. Do you want to save it anyway?",
+    "leave": "On leave",
+    "holiday": "Holiday"
   },
   "appointment": {
     "newTitle": "New appointment",
@@ -401,5 +404,61 @@
     "unitsHint": "If none is selected, all units are suitable.",
     "addToAllDentists": "Add to all dentists",
     "addToAllDentistsHint": "If ticked, this treatment type is added to every dentist; you can remove it from a dentist later."
+  },
+  "schedule": {
+    "title": "Working schedule",
+    "weekly": "Weekly working hours",
+    "weeklyHint": "Online booking and the calendar follow these hours. You can add several ranges (e.g. 09:00–12:00 and 14:00–18:00). Breaks must be within working hours.",
+    "readOnlyHint": "You can view this schedule; the clinic admin or the dentist can edit it.",
+    "working": "Working",
+    "notWorking": "Not working",
+    "hours": "Hours",
+    "breaks": "Breaks",
+    "noBreak": "No break",
+    "addHours": "add range",
+    "addBreak": "add break",
+    "from": "From",
+    "to": "To",
+    "remove": "Remove",
+    "copyMonday": "Copy Monday to weekdays",
+    "reset": "Discard changes",
+    "savedHint": "Schedule saved. Existing appointments are unchanged; the new hours apply to future bookings.",
+    "discardChanges": "You have unsaved changes. Switch to another dentist anyway?",
+    "days": {
+      "Monday": "Monday",
+      "Tuesday": "Tuesday",
+      "Wednesday": "Wednesday",
+      "Thursday": "Thursday",
+      "Friday": "Friday",
+      "Saturday": "Saturday",
+      "Sunday": "Sunday"
+    },
+    "problems": {
+      "timeRange": "End time must be after start time.",
+      "overlap": "Ranges overlap.",
+      "breakOutside": "Breaks must be within working hours."
+    },
+    "leaves": "Dentist's leave",
+    "leavesHint": "No appointments can be booked with the dentist while on leave; shown as \"On leave\" in the calendar.",
+    "holidays": "Clinic holidays",
+    "holidaysHint": "No appointments can be booked on clinic holidays; shown as \"Holiday\" in the calendar. Only the clinic admin can add them.",
+    "addTimeOff": "Add",
+    "type": "Type",
+    "types": {
+      "Leave": "Leave",
+      "Holiday": "Holiday",
+      "Other": "Other"
+    },
+    "allDay": "All day",
+    "startDate": "First day",
+    "endDate": "Last day",
+    "reason": "Note (optional)",
+    "reasonPlaceholder": "e.g. Annual leave, conference, public holiday",
+    "reasonHint": "Visible to all staff. Do not enter sensitive data such as health information.",
+    "noTimeOff": "Nothing upcoming.",
+    "confirmDelete": "Delete this entry?",
+    "affected_one": "There is {{count}} active appointment in this period. Appointments are not cancelled automatically; move or cancel it in the calendar.",
+    "affected_other": "There are {{count}} active appointments in this period. Appointments are not cancelled automatically; move or cancel them in the calendar.",
+    "openCalendar": "Open in calendar"
   }
 }

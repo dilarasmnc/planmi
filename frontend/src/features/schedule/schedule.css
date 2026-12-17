@@ -1,0 +1,30 @@
+/* ---- Çalışma planı ---- */
+.sched-h2 { font-size: 1.1rem; margin: 0; }
+.sched-picker { gap: .5rem; }
+.sched-picker select { width: auto; }
+.sched-week { display: flex; flex-direction: column; border: 1px solid var(--pm-border); border-radius: 10px; overflow: hidden; }
+.sched-day { display: grid; grid-template-columns: 170px 1fr 1fr; gap: .5rem 1.25rem; align-items: start; padding: .7rem 1rem; border-bottom: 1px solid var(--pm-border); }
+.sched-day:last-child { border-bottom: 0; }
+.sched-day.is-off { background: #f7f6fb; }
+.sched-day.is-off .sched-dayname strong { color: var(--pm-muted); }
+.sched-dayname { display: flex; flex-direction: column; gap: .2rem; }
+.sched-toggle { display: inline-flex; gap: .4rem; align-items: center; font-size: .88rem; cursor: pointer; margin-bottom: .5rem; }
+.sched-toggle input { width: auto; margin: 0; }
+.sched-ranges { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+.sched-ranges > .hint:first-child { flex-basis: 100%; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
+.sched-range { display: inline-flex; align-items: center; gap: .25rem; background: var(--pm-bg); border-radius: 8px; padding: .2rem .35rem; }
+.sched-range input { width: auto; border: 1px solid var(--pm-border); border-radius: 6px; padding: .2rem .35rem; font: inherit; font-size: .88rem; background: #fff; }
+.sched-range input:disabled { background: transparent; border-color: transparent; color: var(--pm-text); }
+.sched-x { font-size: 1.1rem; line-height: 1; padding: 0 .2rem; color: var(--pm-muted); }
+.sched-problem { grid-column: 1 / -1; margin: 0; color: var(--pm-danger); font-size: .85rem; }
+.sched-form { margin: .5rem 0 1rem; }
+.sched-offs { list-style: none; margin: 0; padding: 0; }
+.sched-offs li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .55rem 0; border-bottom: 1px solid var(--pm-border); }
+.sched-offs li:last-child { border-bottom: 0; }
+.off-badge.off-leave { background: #FFE9DB; color: #8a4300; }
+.off-badge.off-holiday { background: #E4E2EE; color: #3d3a55; }
+@media (max-width: 720px) {
+  .sched-day { grid-template-columns: 1fr; padding: .7rem .75rem; }
+  .sched-dayname { flex-direction: row; justify-content: space-between; align-items: center; }
+  .sched-toggle { margin-bottom: 0; }
+}

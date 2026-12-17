@@ -53,7 +53,8 @@
     "login": "Giriş yap",
     "menu": "Menü",
     "calendar": "Takvim",
-    "treatmentTypes": "Tedavi türleri"
+    "treatmentTypes": "Tedavi türleri",
+    "schedule": "Çalışma planı"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -292,7 +293,9 @@
     "session": "Seans {{no}}/{{count}}",
     "dragHint": "Randevuyu taşımak için sürükleyin; yeni randevu için boş alana tıklayın.",
     "outsideHoursTitle": "Mesai dışı randevu",
-    "outsideHoursQuestion": "{{name}} randevusu için seçilen saat ({{when}}) hekimin mesaisi veya molası dışında. Yine de kaydetmek istiyor musunuz?"
+    "outsideHoursQuestion": "{{name}} randevusu için seçilen saat ({{when}}) hekimin mesaisi veya molası dışında. Yine de kaydetmek istiyor musunuz?",
+    "leave": "İzinli",
+    "holiday": "Tatil"
   },
   "appointment": {
     "newTitle": "Yeni randevu",
@@ -401,5 +404,61 @@
     "unitsHint": "Hiçbiri seçilmezse tüm üniteler uygundur.",
     "addToAllDentists": "Tüm hekimlere ekle",
     "addToAllDentistsHint": "İşaretliyse bu tedavi türü tüm hekimlerin listesine eklenir; istemediğiniz hekimden sonradan kaldırabilirsiniz."
+  },
+  "schedule": {
+    "title": "Çalışma planı",
+    "weekly": "Haftalık çalışma saatleri",
+    "weeklyHint": "Online randevu ve takvim bu saatlere göre çalışır. Birden fazla aralık girebilirsiniz (ör. 09:00–12:00 ve 14:00–18:00). Molalar mesai içinde olmalı.",
+    "readOnlyHint": "Bu planı görüntüleyebilirsiniz; düzenlemeyi klinik yöneticisi veya hekimin kendisi yapar.",
+    "working": "Çalışıyor",
+    "notWorking": "Çalışmıyor",
+    "hours": "Mesai",
+    "breaks": "Molalar",
+    "noBreak": "Mola yok",
+    "addHours": "aralık ekle",
+    "addBreak": "mola ekle",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "remove": "Kaldır",
+    "copyMonday": "Pazartesiyi hafta içine kopyala",
+    "reset": "Değişiklikleri geri al",
+    "savedHint": "Çalışma planı kaydedildi. Mevcut randevular değişmez; yeni saatler bundan sonraki randevularda geçerli.",
+    "discardChanges": "Kaydedilmemiş değişiklikler var. Yine de başka hekime geçilsin mi?",
+    "days": {
+      "Monday": "Pazartesi",
+      "Tuesday": "Salı",
+      "Wednesday": "Çarşamba",
+      "Thursday": "Perşembe",
+      "Friday": "Cuma",
+      "Saturday": "Cumartesi",
+      "Sunday": "Pazar"
+    },
+    "problems": {
+      "timeRange": "Bitiş saati başlangıçtan sonra olmalı.",
+      "overlap": "Aralıklar çakışıyor.",
+      "breakOutside": "Mola, mesai aralığının içinde olmalı."
+    },
+    "leaves": "Hekimin izinleri",
+    "leavesHint": "İzinli saatlerde hekime randevu verilemez; takvimde \"İzinli\" olarak görünür.",
+    "holidays": "Klinik tatilleri",
+    "holidaysHint": "Klinik tatilinde hiçbir hekime randevu verilemez; takvimde \"Tatil\" olarak görünür. Yalnızca klinik yöneticisi ekler.",
+    "addTimeOff": "Ekle",
+    "type": "Tür",
+    "types": {
+      "Leave": "İzin",
+      "Holiday": "Tatil",
+      "Other": "Diğer"
+    },
+    "allDay": "Tüm gün",
+    "startDate": "İlk gün",
+    "endDate": "Son gün",
+    "reason": "Açıklama (isteğe bağlı)",
+    "reasonPlaceholder": "ör. Yıllık izin, kongre, Ramazan Bayramı",
+    "reasonHint": "Tüm personel görür. Sağlık bilgisi gibi özel nitelikli veri yazmayın.",
+    "noTimeOff": "Yaklaşan kayıt yok.",
+    "confirmDelete": "Bu kayıt silinsin mi?",
+    "affected_one": "Bu aralıkta {{count}} aktif randevu var. Randevular otomatik iptal edilmez; takvimden taşıyın veya iptal edin.",
+    "affected_other": "Bu aralıkta {{count}} aktif randevu var. Randevular otomatik iptal edilmez; takvimden taşıyın veya iptal edin.",
+    "openCalendar": "Takvimde aç"
   }
 }

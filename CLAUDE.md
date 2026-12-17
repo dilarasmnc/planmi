@@ -207,8 +207,12 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           (yeni/mevcut hasta, boş slot önerileri, KVKK kutusu zorunlu, e-posta yok uyarısı); detay penceresi (durum,
           iptal, taşı, not, geçmiş, seriye dönüştür, seri seans randevusu, seri iptali sorusu); tedavi türleri ekranı
           ("Tüm hekimlere ekle" varsayılan işaretli); özet sayfasında tedavi listesi boş hekim uyarısı.
-          Bilinen sınırlar: izin günleri takvimde gölgelenmez; dokunmatikte sürükle-bırak yok (detaydaki "Taşı"
-          kullanılır); hekim çalışma planı düzenleme ekranı henüz yok (API var).
+          Takvimde hekim izni "İzinli" (şeftali, dik çizgili), klinik tatili "Tatil" (gri-mor, çapraz) gölge + etiketle
+          görünür; bu alanlara tıklayınca form açılmaz. Çalışma planı ekranı (`/panel/schedule`): haftalık mesai
+          (gün başına birden çok aralık), molalar (mesai içinde olmalı), hekim izinleri, klinik tatilleri (yalnızca
+          yönetici). Yönetici tüm hekimleri, hekim yalnızca kendini düzenler; sekreter görüntüler. İzin eklenince
+          yanıtta `affectedAppointmentCount` döner; randevular otomatik iptal edilmez, arayüz uyarır.
+          Dokunmatikte sürükle-bırak yok; detaydaki "Taşı" yeterli (onaylı).
     - [ ] 2.4c raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)

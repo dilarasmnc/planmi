@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { api, qs } from '../../api/client'
-import type { AppointmentDetail, AppointmentItem, WeeklySchedule } from '../../api/types'
+import type { AppointmentDetail, AppointmentItem, TimeOff, WeeklySchedule } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { ErrorAlert, Modal } from '../../components/ui'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
@@ -36,7 +37,11 @@ export function CalendarPage() {
   const isFrontDesk = isClinicAdmin || user?.role === 'Receptionist'
   const ownDentistId = isDentistRole ? dentists.find((d) => d.userId === user?.id)?.id ?? null : null
 
-  const [date, setDate] = useState(() => todayIn(tz))
+  const [params] = useSearchParams()
+  const [date, setDate] = useState(() => {
+    const p = params.get('date')
+    return p && /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : todayIn(tz)
+  })
   const [view, setView] = useState<View>('day')
   const [group, setGroup] = useState<Group>('dentist')
   const [resourceId, setResourceId] = useState('')
@@ -71,6 +76,11 @@ export function CalendarPage() {
       unitId: view === 'week' && group === 'unit' ? selectedResource?.id : undefined,
     })}`),
     enabled: !!settings && (view === 'day' || !!selectedResource),
+  })
+  const timeOffs = useQuery({
+    queryKey: ['time-offs', fromIso, toIso],
+    queryFn: () => api<TimeOff[]>(`/api/v1/clinic/time-offs${qs({ from: fromIso, to: toIso })}`),
+    enabled: !!settings,
   })
   const items = useMemo(() => (appointments.data ?? []).map((a) => ({
     a, start: utcToZoned(a.startUtc, tz), end: utcToZoned(a.endUtc, tz),
@@ -123,7 +133,8 @@ export function CalendarPage() {
   }
 
   const onColumnClick = (e: MouseEvent<HTMLDivElement>, col: Column) => {
-    if (readOnly || e.target !== e.currentTarget && !(e.target as HTMLElement).classList.contains('cal-bg')) return
+    const target = e.target as HTMLElement
+    if (readOnly || target.closest('.cal-off') || (target !== e.currentTarget && !target.classList.contains('cal-bg'))) return
     const minutes = Math.floor(minuteAt(e) / step) * step
     setForm({ date: col.date, minutes, dentistId: col.dentistId ?? ownDentistId ?? undefined, unitId: col.unitId })
   }
@@ -201,6 +212,17 @@ export function CalendarPage() {
                   {c.dentistId && wk.breaks.map(([s, e], i) => (
                     <div key={`b${i}`} className="cal-bg cal-break" title={t('calendar.break')} style={{ top: (s - gridStart) * PX_PER_MIN, height: (e - s) * PX_PER_MIN }} />
                   ))}
+                  {offsFor(timeOffs.data, c, tz, gridStart, gridEnd).map(({ off, s, e }) => {
+                    const holiday = off.type === 'Holiday' || !off.dentistId
+                    const label = t(holiday ? 'calendar.holiday' : 'calendar.leave')
+                    return (
+                      <div key={`o${off.id}`} className={`cal-bg cal-off ${holiday ? 'off-holiday' : 'off-leave'}`}
+                        title={`${label}${off.reason ? ` · ${off.reason}` : ''}`}
+                        style={{ top: (s - gridStart) * PX_PER_MIN, height: (e - s) * PX_PER_MIN }}>
+                        <span className="cal-off-label">{label}{off.reason && (e - s) * PX_PER_MIN > 40 ? <span className="cal-off-reason"> · {off.reason}</span> : null}</span>
+                      </div>
+                    )
+                  })}
                   {Array.from({ length: (gridEnd - gridStart) / 60 }, (_, i) => (
                     <div key={`l${i}`} className="cal-bg cal-line" style={{ top: i * 60 * PX_PER_MIN }} />
                   ))}
@@ -243,6 +265,8 @@ export function CalendarPage() {
         {(['Pending', 'Confirmed', 'Completed', 'NoShow'] as const).map((s) => <span key={s}><i className={`dot status-${s}`} /> {t(`appointment.status.${s}`)}</span>)}
         <span><i className="dot dot-outside" /> {t('calendar.outsideHours')}</span>
         <span><i className="dot dot-break" /> {t('calendar.break')}</span>
+        <span><i className="dot dot-leave" /> {t('calendar.leave')}</span>
+        <span><i className="dot dot-holiday" /> {t('calendar.holiday')}</span>
         {!readOnly && <span>{t('calendar.dragHint')}</span>}
       </div>
 
@@ -282,4 +306,20 @@ function workingFor(schedule: WeeklySchedule | undefined, date: string) {
   const day = schedule?.days.find((d) => d.dayOfWeek === DAY_NAMES[dayIndex(date)])
   const conv = (r: { start: string; end: string }) => [parseHhmm(r.start), parseHhmm(r.end)] as [number, number]
   return { working: (day?.working ?? []).map(conv), breaks: (day?.breaks ?? []).map(conv) }
+}
+
+/**
+ * Sütuna düşen izin/tatil aralıkları (görünür saatlere kırpılmış, dakika). Klinik tatili (hekimsiz) tüm sütunlarda,
+ * hekim izni yalnızca o hekimin sütununda görünür (ünite görünümünde hekim izni gösterilmez).
+ */
+function offsFor(offs: TimeOff[] | undefined, c: Column, tz: string, lo: number, hi: number) {
+  return (offs ?? []).flatMap((off) => {
+    if (off.dentistId && off.dentistId !== c.dentistId) return []
+    const st = utcToZoned(off.startUtc, tz)
+    const en = utcToZoned(off.endUtc, tz)
+    if (st.date > c.date || en.date < c.date || (en.date === c.date && en.minutes === 0)) return []
+    const s = Math.max(lo, st.date < c.date ? 0 : st.minutes)
+    const e = Math.min(hi, en.date > c.date ? 24 * 60 : en.minutes)
+    return e > s ? [{ off, s, e }] : []
+  })
 }

@@ -227,7 +227,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           <label><input type="checkbox" checked={isEmergency} onChange={(e) => setIsEmergency(e.target.checked)} /> {t('appointment.emergency')}</label>
           <span className="spacer" />
           <label htmlFor="src" className="hint">{t('appointment.source')}</label>
-          <select id="src" value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
+          <select id="src" className="select-sm" value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
             <option value="Phone">{t('appointment.sources.Phone')}</option>
             <option value="WalkIn">{t('appointment.sources.WalkIn')}</option>
             <option value="Staff">{t('appointment.sources.Staff')}</option>

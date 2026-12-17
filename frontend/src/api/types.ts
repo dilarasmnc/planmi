@@ -109,3 +109,9 @@ export interface Series {
   dentistId: string; intervalDays: number; status: 'Active' | 'Cancelled'; isCompleted: boolean; createdAtUtc: string
   sessions: SeriesSession[]; futureAppointmentCount: number
 }
+
+export type TimeOffType = 'Leave' | 'Holiday' | 'Other'
+export interface TimeOff {
+  id: string; dentistId: string | null; startUtc: string; endUtc: string; type: TimeOffType; reason: string | null
+  affectedAppointmentCount?: number | null
+}
