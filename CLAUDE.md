@@ -50,18 +50,37 @@ frontend/src/{api,i18n,theme,components,features/*}
 - **Yapılandırma:** Tüm ayarlar ortam değişkeni (`.env.example`); Azure'a özel sabit yok. .NET'te `__` ayırıcı.
 - **DB taşınabilirliği:** EF migration; SQL Server'a özel özellik (JSON sütun, temporal tablo vb.) yok. Guid PK.
 - **Rate limit:** auth, public, AI ve OTP uç noktalarında ASP.NET RateLimiter.
+- **API:** `/api/v1` sürümlü REST; ileride mobil uygulama da aynı API'yi kullanır (cookie'ye bağımlı akış yok).
+- **Taşınabilirlik:** Docker/docker-compose; dış servisler arayüz arkasında (`INotificationSender`, `IFileStorage`,
+  `IAiProvider`); iş mantığı `PlanMi.Jobs`'ta. README'de "Başka bir sağlayıcıya taşıma" bölümü güncel tutulur.
+
+## Tasarım
+- Renkler: ana #8C7CF0, arka plan #F5F3FE, CTA #5B4FD1, ikincil #FFD9C2, metin #2A2A38.
+- Fontlar: logo Dancing Script, diğer her yer Inter — **self-hosted** (@fontsource, harici CDN yok; onaylı).
+- Mobil uyumlu; hasta randevu akışı en fazla 4–5 adım
+  (şikâyet/tedavi → hekim veya "fark etmez" → tarih/saat → bilgiler + e-posta kodu → onay).
+- Dil: varsayılan **TR**, tarayıcı dilinden algılanmaz (onaylı); kullanıcı seçimi localStorage'da tutulur.
+  Tüm metinler çevrilebilir; `npm run i18n:check` TR/EN anahtar eşitliğini denetler.
 
 ## Yasal / KVKK kuralları (kritik)
 - **Hasta yorumu/puanı YOK** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik).
   Bunun yerine **iç memnuniyet anketi**: randevu `Completed` olunca tek kullanımlık link; sonuçlar yalnızca
   klinik raporlarında, hiçbir public endpoint'te dönmez.
-- **Fiyat herkese açık gösterilmez.** `Price` alanı yalnızca iç kullanım.
+- **Fiyat herkese açık gösterilmez.** `Price` alanı yalnızca iç kullanım; hiçbir public endpoint döndürmez.
 - AI içerik asistanı sistem prompt'u: abartısız, sağlık reklamı kurallarına uygun; teşekkür/memnuniyet
   ifadesi, fiyat, indirim, kampanya, "garanti" vb. vaat **yasak**. Taslak onaysız yayınlanmaz.
 - AI tedavi önerisi: tanı/ilaç/tedavi tavsiyesi yok; yalnızca kliniğin tedavi listesinden seçer (çıktı
   backend'de doğrulanır). Kişisel veri (ad/telefon/e-posta) AI'a gitmez. Uyarı metni her zaman görünür.
   Acil belirti → "Acil randevu" + klinik telefonu. AI hatasında elle seçim ekranına düşülür.
+  Uyarı metni (birebir): "Bu bir tanı değildir, yalnızca uygun randevu türünü seçmenize yardımcı olur.
+  Kesin değerlendirmeyi hekiminiz yapar."
+- AI anahtarları yalnızca backend'de (ortam değişkeni); AI uç noktaları rate limit'li. İçerik asistanında
+  hata olursa kullanıcıya hata mesajı gösterilir. İçerik taslakları TR/EN üretilebilir.
 - Hastadan yalnızca ad, telefon, e-posta. KVKK aydınlatma + açık rıza onayı zaman damgalı (ConsentRecords).
+  Röntgen ve hasta dosyaları **kapsam dışı**.
+- **E-posta doğrulama kodu (onaylı):** online randevu kesinleşmeden önce hastanın e-postasına 6 haneli kod
+  gönderilir; kod doğrulanmadan randevu oluşmaz. Kod hash'li ve süreli saklanır (EmailVerificationCodes),
+  deneme sayısı sınırlı, OTP uç noktası rate limit'li (uygulama 3. aşamada).
 - Randevu notları ve şikâyet metni yalnızca o kliniğin personeline görünür; hastaya/public'e dönmez.
 - **Saklama/silme:** klinik bazında hasta verisi saklama süresi; hasta silme talebi → anonimleştirme
   (randevu istatistikleri korunur, kimlik/iletişim/not/şikâyet silinir); şikâyet metinleri süre sonunda
@@ -70,10 +89,24 @@ frontend/src/{api,i18n,theme,components,features/*}
   hastaya "talebiniz alındı" e-postası gider → talep klinik panelinde listelenir → personel onaylayınca
   anonimleştirme yapılır (red de mümkün, gerekçeli). DataSubjectRequests'te durum
   (Received/Approved/Rejected/Completed) ve tüm tarihler (talep, karar, tamamlanma) + karar veren personel tutulur.
-- Saklama süresi varsayılanları (hasta verisi 120 ay, şikâyet metni 365 gün) MVP için onaylı;
-  **canlıya geçiş öncesi hukukçu teyidi alınacak.**
+- **Saklama süreleri (klinik ayarı):** hasta verisi varsayılan 120 ay (izinli aralık 12–240 ay), şikâyet metni
+  varsayılan 365 gün (30–3650 gün). MVP için onaylı; **canlıya geçiş öncesi hukukçu teyidi alınacak.**
+
+## Süper admin kuralları
+- Tüm klinikleri ve kullanıcıları yönetir (klinik oluştur/askıya al/aktifleştir, kullanıcı rol/aktiflik,
+  şifre sıfırlama daveti). Askıya alınan kliniğin oturumları iptal edilir.
+- Klinik paneline **varsayılan salt okunur** girer (view-session). Düzenleme modu için en az 10 karakterlik
+  gerekçe zorunlu; gerekçe audit'e yazılır.
+- Süper adminin klinik verisine eriştiği **her işlem** (okuma, yazma, engellenen istek) AuditLog'a yazılır:
+  kim, ne zaman, ne yaptı (`admin.viewSession.read/write/blocked`). Platform işlemleri de audit'lidir.
+- İlk süper admin: aşağıdaki "Güvenlik kuralları"ndaki seed politikası.
 
 ## Güvenlik kuralları
+- Şifreler PBKDF2 ile hash'lenir (en az 10 karakter, harf + rakam); 5 hatalı girişte 15 dk kilit.
+  Refresh token'lar hash'li saklanır, her kullanımda döner; yeniden kullanım tespitinde tüm oturumlar iptal.
+- Rol tabanlı yetkilendirme; hiçbir klinik başka kliniğin verisini göremez (tenant filtresi + yazma koruması).
+- Gizli bilgiler yalnızca ortam değişkeni / `.env`; `.env` asla commit edilmez (`.env.example` şablondur).
+- CORS yalnızca `Cors__AllowedOrigins` içindeki origin'lere açık.
 - Repoda build çıktısı/.env olmaz: `scripts/check-no-build-output.sh` (CI: repo-hygiene.yml).
 - Commit yazarı GitHub noreply adresidir; kişisel e-posta commit'lere girmez.
 - İlk süper admin: Development'ta boşsa `admin@planmi.local` geliştirme hesabı; diğer ortamlarda
@@ -97,6 +130,10 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - Çok seanslı tedavi: seri oluşturulur; seanslar hemen veya sonradan randevuya bağlanır; randevusuz seans
   yaklaşınca "sonraki seansınızı planlayın" hatırlatması.
 - Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed; en fazla 3 deneme; DedupKey ile tekrar yok.
+- **E-posta servisi (onaylı):** SMTP (MailKit) + **Brevo ücretsiz katman**; sağlayıcı yalnızca `Email__*` ortam
+  değişkenleriyle değişir (lokalde Mailpit). Onay/değişiklik/iptal e-postaları backend'den anında gider;
+  hatırlatmalar Functions ile. E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
+  `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
 - Harita: Leaflet + OpenStreetMap. SEO: react-helmet-async + API sitemap.
 
 ## Randevu kuralları (2.3)
@@ -147,6 +184,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
-      alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı.
-- [ ] Hedef tarihleri kilometre taşlarına işle (Dilara'dan bekleniyor).
+      alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
+      (onaylı karar: canlıya geçişte httpOnly cookie'ye geçilecek).
+- [ ] Hedef tarihleri kilometre taşlarına işle (Dilara sonra verecek; iş bunun için **beklemez**).
 - [ ] KVKK saklama süreleri için hukukçu teyidi al.
