@@ -136,9 +136,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
 - Harita: Leaflet + OpenStreetMap. SEO: react-helmet-async + API sitemap.
 
-## Randevu kuralları (2.3)
-Onaylı: çift randevu yasağı, mesai dışı onayı + işaret + kayıt, hastaya yalnızca müsait slot.
-`(öneri)` ile işaretliler 2.3'te uygulanan varsayılanlardır; Dilara'nın onayı bekleniyor.
+## Randevu kuralları (onaylı)
 - **Çift randevu hiçbir koşulda yok:** aynı hekime veya üniteye örtüşen aktif randevu (Pending/Confirmed/
   Completed/NoShow) kaydedilemez. Kontrol + yazma tek işlemde: `IAppDbContext.InBookingTransactionAsync`
   (klinik satırına yazma kilidi + SERIALIZABLE). Aralıklar yarı açık: 10:00–10:30 ile 10:30–11:00 çakışmaz.
@@ -147,16 +145,26 @@ Onaylı: çift randevu yasağı, mesai dışı onayı + işaret + kayıt, hastay
   `appointment.outsideWorkingHours` alır. Randevu `IsOutsideWorkingHours` ile işaretlenir (takvimde görsel işaret),
   kim/ne zaman `AppointmentStatusHistory.OutsideWorkingHoursConfirmed` + AuditLog
   `appointment.outsideWorkingHoursOverride`'da tutulur. Onay; izin/tatili ve çift randevuyu **aşamaz**.
-- `(öneri)` Acil blokları yalnızca `isEmergency=true` randevu kullanır. Mevcut randevunun üzerine acil blok tanımlanamaz.
 - Hastalar online akışta **yalnızca müsait slotları** görür (SlotEngine.FindSlots; mesai dışı seçeneği yok).
-- `(öneri)` Hekim rolü yalnızca kendi randevularını görür/oluşturur/taşır; durumu yalnızca Completed/NoShow yapabilir.
-  Yönetici ve sekreter tüm hekimler için her işlemi yapar.
-- `(öneri)` Durum geçişleri: Pending→Confirmed/Cancelled; Confirmed→Cancelled/Completed/NoShow; Completed↔NoShow (düzeltme);
-  Cancelled son durumdur. Completed/NoShow randevu saati gelmeden işaretlenemez.
+- Acil bloklarını yalnızca `isEmergency=true` randevu kullanır. Mevcut randevunun üzerine acil blok tanımlanamaz.
+- **Roller:** hekim yalnızca kendi randevularını görür/oluşturur/taşır, not ekler; durumu yalnızca
+  Completed/NoShow yapabilir. Yönetici ve sekreter tüm hekimler için her işlemi yapar.
+- **Durum geçişleri:** Pending→Confirmed/Cancelled; Confirmed→Cancelled/Completed/NoShow; Completed↔NoShow
+  (düzeltme); Cancelled son durumdur. Completed/NoShow randevu saati gelmeden işaretlenemez.
+- **Geriye dönük kayıt:** personel yalnızca **aynı gün** içinde (klinik saat dilimi) geriye dönük randevu
+  girebilir/taşıyabilir (randevusuz gelen hasta). Önceki günler `appointment.inPast`. Başlangıcı geçmişte olan
+  her kayıt/taşıma AuditLog'a `appointment.backdated` olarak yazılır.
+- **Personelin hasta girişi:** ad + (telefon veya e-posta) zorunlu; online akışta üçü de zorunlu (3. aşama).
+  E-posta yoksa randevu yanıtında `warnings: ["patient.noEmail"]` döner, arayüz
+  "Bu hastaya hatırlatma gönderilemez" uyarısını gösterir.
+- **KVKK onayı (personel girişi):** "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu
+  (`kvkkConsentConfirmed`) zorunlu; işaretlenmezse `appointment.consentRequired`. Her randevu için
+  ConsentRecords'a kanal (Online/Staff), işaretleyen kullanıcı, hasta, randevu ve zaman yazılır.
+- **Hekim–tedavi eşlemesi:** hekim yalnızca listesindeki tedavileri yapar. Yeni hekimde liste verilmezse tüm
+  aktif tedavi türleri seçili gelir, yönetici istemediklerini kaldırır. Güncellemede liste verilmezse mevcut
+  seçim korunur. **Boş liste = hiçbir randevu atanamaz** (`dentist.noTreatments`), panelde uyarı gösterilir
+  (`hasNoTreatmentTypes`). Tedavinin ünite listesi boşsa tüm üniteler uygundur.
 - Eşzamanlı düzenleme: her randevuda `Version` (Guid); eski sürümle gelen yazma 409 `appointment.stale`.
-- `(öneri)` Personel 15 dk geriye dönük kayıt girebilir (kapıya gelen hasta); daha eskisi `appointment.inPast`.
-- `(öneri)` Personel hasta kaydında ad + (telefon veya e-posta) zorunlu; online akışta üçü de zorunlu (3. aşama).
-- `(öneri)` Hekimin tedavi listesi boşsa tüm tedavileri yapar; tedavinin ünite listesi boşsa tüm üniteler uygundur.
 
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
@@ -179,7 +187,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 41 entegrasyon.
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 44 entegrasyon.
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)
