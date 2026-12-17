@@ -48,3 +48,12 @@ export interface StaffItem {
 export interface ViewSessionResult {
   accessToken: string; expiresAtUtc: string; clinicId: string; clinicName: string; editMode: boolean
 }
+
+/** Panelde uyarı için gereken hekim alanları (tam DTO 2.4'teki hekim ekranında). */
+export interface DentistSummary {
+  id: string
+  fullName: string
+  isActive: boolean
+  treatmentTypeIds: string[]
+  hasNoTreatmentTypes: boolean
+}

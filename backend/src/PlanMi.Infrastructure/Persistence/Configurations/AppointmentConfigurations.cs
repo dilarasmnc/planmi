@@ -58,3 +58,17 @@ public class AppointmentNoteConfiguration : IEntityTypeConfiguration<Appointment
         b.HasIndex(x => x.AppointmentId);
     }
 }
+
+public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord>
+{
+    public void Configure(EntityTypeBuilder<ConsentRecord> b)
+    {
+        b.Property(x => x.TextVersion).HasMaxLength(50);
+        b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.PatientId);
+        b.HasIndex(x => x.AppointmentId);
+    }
+}

@@ -84,3 +84,23 @@ public class AppointmentNote : Entity, IClinicScoped
     public Guid AuthorUserId { get; set; }
     public string Body { get; set; } = "";
 }
+
+/// <summary>
+/// KVKK aydınlatma + açık rıza kaydı. Silinmez/değiştirilmez; her randevu girişinde yeni kayıt.
+/// Personel girişinde: "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu → kanal Staff + işaretleyen kullanıcı.
+/// Online akışta (3. aşama): kanal Online, metin sürümü ve IP.
+/// </summary>
+public class ConsentRecord : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public Guid PatientId { get; set; }
+    public Guid? AppointmentId { get; set; }
+    public ConsentChannel Channel { get; set; }
+    /// <summary>Personel kanalında kutuyu işaretleyen kullanıcı; online kanalda null.</summary>
+    public Guid? RecordedByUserId { get; set; }
+    public bool InformationNoticeGiven { get; set; }
+    public bool ExplicitConsentGiven { get; set; }
+    /// <summary>Onaylanan metnin sürümü (ConsentTexts, 3. aşama).</summary>
+    public string? TextVersion { get; set; }
+    public string? IpAddress { get; set; }
+}

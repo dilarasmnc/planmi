@@ -9,7 +9,7 @@ namespace PlanMi.Application.Clinics;
 
 public sealed record DentistDto(Guid Id, Guid? UserId, string FullName, string? Title, LocalizedText Specialty, LocalizedText Education,
     LocalizedText Bio, int? ExperienceYears, string? PhotoUrl, bool IsBookableOnline, bool IsVisibleOnPage, int DisplayOrder,
-    bool IsActive, IReadOnlyList<Guid> TreatmentTypeIds);
+    bool IsActive, IReadOnlyList<Guid> TreatmentTypeIds, bool HasNoTreatmentTypes);
 
 public sealed record SaveDentistRequest(Guid? UserId, string FullName, string? Title, LocalizedText? Specialty, LocalizedText? Education,
     LocalizedText? Bio, int? ExperienceYears, bool IsBookableOnline, bool IsVisibleOnPage, int DisplayOrder, bool IsActive,
@@ -137,7 +137,13 @@ public sealed class DentistService(IAppDbContext db, ClinicAccess access, IFileS
                 throw new ConflictAppException("dentist.userAlreadyLinked");
         }
 
-        var ttIds = (r.TreatmentTypeIds ?? []).Distinct().ToList();
+        // Yeni hekim: liste verilmezse tüm aktif tedavi türleri seçili gelir (yönetici istemediklerini kaldırır).
+        // Güncelleme: liste verilmezse mevcut seçim korunur. Boş liste = hiçbir tedavi yok → randevu atanamaz.
+        List<Guid> ttIds;
+        if (r.TreatmentTypeIds is not null) ttIds = r.TreatmentTypeIds.Distinct().ToList();
+        else if (d.CreatedAtUtc == default) // henüz kaydedilmemiş yeni hekim
+            ttIds = await db.TreatmentTypes.Where(t => t.IsActive).Select(t => t.Id).ToListAsync(ct);
+        else ttIds = d.TreatmentTypes.Select(t => t.TreatmentTypeId).ToList();
         if (ttIds.Count > 0 && await db.TreatmentTypes.CountAsync(t => ttIds.Contains(t.Id), ct) != ttIds.Count)
             throw TreatmentTypeService.Bad("treatmentTypeIds", "treatmentType.notFound");
 
@@ -159,5 +165,5 @@ public sealed class DentistService(IAppDbContext db, ClinicAccess access, IFileS
 
     private static DentistDto ToDto(Dentist d) => new(d.Id, d.UserId, d.FullName, d.Title, Localized.Copy(d.Specialty),
         Localized.Copy(d.Education), Localized.Copy(d.Bio), d.ExperienceYears, d.PhotoUrl, d.IsBookableOnline, d.IsVisibleOnPage,
-        d.DisplayOrder, d.IsActive, d.TreatmentTypes.Select(t => t.TreatmentTypeId).ToList());
+        d.DisplayOrder, d.IsActive, d.TreatmentTypes.Select(t => t.TreatmentTypeId).ToList(), d.TreatmentTypes.Count == 0);
 }

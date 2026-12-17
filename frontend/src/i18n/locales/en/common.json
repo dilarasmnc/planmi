@@ -141,7 +141,9 @@
   },
   "dashboard": {
     "title": "Overview",
-    "comingSoon": "Calendar, appointments and reports will be added here in the next stage (booking engine)."
+    "comingSoon": "Calendar, appointments and reports will be added here in the next stage (booking engine).",
+    "noTreatmentsTitle": "A dentist has no treatment types",
+    "noTreatmentsBody": "No appointments can be assigned to these dentists because no treatment types are selected for them: {{names}}. Select treatment types in the dentist settings."
   },
   "errors": {
     "common": {
@@ -208,7 +210,8 @@
       "notFound": "Dentist not found.",
       "notOwnSchedule": "You can only edit your own availability.",
       "invalidUser": "The selected user must have the \"Dentist\" role in this clinic.",
-      "userAlreadyLinked": "This user is already linked to another dentist profile."
+      "userAlreadyLinked": "This user is already linked to another dentist profile.",
+      "noTreatments": "No treatment types are selected for this dentist; appointments cannot be assigned."
     },
     "treatmentType": {
       "notFound": "Treatment type not found."
@@ -248,7 +251,13 @@
       "dentistTimeOff": "The dentist is on leave or the clinic is closed at this time.",
       "reservedForEmergency": "This time is reserved for emergencies. Only an emergency appointment can be booked.",
       "outsideWorkingHours": "The selected time is outside the dentist's working hours or during a break.",
-      "conflict": "This time is not available."
+      "conflict": "This time is not available.",
+      "consentRequired": "To save, tick \"The privacy notice was given to the patient / consent obtained\"."
+    }
+  },
+  "warnings": {
+    "patient": {
+      "noEmail": "Reminders cannot be sent to this patient (no email address)."
     }
   }
 }

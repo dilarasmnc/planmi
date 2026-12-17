@@ -24,6 +24,7 @@ public interface IAppDbContext
     DbSet<Appointment> Appointments { get; }
     DbSet<AppointmentStatusHistory> AppointmentStatusHistory { get; }
     DbSet<AppointmentNote> AppointmentNotes { get; }
+    DbSet<ConsentRecord> ConsentRecords { get; }
 
     /// <summary>
     /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.

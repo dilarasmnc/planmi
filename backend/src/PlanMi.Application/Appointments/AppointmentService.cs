@@ -16,11 +16,12 @@ public sealed record PatientDto(Guid Id, string FullName, string? Phone, string?
 /// Personelin randevu girişi. Zamanlar offset'li ISO 8601 (ör. 2027-01-05T09:00:00+03:00).
 /// <c>AllowOutsideWorkingHours</c>: "mesai dışı, yine de kaydet" onayı; çift randevuyu hiçbir zaman açmaz.
 /// <c>UnitId</c> boşsa uygun ilk ünite atanır.
+/// <c>KvkkConsentConfirmed</c>: "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu — zorunlu.
 /// </summary>
 public sealed record CreateAppointmentRequest(
     Guid? PatientId, PatientInput? Patient, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId,
     DateTimeOffset Start, int? DurationMinutes, bool IsEmergency, bool AllowOutsideWorkingHours,
-    AppointmentSource? Source, string? ComplaintText, string? Note);
+    AppointmentSource? Source, string? ComplaintText, string? Note, bool KvkkConsentConfirmed);
 
 public sealed record UpdateAppointmentRequest(
     Guid Version, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId, DateTimeOffset Start, int? DurationMinutes,
@@ -46,7 +47,15 @@ public sealed record AppointmentHistoryDto(
 
 public sealed record AppointmentDetail(
     AppointmentListItem Appointment, string? PatientEmail, Language PatientLanguage, string? ComplaintText,
-    string? CancelReason, IReadOnlyList<AppointmentNoteDto> Notes, IReadOnlyList<AppointmentHistoryDto> History);
+    string? CancelReason, IReadOnlyList<AppointmentNoteDto> Notes, IReadOnlyList<AppointmentHistoryDto> History,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>Arayüzde gösterilecek uyarı kodları (hata değildir; i18n: <c>warnings.*</c>).</summary>
+public static class AppointmentWarnings
+{
+    /// <summary>Hastanın e-postası yok → "Bu hastaya hatırlatma gönderilemez".</summary>
+    public const string PatientNoEmail = "patient.noEmail";
+}
 
 /// <summary>
 /// Randevu oluşturma/düzenleme/taşıma, durum geçişleri ve notlar.
@@ -62,8 +71,6 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
 {
     public const int MaxListDays = 42;
     public const int MinDuration = 5, MaxDuration = 480;
-    /// <summary>Personel, kapıya gelen hastayı birkaç dakika geriye dönük kaydedebilsin diye tolerans.</summary>
-    public static readonly TimeSpan StaffPastGrace = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan MaxAhead = TimeSpan.FromDays(366);
 
     // ------------------------------------------------------------------ okuma
@@ -101,7 +108,8 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
                 .Select(h => new AppointmentHistoryDto(h.Change, h.FromStatus, h.ToStatus, h.OldStartUtc, h.NewStartUtc,
                     h.OldDentistId, h.NewDentistId, h.ChangedByUserId,
                     h.ChangedByUserId is { } cb ? names.GetValueOrDefault(cb) : null,
-                    h.OutsideWorkingHoursConfirmed, h.Reason, h.CreatedAtUtc)).ToList());
+                    h.OutsideWorkingHoursConfirmed, h.Reason, h.CreatedAtUtc)).ToList(),
+            a.Patient.Email is null ? [AppointmentWarnings.PatientNoEmail] : []);
     }
 
     public async Task<IReadOnlyList<PatientDto>> SearchPatientsAsync(string? term, CancellationToken ct)
@@ -126,6 +134,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         var note = Validate.Optional(r.Note, "note", 2000);
         var source = r.Source ?? AppointmentSource.Staff;
         if (source == AppointmentSource.Online) throw Bad("source", "validation.invalid"); // online kayıt yalnızca hasta akışından
+        if (!r.KvkkConsentConfirmed) throw Bad("kvkkConsentConfirmed", "appointment.consentRequired");
         var newPatient = r.PatientId is null ? BuildPatient(r.Patient) : null;
 
         var id = await db.InBookingTransactionAsync(access.ClinicId, async tc =>
@@ -155,6 +164,12 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             };
             db.Appointments.Add(a);
             AddHistory(a, AppointmentChange.Created, null, null, outside, null);
+            db.ConsentRecords.Add(new ConsentRecord
+            {
+                PatientId = patientId, AppointmentId = a.Id, Channel = ConsentChannel.Staff, RecordedByUserId = RequireUser(),
+                InformationNoticeGiven = true, ExplicitConsentGiven = true,
+            });
+            AuditBackdated(a, start);
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });
             audit.Add("appointment.create", nameof(Appointment), a.Id.ToString(),
                 new { a.DentistId, a.UnitId, a.StartUtc, a.EndUtc, a.IsEmergency, outsideWorkingHours = outside, source = source.ToString() });
@@ -200,6 +215,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             {
                 (var newUnit, outside) = await EnsureBookableAsync(el, dentistId, unitId, start, end, emergency, allowOutside, a.Id, tc);
                 a.UnitId = newUnit;
+                if (start != oldStart) AuditBackdated(a, start);
             }
 
             a.TreatmentTypeId = treatmentTypeId;
@@ -286,7 +302,11 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
     private async Task<(Guid UnitId, bool Outside)> EnsureBookableAsync(Eligibility el, Guid dentistId, Guid? unitId,
         DateTime start, DateTime end, bool emergency, bool allowOutside, Guid? excludeId, CancellationToken ct)
     {
-        if (!el.DentistIds.Contains(dentistId)) throw Bad("dentistId", "appointment.dentistNotEligible");
+        if (!el.DentistIds.Contains(dentistId))
+        {
+            var hasNone = !await db.DentistTreatmentTypes.AnyAsync(x => x.DentistId == dentistId, ct);
+            throw Bad("dentistId", hasNone ? "dentist.noTreatments" : "appointment.dentistNotEligible");
+        }
         if (unitId is { } uid && !el.AllowedUnitIds.Contains(uid)) throw Bad("unitId", "appointment.unitNotAllowed");
         var candidates = unitId is { } only ? new[] { only } : el.AllowedUnitIds.ToArray();
         if (candidates.Length == 0) throw new ConflictAppException("appointment.noUnitAvailable");
@@ -296,8 +316,11 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         var data = await availability.LoadAsync(start, end, [dentistId], candidates, excludeId, ct);
         var dentist = data.Dentists.Single();
         var localDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(start, tz));
+        // Personel aynı gün içinde geriye dönük kayıt girebilir (randevusuz gelen hasta); önceki günler kapalı.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.UtcNow, tz));
+        var notBefore = SlotEngine.LocalToUtc(today, TimeOnly.MinValue, tz);
         var q = new SlotQuery(localDate, tz, (int)(end - start).TotalMinutes, clinic.SlotStepMinutes,
-            clock.UtcNow - StaffPastGrace, emergency, el.AllowedUnitIds);
+            notBefore, emergency, el.AllowedUnitIds);
         var slot = new Interval(start, end);
 
         var last = SlotConflict.UnitBusy;
@@ -380,6 +403,13 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         });
         if (outsideConfirmed)
             audit.Add("appointment.outsideWorkingHoursOverride", nameof(Appointment), a.Id.ToString(), new { a.DentistId, a.StartUtc, a.EndUtc });
+    }
+
+    /// <summary>Başlangıcı geçmişte olan her kayıt/taşıma ayrıca audit'e yazılır.</summary>
+    private void AuditBackdated(Appointment a, DateTime start)
+    {
+        if (start < clock.UtcNow)
+            audit.Add("appointment.backdated", nameof(Appointment), a.Id.ToString(), new { a.DentistId, a.StartUtc, a.EndUtc });
     }
 
     private void Touch(Appointment a)

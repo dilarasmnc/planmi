@@ -141,7 +141,9 @@
   },
   "dashboard": {
     "title": "Özet",
-    "comingSoon": "Takvim, randevular ve raporlar bir sonraki aşamada (randevu motoru) bu ekrana eklenecek."
+    "comingSoon": "Takvim, randevular ve raporlar bir sonraki aşamada (randevu motoru) bu ekrana eklenecek.",
+    "noTreatmentsTitle": "Tedavi türü seçilmemiş hekim var",
+    "noTreatmentsBody": "Şu hekimlere hiçbir randevu atanamaz, çünkü yapabilecekleri tedavi türleri seçilmemiş: {{names}}. Hekim ayarlarından tedavi türlerini seçin."
   },
   "errors": {
     "common": {
@@ -208,7 +210,8 @@
       "notFound": "Hekim bulunamadı.",
       "notOwnSchedule": "Yalnızca kendi müsaitliğinizi düzenleyebilirsiniz.",
       "invalidUser": "Seçilen kullanıcı bu klinikte \"Diş hekimi\" rolünde olmalı.",
-      "userAlreadyLinked": "Bu kullanıcı başka bir hekim profiline bağlı."
+      "userAlreadyLinked": "Bu kullanıcı başka bir hekim profiline bağlı.",
+      "noTreatments": "Bu hekime tedavi türü seçilmemiş; randevu atanamaz."
     },
     "treatmentType": {
       "notFound": "Tedavi türü bulunamadı."
@@ -248,7 +251,13 @@
       "dentistTimeOff": "Hekim bu saatte izinli veya klinik kapalı.",
       "reservedForEmergency": "Bu saat acil hastalar için ayrılmış. Yalnızca acil randevu verilebilir.",
       "outsideWorkingHours": "Seçilen saat hekimin mesaisi veya molası dışında.",
-      "conflict": "Bu saat uygun değil."
+      "conflict": "Bu saat uygun değil.",
+      "consentRequired": "Kaydetmek için \"Hastaya aydınlatma metni bildirildi / onay alındı\" kutusunu işaretleyin."
+    }
+  },
+  "warnings": {
+    "patient": {
+      "noEmail": "Bu hastaya hatırlatma gönderilemez (e-posta adresi yok)."
     }
   }
 }

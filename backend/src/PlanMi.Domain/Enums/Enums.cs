@@ -19,3 +19,6 @@ public enum AppointmentStatus { Pending = 1, Confirmed = 2, Cancelled = 3, NoSho
 public enum AppointmentSource { Online = 1, Phone = 2, WalkIn = 3, Staff = 4 }
 
 public enum AppointmentChange { Created = 1, Rescheduled = 2, StatusChanged = 3, Updated = 4 }
+
+/// <summary>KVKK onayının nasıl alındığı.</summary>
+public enum ConsentChannel { Online = 1, Staff = 2 }

@@ -52,7 +52,8 @@ public sealed class AvailabilityService(IAppDbContext db, ClinicAccess access, I
 
     /// <summary>
     /// Tedavi türünü yapabilen aktif hekimler ve izinli aktif üniteler.
-    /// Hekimin tedavi listesi boşsa tüm tedavileri yapar; tedavinin ünite listesi boşsa tüm üniteler uygundur.
+    /// Hekim yalnızca listesindeki tedavileri yapar (boş liste = hiçbir randevu atanamaz).
+    /// Tedavinin ünite listesi boşsa tüm üniteler uygundur.
     /// </summary>
     internal async Task<Eligibility> EligibilityAsync(Guid treatmentTypeId, Guid? dentistId, bool onlineOnly, CancellationToken ct)
     {
@@ -61,7 +62,7 @@ public sealed class AvailabilityService(IAppDbContext db, ClinicAccess access, I
                  ?? throw new NotFoundAppException("treatmentType.notFound");
 
         var dq = db.Dentists.AsNoTracking().Where(d => d.IsActive
-            && (!d.TreatmentTypes.Any() || d.TreatmentTypes.Any(x => x.TreatmentTypeId == treatmentTypeId)));
+            && d.TreatmentTypes.Any(x => x.TreatmentTypeId == treatmentTypeId));
         if (onlineOnly) dq = dq.Where(d => d.IsBookableOnline);
         if (dentistId is { } did) dq = dq.Where(d => d.Id == did);
         var dentistIds = await dq.Select(d => d.Id).ToListAsync(ct);
