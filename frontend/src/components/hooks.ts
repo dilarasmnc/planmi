@@ -14,5 +14,5 @@ export function useErrorText() {
 export function useDateTime() {
   const { i18n } = useTranslation()
   return (iso: string | null | undefined) =>
-    iso ? new Date(iso).toLocaleString(i18n.language?.startsWith('en') ? 'en-GB' : 'tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+    iso ? new Date(iso).toLocaleString(i18n.language?.startsWith('en') ? 'en-GB' : 'tr-TR', { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }) : '—'
 }

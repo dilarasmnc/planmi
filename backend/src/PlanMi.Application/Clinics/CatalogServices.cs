@@ -97,22 +97,28 @@ public sealed class TreatmentTypeService(IAppDbContext db, ClinicAccess access)
 
 // ---------------- Üniteler ----------------
 
-public sealed record UnitDto(Guid Id, string Name, bool IsActive, int DisplayOrder);
-public sealed record SaveUnitRequest(string Name, bool IsActive, int DisplayOrder);
+/// <summary><c>TreatmentTypeIds</c>: bu ünitede yapılabilen tedaviler (ünite listesi boş olan tedavi tüm ünitelerde yapılır).</summary>
+public sealed record UnitDto(Guid Id, string Name, bool IsActive, int DisplayOrder, IReadOnlyList<Guid> TreatmentTypeIds);
+/// <summary><c>TreatmentTypeIds</c> verilmezse tedavi eşlemesi değişmez (yeni ünite, "tüm üniteler" tedavilerine kendiliğinden dahil olur).</summary>
+public sealed record SaveUnitRequest(string Name, bool IsActive, int DisplayOrder, IReadOnlyList<Guid>? TreatmentTypeIds = null);
 
 public sealed class UnitService(IAppDbContext db, ClinicAccess access)
 {
-    public async Task<IReadOnlyList<UnitDto>> ListAsync(bool includeInactive, CancellationToken ct) =>
-        await db.Units.AsNoTracking().Where(u => includeInactive || u.IsActive).OrderBy(u => u.DisplayOrder).ThenBy(u => u.Name)
-            .Select(u => new UnitDto(u.Id, u.Name, u.IsActive, u.DisplayOrder)).ToListAsync(ct);
+    public async Task<IReadOnlyList<UnitDto>> ListAsync(bool includeInactive, CancellationToken ct)
+    {
+        var units = await db.Units.AsNoTracking().Where(u => includeInactive || u.IsActive).OrderBy(u => u.DisplayOrder).ThenBy(u => u.Name).ToListAsync(ct);
+        var types = await db.TreatmentTypes.AsNoTracking().Include(t => t.AllowedUnits).ToListAsync(ct);
+        return units.Select(u => ToDto(u, types)).ToList();
+    }
 
     public async Task<UnitDto> CreateAsync(SaveUnitRequest r, CancellationToken ct)
     {
         access.EnsureAdmin();
         var u = new Unit { Name = Validate.Required(r.Name, "name", 100), IsActive = r.IsActive, DisplayOrder = r.DisplayOrder };
         db.Units.Add(u);
+        var types = await ApplyTreatmentsAsync(u, r.TreatmentTypeIds, ct);
         await db.SaveChangesAsync(ct);
-        return new(u.Id, u.Name, u.IsActive, u.DisplayOrder);
+        return ToDto(u, types);
     }
 
     public async Task<UnitDto> UpdateAsync(Guid id, SaveUnitRequest r, CancellationToken ct)
@@ -122,8 +128,9 @@ public sealed class UnitService(IAppDbContext db, ClinicAccess access)
         u.Name = Validate.Required(r.Name, "name", 100);
         u.IsActive = r.IsActive;
         u.DisplayOrder = r.DisplayOrder;
+        var types = await ApplyTreatmentsAsync(u, r.TreatmentTypeIds, ct);
         await db.SaveChangesAsync(ct);
-        return new(u.Id, u.Name, u.IsActive, u.DisplayOrder);
+        return ToDto(u, types);
     }
 
     public async Task DeactivateAsync(Guid id, CancellationToken ct)
@@ -133,4 +140,42 @@ public sealed class UnitService(IAppDbContext db, ClinicAccess access)
         u.IsActive = false;
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>
+    /// Ünite tarafından tedavi eşlemesi. Kural tedavi tarafıyla aynı: tedavinin ünite listesi boşsa tüm ünitelerde yapılır.
+    /// "Tüm üniteler" tedavisinden bu ünite çıkarılırsa liste diğer aktif ünitelerle açık hâle getirilir.
+    /// Bir tedavinin son ünitesi çıkarılamaz (boş liste "tüm üniteler" anlamına geleceği için) → <c>unit.treatmentNeedsUnit</c>.
+    /// </summary>
+    private async Task<List<TreatmentType>> ApplyTreatmentsAsync(Unit u, IReadOnlyList<Guid>? desired, CancellationToken ct)
+    {
+        var types = await db.TreatmentTypes.Include(t => t.AllowedUnits).ToListAsync(ct);
+        if (desired is null) return types;
+        var want = desired.ToHashSet();
+        if (want.Any(id => types.All(t => t.Id != id))) throw TreatmentTypeService.Bad("treatmentTypeIds", "treatmentType.notFound");
+        List<Guid>? others = null;
+        foreach (var t in types)
+        {
+            var allowed = t.AllowedUnits.Count == 0 || t.AllowedUnits.Any(a => a.UnitId == u.Id);
+            if (want.Contains(t.Id) && !allowed)
+                t.AllowedUnits.Add(new TreatmentTypeUnit { TreatmentTypeId = t.Id, UnitId = u.Id });
+            else if (!want.Contains(t.Id) && allowed)
+            {
+                if (t.AllowedUnits.Count == 0)
+                {
+                    others ??= await db.Units.Where(x => x.IsActive && x.Id != u.Id).Select(x => x.Id).ToListAsync(ct);
+                    if (others.Count == 0) throw TreatmentTypeService.Bad("treatmentTypeIds", "unit.treatmentNeedsUnit");
+                    t.AllowedUnits.AddRange(others.Select(o => new TreatmentTypeUnit { TreatmentTypeId = t.Id, UnitId = o }));
+                }
+                else
+                {
+                    if (t.AllowedUnits.Count == 1) throw TreatmentTypeService.Bad("treatmentTypeIds", "unit.treatmentNeedsUnit");
+                    t.AllowedUnits.RemoveAll(a => a.UnitId == u.Id);
+                }
+            }
+        }
+        return types;
+    }
+
+    private static UnitDto ToDto(Unit u, IEnumerable<TreatmentType> types) => new(u.Id, u.Name, u.IsActive, u.DisplayOrder,
+        types.Where(t => t.AllowedUnits.Count == 0 || t.AllowedUnits.Any(a => a.UnitId == u.Id)).Select(t => t.Id).ToList());
 }

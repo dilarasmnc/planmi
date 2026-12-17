@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { AppointmentDetail, AppointmentStatus, Series } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
+import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, Modal } from '../../components/ui'
 import { useDateTime } from '../../components/hooks'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
@@ -152,7 +153,7 @@ export function AppointmentDetailModal({ id, isFrontDesk, onClose, onBookSession
               <div className="field"><label htmlFor="md">{t('appointment.date')}</label>
                 <input id="md" type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} /></div>
               <div className="field"><label htmlFor="mt">{t('appointment.time')}</label>
-                <input id="mt" type="time" step={(settings?.slotStepMinutes ?? 15) * 60} value={move.time} onChange={(e) => setMove({ ...move, time: e.target.value })} /></div>
+                <TimeInput id="mt" value={move.time} onChange={(v) => setMove({ ...move, time: v })} /></div>
               <div className="field"><label htmlFor="mdn">{t('appointment.dentist')}</label>
                 <select id="mdn" value={move.dentistId} disabled={!isFrontDesk} onChange={(e) => setMove({ ...move, dentistId: e.target.value })}>
                   {dentists.filter((x) => x.isActive && x.treatmentTypeIds.includes(a.treatmentTypeId)).map((x) => <option key={x.id} value={x.id}>{x.fullName}</option>)}

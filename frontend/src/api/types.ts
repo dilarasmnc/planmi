@@ -63,7 +63,13 @@ export interface LocalizedText { tr: string | null; en: string | null }
 export type AppointmentStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'NoShow' | 'Completed'
 export type AppointmentSource = 'Online' | 'Phone' | 'WalkIn' | 'Staff'
 
-export interface ClinicSettings { id: string; name: string; timeZoneId: string; slotStepMinutes: number; phone: string | null }
+export interface ClinicSettings {
+  id: string; name: string; slug: string; status: ClinicStatus; timeZoneId: string; defaultLanguage: Language
+  phone: string | null; email: string | null; address: string | null; city: string | null; district: string | null
+  latitude: number | null; longitude: number | null; slotStepMinutes: number; onlineBookingAutoConfirm: boolean
+  patientChangeDeadlineHours: number; reminder2hEnabled: boolean; patientDataRetentionMonths: number; complaintRetentionDays: number
+}
+export interface OpeningHour { dayOfWeek: string; open: string | null; close: string | null; isClosed: boolean }
 
 export interface TreatmentType {
   id: string; name: LocalizedText; description: LocalizedText; durationMinutes: number; isMultiSession: boolean
@@ -71,9 +77,12 @@ export interface TreatmentType {
   isOnlineBookable: boolean; price: number | null; isActive: boolean; displayOrder: number; allowedUnitIds: string[]
 }
 
-export interface Unit { id: string; name: string; isActive: boolean; displayOrder: number }
+export interface Unit { id: string; name: string; isActive: boolean; displayOrder: number; treatmentTypeIds: string[] }
 
-export interface Dentist extends DentistSummary { title: string | null; displayOrder: number; userId: string | null }
+export interface Dentist extends DentistSummary {
+  title: string | null; displayOrder: number; userId: string | null; specialty: LocalizedText; education: LocalizedText
+  bio: LocalizedText; experienceYears: number | null; photoUrl: string | null; isBookableOnline: boolean; isVisibleOnPage: boolean
+}
 
 export interface TimeRange { start: string; end: string }
 export interface DaySchedule { dayOfWeek: string; working: TimeRange[]; breaks: TimeRange[] }

@@ -15,7 +15,7 @@ public sealed class AuthController(AuthService auth, ITenantContext tenant) : Co
     [HttpPost("login"), EnableRateLimiting(RateLimitPolicies.Auth)]
     public Task<AuthResult> Login(LoginRequest req, CancellationToken ct) => auth.LoginAsync(req, ct);
 
-    [HttpPost("refresh"), EnableRateLimiting(RateLimitPolicies.Auth)]
+    [HttpPost("refresh"), EnableRateLimiting(RateLimitPolicies.Refresh)]
     public Task<AuthResult> Refresh(RefreshRequest req, CancellationToken ct) => auth.RefreshAsync(req, ct);
 
     [HttpPost("logout")]

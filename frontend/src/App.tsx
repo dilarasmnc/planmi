@@ -11,6 +11,9 @@ import { CalendarPage } from './features/calendar/CalendarPage'
 import { DashboardPage } from './features/clinic/DashboardPage'
 import { StaffPage } from './features/clinic/StaffPage'
 import { SchedulePage } from './features/schedule/SchedulePage'
+import { DentistsPage } from './features/clinic/DentistsPage'
+import { SettingsPage } from './features/clinic/SettingsPage'
+import { UnitsPage } from './features/clinic/UnitsPage'
 import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
 
@@ -27,6 +30,9 @@ export default function App() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="treatment-types" element={<TreatmentTypesPage />} />
+        <Route path="dentists" element={<DentistsPage />} />
+        <Route path="units" element={<UnitsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="admin/clinics" element={<RequireAuth platformAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth platformAdmin><UsersPage /></RequireAuth>} />

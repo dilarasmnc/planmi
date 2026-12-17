@@ -20,6 +20,7 @@ public sealed class ClinicAccess(ITenantContext tenant, IAppDbContext db)
     public Guid? UserId => tenant.UserId;
     public bool IsAdmin => tenant.Role == UserRole.ClinicAdmin || tenant.IsSuperAdminViewSession;
     public bool IsFrontDesk => IsAdmin || tenant.Role == UserRole.Receptionist;
+    public bool IsSuperAdminViewSession => tenant.IsSuperAdminViewSession;
     public bool IsDentist => tenant.Role == UserRole.Dentist;
 
     /// <summary>Giriş yapan kullanıcı hekimse bağlı hekim profilinin Id'si.</summary>

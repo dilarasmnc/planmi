@@ -198,7 +198,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 48 entegrasyon (2.4a dahil).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 49 entegrasyon (2.4a ve ayar ekranları dahil).
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -213,6 +213,20 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           yönetici). Yönetici tüm hekimleri, hekim yalnızca kendini düzenler; sekreter görüntüler. İzin eklenince
           yanıtta `affectedAppointmentCount` döner; randevular otomatik iptal edilmez, arayüz uyarır.
           Dokunmatikte sürükle-bırak yok; detaydaki "Taşı" yeterli (onaylı).
+    - [x] Ayar ekranları: hekimler (`/panel/dentists`: profil TR/EN, fotoğraf, tedavi seçimi, online randevu /
+          tanıtım sayfası görünürlüğü, sıra, aktiflik, giriş hesabı bağlama), üniteler (`/panel/units`: ekle/düzenle/
+          pasifleştir, sıra, ünitede yapılabilen tedaviler), klinik ayarları (`/panel/settings`: iletişim/adres, slot adımı,
+          otomatik onay, iptal süresi, 2 saat hatırlatma, KVKK süreleri, açılış saatleri). Özet sayfasında kurulum adımları
+          listesi (yönetici; tümü bitince gizlenir). Panel akışı Playwright ile uçtan uca test edildi.
+          **Ünite tarafından tedavi eşlemesi:** üniteden tedavi kaldırmak, tedaviyi hiçbir zaman "tüm üniteler"e (boş liste)
+          çevirmez; "tüm üniteler" listesinden çıkarılırsa liste diğer aktif ünitelere açılır; tedavinin son ünitesi
+          kaldırılamaz (`unit.treatmentNeedsUnit`). **Saat dilimi** ayarlar ekranında görünür ama yalnızca süper admin
+          düzenleme oturumunda değişir (`clinic.timeZoneSuperAdminOnly`). Açılış saatleri yalnızca tanıtım sayfası
+          içindir; randevu saatleri hekim çalışma planından gelir.
+          **Saat biçimi:** her yerde tarayıcı dilinden bağımsız 24 saat (HH:mm); giriş `TimeInput` bileşeniyle
+          (`<input type="time">` kullanılmaz; "930" → 09:30).
+          **Refresh rate limit:** oturum yenileme giriş limitinden ayrı (`RateLimits__RefreshPerMinute`, varsayılan 120/dk/IP);
+          istemci token'ları yalnızca 400/401/403'te siler (429/5xx oturumu kapatmaz).
     - [ ] 2.4c raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)

@@ -15,7 +15,7 @@ public sealed record ClinicSettingsDto(
 public sealed record UpdateClinicSettingsRequest(
     string Name, Language DefaultLanguage, string? Phone, string? Email, string? Address, string? City, string? District,
     double? Latitude, double? Longitude, int SlotStepMinutes, bool OnlineBookingAutoConfirm, int PatientChangeDeadlineHours,
-    bool Reminder2hEnabled, int PatientDataRetentionMonths, int ComplaintRetentionDays);
+    bool Reminder2hEnabled, int PatientDataRetentionMonths, int ComplaintRetentionDays, string? TimeZoneId = null);
 
 public sealed record OpeningHourDto(DayOfWeek DayOfWeek, TimeOnly? Open, TimeOnly? Close, bool IsClosed);
 
@@ -37,6 +37,12 @@ public sealed class ClinicSettingsService(IAppDbContext db, ClinicAccess access,
         if (r.ComplaintRetentionDays is < 30 or > 3650) throw Field("complaintRetentionDays", "validation.range");
         if (r.Latitude is < -90 or > 90 || r.Longitude is < -180 or > 180) throw Field("latitude", "validation.range");
 
+        // Saat dilimi tüm çalışma planlarının anlamını değiştirir: yalnızca süper admin (görüntüleme oturumu, düzenleme modu).
+        if (r.TimeZoneId is { } tzId && tzId != c.TimeZoneId)
+        {
+            if (!access.IsSuperAdminViewSession) throw new ForbiddenAppException("clinic.timeZoneSuperAdminOnly");
+            c.TimeZoneId = Validate.TimeZone(tzId);
+        }
         c.Name = Validate.Required(r.Name, "name", 200);
         c.DefaultLanguage = r.DefaultLanguage;
         c.Phone = Validate.Optional(r.Phone, "phone", 32);

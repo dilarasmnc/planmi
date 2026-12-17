@@ -27,7 +27,8 @@
     "details": "Ayrıntılar",
     "saved": "Kaydedildi.",
     "minutesShort": "dk",
-    "select": "Seçin…"
+    "select": "Seçin…",
+    "timePlaceholder": "SS:dd"
   },
   "languages": {
     "Tr": "Türkçe",
@@ -54,7 +55,10 @@
     "menu": "Menü",
     "calendar": "Takvim",
     "treatmentTypes": "Tedavi türleri",
-    "schedule": "Çalışma planı"
+    "schedule": "Çalışma planı",
+    "dentists": "Hekimler",
+    "units": "Üniteler",
+    "settings": "Klinik ayarları"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -188,7 +192,8 @@
     },
     "clinic": {
       "notFound": "Klinik bulunamadı.",
-      "slugTaken": "Bu sayfa adresi başka bir klinik tarafından kullanılıyor."
+      "slugTaken": "Bu sayfa adresi başka bir klinik tarafından kullanılıyor.",
+      "timeZoneSuperAdminOnly": "Saat dilimini yalnızca PlanMi destek ekibi değiştirebilir."
     },
     "user": {
       "notFound": "Kullanıcı bulunamadı.",
@@ -222,7 +227,8 @@
       "notFound": "Tedavi türü bulunamadı."
     },
     "unit": {
-      "notFound": "Ünite bulunamadı."
+      "notFound": "Ünite bulunamadı.",
+      "treatmentNeedsUnit": "Bir tedavinin son ünitesi kaldırılamaz; önce o tedaviyi başka bir üniteye ekleyin."
     },
     "timeOff": {
       "notFound": "İzin kaydı bulunamadı."
@@ -460,5 +466,109 @@
     "affected_one": "Bu aralıkta {{count}} aktif randevu var. Randevular otomatik iptal edilmez; takvimden taşıyın veya iptal edin.",
     "affected_other": "Bu aralıkta {{count}} aktif randevu var. Randevular otomatik iptal edilmez; takvimden taşıyın veya iptal edin.",
     "openCalendar": "Takvimde aç"
+  },
+  "dentists": {
+    "title": "Hekimler",
+    "new": "Yeni hekim",
+    "edit": "Hekimi düzenle",
+    "empty": "Henüz hekim eklenmedi. \"Yeni hekim\" ile başlayın.",
+    "hint": "Profil bilgileri tanıtım sayfasında da görünür. Hekimin çalışma saatlerini \"Çalışma planı\" ekranından girin.",
+    "fullName": "Ad soyad",
+    "titleField": "Unvan",
+    "experience": "Deneyim (yıl)",
+    "specialty": "Uzmanlık",
+    "specialtyPlaceholder": "ör. Endodonti",
+    "education": "Eğitim",
+    "bio": "Biyografi",
+    "bioHint": "Abartısız, tanıtım kurallarına uygun yazın; fiyat, indirim, \"garanti\" gibi ifadeler kullanmayın.",
+    "addPhoto": "Fotoğraf ekle",
+    "changePhoto": "Fotoğrafı değiştir",
+    "photoHint": "JPG, PNG veya WEBP, en fazla 2 MB. Kare fotoğraf önerilir.",
+    "treatments": "Yaptığı tedaviler",
+    "selectAll": "Tümünü seç",
+    "selectNone": "Hiçbirini seçme",
+    "noTreatmentsWarning": "Tedavi seçilmezse bu hekime randevu atanamaz.",
+    "noTreatmentsBadge": "Tedavi seçilmemiş",
+    "treatmentCount_one": "{{count}} tedavi",
+    "treatmentCount_other": "{{count}} tedavi",
+    "visibility": "Görünürlük",
+    "bookableOnline": "Online randevuya açık",
+    "bookableOnlineHint": "hastalar online akışta bu hekimi seçebilir",
+    "visibleOnPage": "Tanıtım sayfasında görünsün",
+    "activeHint": "pasif hekim takvimde ve randevu formunda görünmez; geçmiş randevular korunur",
+    "online": "Online randevu",
+    "onPage": "Tanıtım sayfası",
+    "linked": "Hesap bağlı",
+    "account": "Giriş hesabı (isteğe bağlı)",
+    "noAccount": "Bağlı değil",
+    "accountHint": "Hekim bu hesapla kendi takvimini ve çalışma planını görür. Liste, \"Personel\" ekranında \"Diş hekimi\" rolüyle eklenen ve başka profile bağlı olmayan hesapları içerir."
+  },
+  "units": {
+    "title": "Üniteler",
+    "new": "Yeni ünite",
+    "edit": "Üniteyi düzenle",
+    "name": "Ünite adı",
+    "namePlaceholder": "ör. Ünite 2, Cerrahi ünite",
+    "hint": "Her randevu bir hekim ve bir üniteye yazılır; ünite hastaya sorulmaz, uygun olan otomatik atanır.",
+    "treatments": "Yapılabilen tedaviler",
+    "allTreatments": "Tüm tedaviler",
+    "noTreatments": "Hiçbir tedavi",
+    "someTreatments": "{{count}} / {{total}} tedavi",
+    "treatmentsLegend": "Bu ünitede yapılabilen tedaviler",
+    "treatmentsHint": "Örneğin implant yalnızca cerrahi ünitede yapılıyorsa diğer ünitelerde işareti kaldırın. Bir tedavinin en az bir ünitesi olmalı.",
+    "activeHint": "pasif üniteye randevu atanmaz",
+    "orphan": "Şu tedaviler için aktif ünite yok, randevu verilemez: {{names}}"
+  },
+  "settings": {
+    "title": "Klinik ayarları",
+    "contact": "İletişim ve adres",
+    "contactHint": "Tanıtım sayfasında ve hasta e-postalarında görünür.",
+    "name": "Klinik adı",
+    "address": "Açık adres",
+    "district": "İlçe",
+    "city": "İl",
+    "mapLocation": "Harita konumu (isteğe bağlı)",
+    "mapHint": "Tanıtım sayfasındaki harita için. Haritada kliniğinize sağ tıklayıp koordinatları kopyalayabilirsiniz.",
+    "latitude": "Enlem",
+    "longitude": "Boylam",
+    "booking": "Randevu ayarları",
+    "timeZone": "Saat dilimi",
+    "timeZoneHint": "Tüm saatler bu dilimdedir. Değişiklik için PlanMi destek ekibine başvurun.",
+    "timeZoneWarn": "Dikkat: saat dilimi değişirse çalışma planları yeni dilimde yorumlanır.",
+    "slotStep": "Randevu saat aralığı",
+    "slotStepHint": "Boş saatler bu adımla önerilir (ör. 15 dk → 09:00, 09:15…).",
+    "defaultLanguage": "Varsayılan dil",
+    "changeDeadline": "Hasta iptal/değişiklik süresi",
+    "hours": "saat önce",
+    "changeDeadlineHint": "Hasta, randevusunu e-postadaki linkten en geç bu süre öncesine kadar iptal edebilir veya değiştirebilir.",
+    "autoConfirm": "Online randevular otomatik onaylansın",
+    "autoConfirmHint": "kapalıysa online randevular \"Onay bekliyor\" durumunda gelir",
+    "reminder2h": "Randevudan 2 saat önce hatırlatma gönder",
+    "reminder2hHint": "24 saat önceki hatırlatma her zaman gönderilir",
+    "retention": "KVKK saklama süreleri",
+    "retentionHint": "Süre dolunca veriler otomatik silinir veya anonimleştirilir. Canlıya geçmeden önce hukuk danışmanınızla teyit edin.",
+    "patientRetention": "Hasta verisi saklama süresi",
+    "months": "ay",
+    "patientRetentionHint": "12–240 ay. Son randevudan itibaren; süre sonunda kimlik ve iletişim bilgileri anonimleştirilir.",
+    "complaintRetention": "Şikâyet metni saklama süresi",
+    "days": "gün",
+    "complaintRetentionHint": "30–3650 gün. Süre sonunda hastanın yazdığı şikâyet metni silinir.",
+    "saveSettings": "Ayarları kaydet",
+    "saved": "Ayarlar kaydedildi.",
+    "openingHours": "Açılış saatleri",
+    "openingHoursHint": "Tanıtım sayfasında gösterilir. Randevu saatleri ise her hekimin çalışma planına göre belirlenir.",
+    "open": "Açık",
+    "closed": "Kapalı",
+    "saveHours": "Açılış saatlerini kaydet",
+    "hoursSaved": "Açılış saatleri kaydedildi."
+  },
+  "setup": {
+    "title": "Kliniğinizi kurun",
+    "hint": "Online randevu ve takvim için şu adımları tamamlayın.",
+    "settings": "Klinik bilgilerini girin (telefon, adres)",
+    "dentists": "Hekimleri ekleyin",
+    "units": "Üniteleri ve yapılabilen tedavileri belirleyin",
+    "schedule": "Hekimlerin çalışma saatlerini girin",
+    "go": "Git"
   }
 }

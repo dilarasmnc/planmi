@@ -78,7 +78,9 @@ export function refreshSession(): Promise<boolean> {
           body: JSON.stringify({ refreshToken: rt }),
         })
         if (!res.ok) {
-          tokenStore.clear()
+          // Yalnızca token gerçekten geçersizse oturum silinir. 429 (hız sınırı) veya sunucu hatasında token korunur;
+          // aksi hâlde geçici bir sorun kullanıcıyı oturumdan atar.
+          if (res.status === 400 || res.status === 401 || res.status === 403) tokenStore.clear()
           return false
         }
         const data = (await res.json()) as AuthResult

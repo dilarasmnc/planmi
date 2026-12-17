@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, qs } from '../../api/client'
 import type { AppointmentDetail, Language, Patient, Slot } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
+import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
 import { hhmm, parseHhmm, utcToZoned, zonedToUtc } from './time'
@@ -35,7 +36,6 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
   const qc = useQueryClient()
   const { settings, dentists, units, treatments } = useClinicData()
   const tz = settings?.timeZoneId ?? 'Europe/Istanbul'
-  const step = settings?.slotStepMinutes ?? 15
 
   const [patientMode, setPatientMode] = useState<'existing' | 'new'>('new')
   const [search, setSearch] = useState('')
@@ -203,7 +203,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           </div>
           <div className="field">
             <label htmlFor="tm">{t('appointment.time')}</label>
-            <input id="tm" type="time" step={step * 60} value={time} onChange={(e) => setTime(e.target.value)} />
+            <TimeInput id="tm" value={time} onChange={(v) => setTime(v)} />
           </div>
           <div className="field">
             <label htmlFor="du">{t('appointment.duration')}</label>

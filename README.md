@@ -119,7 +119,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Ai__Groq__ApiKey`, `Ai__Gemini__ApiKey` (+ `__Model`) | **Gizli.** Yalnızca backend'de tutulur *(3. aşama)* |
 | `Database__MigrateOnStartup` | `true` (varsayılan): açılışta migration uygulanır |
 | `ForwardedHeaders__Enabled` | Reverse proxy arkasında `true` yapılır (gerçek istemci IP'si için) |
-| `RateLimits__AuthPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 60) |
+| `RateLimits__AuthPerMinute`, `RateLimits__RefreshPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 120 / 60; oturum yenileme girişten ayrı) |
 | `VITE_API_BASE_URL` | Frontend build'ine gömülen API adresi (gizli bilgi değildir) |
 
 > `.env` dosyası `.gitignore` içindedir ve **asla commit edilmez**. Canlı ortamda bu değerler platformun ayar ekranından girilir.

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, qs } from '../../api/client'
 import type { TimeOff, TimeOffType, WeeklySchedule } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert } from '../../components/ui'
 import { useClinicData } from '../calendar/data'
 import { addDays, DAY_NAMES, formatDay, hhmm, parseHhmm, todayIn, utcToZoned, zonedToUtc } from '../calendar/time'
@@ -211,11 +212,11 @@ function RangeList({ label, ranges, canEdit, onChange, addLabel, fallback, empty
       {ranges.length === 0 && empty && <span className="hint">{empty}</span>}
       {ranges.map((r, i) => (
         <span key={i} className="sched-range">
-          <input type="time" step={300} value={r.start} disabled={!canEdit} aria-label={`${label} ${i + 1} ${t('schedule.from')}`}
-            onChange={(e) => set(i, { start: e.target.value })} />
+          <TimeInput value={r.start} disabled={!canEdit} aria-label={`${label} ${i + 1} ${t('schedule.from')}`}
+            onChange={(v) => set(i, { start: v })} />
           <span aria-hidden>–</span>
-          <input type="time" step={300} value={r.end} disabled={!canEdit} aria-label={`${label} ${i + 1} ${t('schedule.to')}`}
-            onChange={(e) => set(i, { end: e.target.value })} />
+          <TimeInput value={r.end} disabled={!canEdit} aria-label={`${label} ${i + 1} ${t('schedule.to')}`}
+            onChange={(v) => set(i, { end: v })} />
           {canEdit && <button type="button" className="btn-link sched-x" aria-label={t('schedule.remove')}
             onClick={() => onChange(ranges.filter((_, j) => j !== i))}>×</button>}
         </span>
@@ -327,9 +328,9 @@ function TimeOffSection({ title, hint, dentistId, tz, canEdit, types }: {
               <div className="field"><label htmlFor={`d-${title}`}>{t('appointment.date')}</label>
                 <input id={`d-${title}`} type="date" value={form.startDate} min={today} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
               <div className="field"><label htmlFor={`st-${title}`}>{t('schedule.from')}</label>
-                <input id={`st-${title}`} type="time" step={300} value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></div>
+                <TimeInput id={`st-${title}`} value={form.startTime} onChange={(v) => setForm({ ...form, startTime: v })} /></div>
               <div className="field"><label htmlFor={`et-${title}`}>{t('schedule.to')}</label>
-                <input id={`et-${title}`} type="time" step={300} value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></div>
+                <TimeInput id={`et-${title}`} value={form.endTime} onChange={(v) => setForm({ ...form, endTime: v })} /></div>
             </div>
           )}
           <div className="field">

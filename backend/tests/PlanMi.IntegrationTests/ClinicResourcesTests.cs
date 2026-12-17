@@ -161,5 +161,57 @@ public class ClinicResourcesTests(PlanMiFactory f)
         var rec = await _api.CreateStaff(admin, "Receptionist");
         var rc = await _api.As(rec.Email, rec.Password);
         Assert.Equal(HttpStatusCode.Forbidden, (await rc.PutJson("/api/v1/clinic/settings", Body(15))).StatusCode);
+
+        // Saat dilimi yalnızca süper admin (düzenleme modundaki görüntüleme oturumu) tarafından değişir.
+        object WithTz(string tz) => new
+        {
+            name = s.GetProperty("name").GetString(), defaultLanguage = "Tr", slotStepMinutes = 15, onlineBookingAutoConfirm = true,
+            patientChangeDeadlineHours = 24, reminder2hEnabled = true, patientDataRetentionMonths = 120, complaintRetentionDays = 365, timeZoneId = tz,
+        };
+        Assert.Equal("clinic.timeZoneSuperAdminOnly", await (await admin.PutJson("/api/v1/clinic/settings", WithTz("Europe/Berlin"))).ErrorCode());
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutJson("/api/v1/clinic/settings", WithTz("Europe/Istanbul"))).StatusCode); // değişmeyen değer serbest
+        var sa = await _api.AsSuperAdmin();
+        var vs = await (await sa.PostJson($"/api/v1/admin/clinics/{s.GetProperty("id").GetGuid()}/view-session",
+            new { editMode = true, reason = "Saat dilimi düzeltme talebi" })).ReadAs<JsonElement>();
+        var view = _api.Anon().WithToken(vs.GetProperty("accessToken").GetString()!);
+        Assert.Equal("validation.timeZone", await (await view.PutJson("/api/v1/clinic/settings", WithTz("Mars/Olympus"))).ErrorCode());
+        var tzOk = await (await view.PutJson("/api/v1/clinic/settings", WithTz("Europe/Berlin"))).ReadAs<JsonElement>();
+        Assert.Equal("Europe/Berlin", tzOk.GetProperty("timeZoneId").GetString());
+    }
+
+    [Fact]
+    public async Task Unit_treatment_mapping_from_unit_side_keeps_every_treatment_bookable()
+    {
+        var (_, email, pw) = await _api.CreateClinicWithAdmin();
+        var admin = await _api.As(email, pw);
+        var tts = await (await admin.GetAsync("/api/v1/clinic/treatment-types")).ReadAs<JsonElement>();
+        var all = tts.EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).ToList();
+        var implant = tts.EnumerateArray().First(t => t.GetProperty("name").GetProperty("tr").GetString() == "İmplant").GetProperty("id").GetGuid();
+        var unit1 = (await (await admin.GetAsync("/api/v1/clinic/units")).ReadAs<JsonElement>())[0];
+        var u1 = unit1.GetProperty("id").GetGuid();
+        Assert.Equal(all.Count, unit1.GetProperty("treatmentTypeIds").GetArrayLength()); // boş liste = tüm üniteler
+
+        // Tek ünite varken bir tedaviyi çıkarmak o tedaviyi ünitesiz bırakır → reddedilir.
+        var res = await admin.PutJson($"/api/v1/clinic/units/{u1}", new { name = "Ünite 1", isActive = true, displayOrder = 0, treatmentTypeIds = all.Where(x => x != implant) });
+        Assert.Equal("unit.treatmentNeedsUnit", await res.ErrorCode());
+
+        // İkinci ünite yalnızca implant için (cerrahi ünite); sonra implant Ünite 1'den çıkarılır.
+        var u2 = (await (await admin.PostJson("/api/v1/clinic/units", new { name = "Cerrahi", isActive = true, displayOrder = 1, treatmentTypeIds = new[] { implant } })).ReadAs<JsonElement>());
+        Assert.Equal(implant, Assert.Single(u2.GetProperty("treatmentTypeIds").EnumerateArray()).GetGuid());
+        var upd = await (await admin.PutJson($"/api/v1/clinic/units/{u1}", new { name = "Ünite 1", isActive = true, displayOrder = 0, treatmentTypeIds = all.Where(x => x != implant) })).ReadAs<JsonElement>();
+        Assert.DoesNotContain(upd.GetProperty("treatmentTypeIds").EnumerateArray(), x => x.GetGuid() == implant);
+
+        var after = await (await admin.GetAsync("/api/v1/clinic/treatment-types")).ReadAs<JsonElement>();
+        var imp = after.EnumerateArray().First(t => t.GetProperty("id").GetGuid() == implant);
+        Assert.Equal(u2.GetProperty("id").GetGuid(), Assert.Single(imp.GetProperty("allowedUnitIds").EnumerateArray()).GetGuid());
+        // Diğer tedaviler: Ünite 1 açık listede, cerrahi ünitede değil.
+        var filling = after.EnumerateArray().First(t => t.GetProperty("name").GetProperty("tr").GetString() == "Dolgu");
+        Assert.Equal(u1, Assert.Single(filling.GetProperty("allowedUnitIds").EnumerateArray()).GetGuid());
+        // Son ünitesi çıkarılamaz.
+        res = await admin.PutJson($"/api/v1/clinic/units/{u2.GetProperty("id").GetGuid()}", new { name = "Cerrahi", isActive = true, displayOrder = 1, treatmentTypeIds = Array.Empty<Guid>() });
+        Assert.Equal("unit.treatmentNeedsUnit", await res.ErrorCode());
+        // Liste verilmezse eşleme değişmez.
+        var kept = await (await admin.PutJson($"/api/v1/clinic/units/{u2.GetProperty("id").GetGuid()}", new { name = "Cerrahi ünite", isActive = true, displayOrder = 1 })).ReadAs<JsonElement>();
+        Assert.Single(kept.GetProperty("treatmentTypeIds").EnumerateArray());
     }
 }

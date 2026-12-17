@@ -49,6 +49,7 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         // Testler tek "IP"den çok istek atar; limitler yükseltilir (limit davranışı ayrı testte).
         builder.UseSetting("RateLimits:AuthPerMinute", "100000");
         builder.UseSetting("RateLimits:PublicPerMinute", "100000");
+        builder.UseSetting("RateLimits:RefreshPerMinute", "100000");
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<INotificationSender>();

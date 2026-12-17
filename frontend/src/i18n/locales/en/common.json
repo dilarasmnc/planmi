@@ -27,7 +27,8 @@
     "details": "Details",
     "saved": "Saved.",
     "minutesShort": "min",
-    "select": "Select…"
+    "select": "Select…",
+    "timePlaceholder": "HH:mm"
   },
   "languages": {
     "Tr": "Türkçe",
@@ -54,7 +55,10 @@
     "menu": "Menu",
     "calendar": "Calendar",
     "treatmentTypes": "Treatment types",
-    "schedule": "Working schedule"
+    "schedule": "Working schedule",
+    "dentists": "Dentists",
+    "units": "Units",
+    "settings": "Clinic settings"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -188,7 +192,8 @@
     },
     "clinic": {
       "notFound": "Clinic not found.",
-      "slugTaken": "This page address is already used by another clinic."
+      "slugTaken": "This page address is already used by another clinic.",
+      "timeZoneSuperAdminOnly": "Only the PlanMi support team can change the time zone."
     },
     "user": {
       "notFound": "User not found.",
@@ -222,7 +227,8 @@
       "notFound": "Treatment type not found."
     },
     "unit": {
-      "notFound": "Unit not found."
+      "notFound": "Unit not found.",
+      "treatmentNeedsUnit": "A treatment's last unit cannot be removed; add the treatment to another unit first."
     },
     "timeOff": {
       "notFound": "Time-off record not found."
@@ -460,5 +466,109 @@
     "affected_one": "There is {{count}} active appointment in this period. Appointments are not cancelled automatically; move or cancel it in the calendar.",
     "affected_other": "There are {{count}} active appointments in this period. Appointments are not cancelled automatically; move or cancel them in the calendar.",
     "openCalendar": "Open in calendar"
+  },
+  "dentists": {
+    "title": "Dentists",
+    "new": "New dentist",
+    "edit": "Edit dentist",
+    "empty": "No dentists yet. Start with \"New dentist\".",
+    "hint": "Profile details also appear on the clinic page. Enter working hours on the \"Working schedule\" screen.",
+    "fullName": "Full name",
+    "titleField": "Title",
+    "experience": "Experience (years)",
+    "specialty": "Specialty",
+    "specialtyPlaceholder": "e.g. Endodontics",
+    "education": "Education",
+    "bio": "Biography",
+    "bioHint": "Keep it factual and compliant with advertising rules; no prices, discounts or \"guarantees\".",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "photoHint": "JPG, PNG or WEBP, max 2 MB. A square photo works best.",
+    "treatments": "Treatments performed",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "noTreatmentsWarning": "Without treatments no appointment can be assigned to this dentist.",
+    "noTreatmentsBadge": "No treatments",
+    "treatmentCount_one": "{{count}} treatment",
+    "treatmentCount_other": "{{count}} treatments",
+    "visibility": "Visibility",
+    "bookableOnline": "Bookable online",
+    "bookableOnlineHint": "patients can choose this dentist when booking online",
+    "visibleOnPage": "Show on clinic page",
+    "activeHint": "inactive dentists are hidden from the calendar and booking form; past appointments are kept",
+    "online": "Online booking",
+    "onPage": "Clinic page",
+    "linked": "Account linked",
+    "account": "Login account (optional)",
+    "noAccount": "Not linked",
+    "accountHint": "The dentist sees their own calendar and schedule with this account. The list shows accounts added on \"Staff\" with the Dentist role that are not linked to another profile."
+  },
+  "units": {
+    "title": "Units",
+    "new": "New unit",
+    "edit": "Edit unit",
+    "name": "Unit name",
+    "namePlaceholder": "e.g. Unit 2, Surgery unit",
+    "hint": "Each appointment uses one dentist and one unit; patients are not asked, a suitable unit is assigned automatically.",
+    "treatments": "Treatments",
+    "allTreatments": "All treatments",
+    "noTreatments": "No treatments",
+    "someTreatments": "{{count}} / {{total}} treatments",
+    "treatmentsLegend": "Treatments possible in this unit",
+    "treatmentsHint": "E.g. if implants are only done in the surgery unit, untick them for the other units. Every treatment needs at least one unit.",
+    "activeHint": "no appointments are assigned to inactive units",
+    "orphan": "No active unit for these treatments, they cannot be booked: {{names}}"
+  },
+  "settings": {
+    "title": "Clinic settings",
+    "contact": "Contact and address",
+    "contactHint": "Shown on the clinic page and in patient emails.",
+    "name": "Clinic name",
+    "address": "Street address",
+    "district": "District",
+    "city": "City",
+    "mapLocation": "Map location (optional)",
+    "mapHint": "For the map on the clinic page. Right-click your clinic on a map to copy its coordinates.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "booking": "Booking settings",
+    "timeZone": "Time zone",
+    "timeZoneHint": "All times use this zone. Contact PlanMi support to change it.",
+    "timeZoneWarn": "Note: if the time zone changes, working schedules are interpreted in the new zone.",
+    "slotStep": "Booking time step",
+    "slotStepHint": "Free times are suggested in this step (e.g. 15 min → 09:00, 09:15…).",
+    "defaultLanguage": "Default language",
+    "changeDeadline": "Patient cancel/change deadline",
+    "hours": "hours before",
+    "changeDeadlineHint": "Patients can cancel or change via the email link up to this long before the appointment.",
+    "autoConfirm": "Auto-confirm online bookings",
+    "autoConfirmHint": "if off, online bookings arrive as \"Pending\"",
+    "reminder2h": "Send a reminder 2 hours before",
+    "reminder2hHint": "the 24-hour reminder is always sent",
+    "retention": "KVKK retention periods",
+    "retentionHint": "Data is deleted or anonymised automatically when the period ends. Confirm with your legal advisor before going live.",
+    "patientRetention": "Patient data retention",
+    "months": "months",
+    "patientRetentionHint": "12–240 months from the last appointment; identity and contact details are then anonymised.",
+    "complaintRetention": "Complaint text retention",
+    "days": "days",
+    "complaintRetentionHint": "30–3650 days; the complaint text written by the patient is then deleted.",
+    "saveSettings": "Save settings",
+    "saved": "Settings saved.",
+    "openingHours": "Opening hours",
+    "openingHoursHint": "Shown on the clinic page. Bookable times follow each dentist's working schedule.",
+    "open": "Open",
+    "closed": "Closed",
+    "saveHours": "Save opening hours",
+    "hoursSaved": "Opening hours saved."
+  },
+  "setup": {
+    "title": "Set up your clinic",
+    "hint": "Complete these steps to enable online booking and the calendar.",
+    "settings": "Enter clinic details (phone, address)",
+    "dentists": "Add dentists",
+    "units": "Set up units and their treatments",
+    "schedule": "Enter dentists' working hours",
+    "go": "Go"
   }
 }
