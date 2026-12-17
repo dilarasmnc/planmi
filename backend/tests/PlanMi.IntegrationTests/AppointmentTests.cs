@@ -422,4 +422,107 @@ public class AppointmentTests(PlanMiFactory f)
             .ReadAs<JsonElement>();
         Assert.Equal(0, slots.GetArrayLength());
     }
+
+    private static async Task<Guid> TreatmentId(HttpClient admin, string trName) =>
+        (await (await admin.GetAsync("/api/v1/clinic/treatment-types")).ReadAs<JsonElement>()).EnumerateArray()
+            .First(t => t.GetProperty("name").GetProperty("tr").GetString() == trName).GetProperty("id").GetGuid();
+
+    [Fact]
+    public async Task Series_from_appointment_plans_sessions_and_links_bookings()
+    {
+        var c = await Setup();
+        var canal = await TreatmentId(c.Admin, "Kanal tedavisi");
+        var body = new
+        {
+            patient = new { fullName = "Seri Hasta", phone = "05320000000", email = "seri@example.com" },
+            treatmentTypeId = canal, dentistId = c.DentistA, start = At("09:00"), kvkkConsentConfirmed = true,
+        };
+        var first = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", body));
+
+        // Tedavi türünün varsayılanı: 3 seans, 7 gün arayla; ilk randevu 1. seans olur.
+        var series = await Created(await c.Admin.PostJson("/api/v1/clinic/series", new { fromAppointmentId = IdOf(first) }));
+        var sessions = series.GetProperty("sessions");
+        Assert.Equal(3, sessions.GetArrayLength());
+        Assert.Equal(IdOf(first), sessions[0].GetProperty("appointmentId").GetGuid());
+        Assert.Equal(Monday.AddDays(7).ToString("yyyy-MM-dd"), sessions[1].GetProperty("plannedDate").GetString());
+        Assert.Equal(JsonValueKind.Null, sessions[1].GetProperty("appointmentId").ValueKind);
+
+        // Aynı randevudan ikinci seri yok.
+        var dup = await c.Admin.PostJson("/api/v1/clinic/series", new { fromAppointmentId = IdOf(first) });
+        Assert.Equal("series.appointmentAlreadyInSeries", await dup.ErrorCode());
+
+        // 2. seansa randevu: hasta seriden gelir.
+        var s2 = sessions[1].GetProperty("id").GetGuid();
+        var book = new { treatmentTypeId = canal, dentistId = c.DentistA, start = At("10:00", 7), kvkkConsentConfirmed = true, seriesSessionId = s2 };
+        var second = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", book));
+        var item = second.GetProperty("appointment");
+        Assert.Equal(first.GetProperty("appointment").GetProperty("patientId").GetGuid(), item.GetProperty("patientId").GetGuid());
+        Assert.Equal(2, item.GetProperty("sessionNo").GetInt32());
+        Assert.Equal(3, item.GetProperty("sessionCount").GetInt32());
+
+        var again = await c.Admin.PostJson("/api/v1/clinic/appointments", book with { start = At("11:00", 7) });
+        Assert.Equal("series.sessionAlreadyBooked", await again.ErrorCode());
+        var wrongType = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("11:00", 8), kvkkConsentConfirmed = true,
+            seriesSessionId = sessions[2].GetProperty("id").GetGuid(),
+        });
+        Assert.Equal("series.treatmentMismatch", await wrongType.ErrorCode());
+
+        // Seans randevusu iptal edilince seans boşalır; yeniden planlanıp randevu verilebilir.
+        var cancel = await c.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(second)}/status", new { version = VersionOf(second), status = "Cancelled" });
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        var replanned = await (await c.Admin.PutJson($"/api/v1/clinic/series/{series.GetProperty("id").GetGuid()}/sessions/2",
+            new { plannedDate = Monday.AddDays(9).ToString("yyyy-MM-dd") })).ReadAs<JsonElement>();
+        Assert.Equal(JsonValueKind.Null, replanned.GetProperty("sessions")[1].GetProperty("appointmentId").ValueKind);
+        Assert.Equal(Monday.AddDays(9).ToString("yyyy-MM-dd"), replanned.GetProperty("sessions")[1].GetProperty("plannedDate").GetString());
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", book with { start = At("10:00", 9) }));
+    }
+
+    [Fact]
+    public async Task Series_rules_and_isolation()
+    {
+        var c = await Setup();
+        var appt = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"))));
+        // Muayene çok seanslı değil.
+        var res = await c.Admin.PostJson("/api/v1/clinic/series", new { fromAppointmentId = IdOf(appt) });
+        Assert.Equal("series.notMultiSession", await res.ErrorCode());
+
+        var canal = await TreatmentId(c.Admin, "Kanal tedavisi");
+        var patientId = appt.GetProperty("appointment").GetProperty("patientId").GetGuid();
+        res = await c.Admin.PostJson("/api/v1/clinic/series", new
+        {
+            patientId, treatmentTypeId = canal, dentistId = c.DentistA, firstDate = Monday.ToString("yyyy-MM-dd"), sessionCount = 25,
+        });
+        Assert.Equal("validation.range", await res.ErrorCode());
+        var series = await Created(await c.Admin.PostJson("/api/v1/clinic/series", new
+        {
+            patientId, treatmentTypeId = canal, dentistId = c.DentistA, firstDate = Monday.ToString("yyyy-MM-dd"), sessionCount = 4, intervalDays = 14,
+        }));
+        Assert.Equal(4, series.GetProperty("sessions").GetArrayLength());
+        Assert.All(series.GetProperty("sessions").EnumerateArray(), x => Assert.Equal(JsonValueKind.Null, x.GetProperty("appointmentId").ValueKind));
+        var seriesId = series.GetProperty("id").GetGuid();
+
+        // Başka klinik göremez/değiştiremez.
+        var other = await Setup();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.GetAsync($"/api/v1/clinic/series/{seriesId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { })).StatusCode);
+
+        // Hekim yalnızca kendi serilerini görür.
+        var dentistUser = await _api.CreateStaff(c.Admin, "Dentist");
+        await CreateDentist(c.Admin, "Dt. Başka", dentistUser.Id);
+        var dentist = await _api.As(dentistUser.Email, dentistUser.Password);
+        Assert.Equal(HttpStatusCode.NotFound, (await dentist.GetAsync($"/api/v1/clinic/series/{seriesId}")).StatusCode);
+        Assert.Equal(0, (await (await dentist.GetAsync("/api/v1/clinic/series")).ReadAs<JsonElement>()).GetArrayLength());
+
+        // İptal edilen seriye seans randevusu verilemez.
+        var cancelled = await (await c.Admin.PostJson($"/api/v1/clinic/series/{seriesId}/cancel", new { })).ReadAs<JsonElement>();
+        Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString());
+        res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            treatmentTypeId = canal, dentistId = c.DentistA, start = At("14:00"), kvkkConsentConfirmed = true,
+            seriesSessionId = series.GetProperty("sessions")[0].GetProperty("id").GetGuid(),
+        });
+        Assert.Equal("series.cancelled", await res.ErrorCode());
+    }
 }

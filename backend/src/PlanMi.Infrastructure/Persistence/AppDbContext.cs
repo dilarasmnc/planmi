@@ -31,6 +31,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<AppointmentStatusHistory> AppointmentStatusHistory => Set<AppointmentStatusHistory>();
     public DbSet<AppointmentNote> AppointmentNotes => Set<AppointmentNote>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+    public DbSet<TreatmentSeries> TreatmentSeries => Set<TreatmentSeries>();
+    public DbSet<TreatmentSeriesSession> TreatmentSeriesSessions => Set<TreatmentSeriesSession>();
 
     public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {

@@ -253,6 +253,16 @@
       "outsideWorkingHours": "The selected time is outside the dentist's working hours or during a break.",
       "conflict": "This time is not available.",
       "consentRequired": "To save, tick \"The privacy notice was given to the patient / consent obtained\"."
+    },
+    "series": {
+      "notFound": "Treatment series not found.",
+      "sessionNotFound": "Session not found.",
+      "cancelled": "This treatment series has been cancelled.",
+      "sessionAlreadyBooked": "This session already has an appointment.",
+      "treatmentMismatch": "The session appointment must use the series treatment type.",
+      "patientMismatch": "The session appointment must be for the series patient.",
+      "notMultiSession": "This treatment type is not multi-session.",
+      "appointmentAlreadyInSeries": "This appointment already belongs to a treatment series."
     }
   },
   "warnings": {

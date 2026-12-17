@@ -21,7 +21,7 @@ public sealed record PatientDto(Guid Id, string FullName, string? Phone, string?
 public sealed record CreateAppointmentRequest(
     Guid? PatientId, PatientInput? Patient, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId,
     DateTimeOffset Start, int? DurationMinutes, bool IsEmergency, bool AllowOutsideWorkingHours,
-    AppointmentSource? Source, string? ComplaintText, string? Note, bool KvkkConsentConfirmed);
+    AppointmentSource? Source, string? ComplaintText, string? Note, bool KvkkConsentConfirmed, Guid? SeriesSessionId = null);
 
 public sealed record UpdateAppointmentRequest(
     Guid Version, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId, DateTimeOffset Start, int? DurationMinutes,
@@ -36,7 +36,8 @@ public sealed record AddNoteRequest(string Body);
 public sealed record AppointmentListItem(
     Guid Id, Guid PatientId, string PatientName, string? PatientPhone, Guid DentistId, Guid UnitId,
     Guid TreatmentTypeId, LocalizedText TreatmentName, DateTime StartUtc, DateTime EndUtc,
-    AppointmentStatus Status, AppointmentSource Source, bool IsEmergency, bool IsOutsideWorkingHours, Guid Version);
+    AppointmentStatus Status, AppointmentSource Source, bool IsEmergency, bool IsOutsideWorkingHours, Guid Version,
+    Guid? SeriesId, int? SessionNo, int? SessionCount);
 
 public sealed record AppointmentNoteDto(Guid Id, Guid AuthorUserId, string AuthorName, string Body, DateTime CreatedAtUtc);
 
@@ -90,7 +91,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
     public async Task<AppointmentDetail> GetAsync(Guid id, CancellationToken ct)
     {
         var q = await ScopedAsync(ct);
-        var a = await q.Include(x => x.Patient).Include(x => x.TreatmentType)
+        var a = await q.Include(x => x.Patient)
                     .Include(x => x.Notes).Include(x => x.History)
                     .FirstOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw new NotFoundAppException("appointment.notFound");
@@ -100,8 +101,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         var names = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
+        var item = await q.AsNoTracking().Where(x => x.Id == id).Select(ListProjection).FirstAsync(ct);
         return new AppointmentDetail(
-            ToListItem(a), a.Patient!.Email, a.Patient.PreferredLanguage, a.ComplaintText, a.CancelReason,
+            item, a.Patient!.Email, a.Patient.PreferredLanguage, a.ComplaintText, a.CancelReason,
             a.Notes.OrderBy(n => n.CreatedAtUtc)
                 .Select(n => new AppointmentNoteDto(n.Id, n.AuthorUserId, names.GetValueOrDefault(n.AuthorUserId, ""), n.Body, n.CreatedAtUtc)).ToList(),
             a.History.OrderBy(h => h.CreatedAtUtc)
@@ -135,16 +137,28 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         var source = r.Source ?? AppointmentSource.Staff;
         if (source == AppointmentSource.Online) throw Bad("source", "validation.invalid"); // online kayıt yalnızca hasta akışından
         if (!r.KvkkConsentConfirmed) throw Bad("kvkkConsentConfirmed", "appointment.consentRequired");
-        var newPatient = r.PatientId is null ? BuildPatient(r.Patient) : null;
+        // Seri seansı için hasta seriden gelir; yeni hasta bilgisi kabul edilmez.
+        if (r.SeriesSessionId is not null && r.Patient is not null) throw Bad("patient", "series.patientMismatch");
+        var newPatient = r.PatientId is null && r.SeriesSessionId is null ? BuildPatient(r.Patient) : null;
 
         var id = await db.InBookingTransactionAsync(access.ClinicId, async tc =>
         {
-            var patientId = r.PatientId ?? Guid.Empty;
-            if (r.PatientId is { } pid)
+            TreatmentSeriesSession? session = null;
+            if (r.SeriesSessionId is { } sid)
+            {
+                session = await db.TreatmentSeriesSessions.Include(x => x.Series).FirstOrDefaultAsync(x => x.Id == sid, tc)
+                          ?? throw new NotFoundAppException("series.sessionNotFound");
+                if (session.Series!.Status != TreatmentSeriesStatus.Active) throw new ConflictAppException("series.cancelled");
+                if (session.AppointmentId is not null) throw new ConflictAppException("series.sessionAlreadyBooked");
+                if (session.Series.TreatmentTypeId != r.TreatmentTypeId) throw Bad("treatmentTypeId", "series.treatmentMismatch");
+                if (r.PatientId is { } given && given != session.Series.PatientId) throw Bad("patientId", "series.patientMismatch");
+            }
+            var patientId = r.PatientId ?? session?.Series!.PatientId ?? Guid.Empty;
+            if (session is null && r.PatientId is { } pid)
             {
                 if (!await db.Patients.AnyAsync(p => p.Id == pid && !p.IsAnonymized, tc)) throw new NotFoundAppException("patient.notFound");
             }
-            else
+            else if (session is null)
             {
                 var p = CopyPatient(newPatient!);
                 db.Patients.Add(p);
@@ -163,6 +177,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
                 CreatedByUserId = access.UserId,
             };
             db.Appointments.Add(a);
+            if (session is not null) session.AppointmentId = a.Id;
             AddHistory(a, AppointmentChange.Created, null, null, outside, null);
             db.ConsentRecords.Add(new ConsentRecord
             {
@@ -259,6 +274,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             {
                 a.CancelReason = reason;
                 a.CancelledAtUtc = clock.UtcNow;
+                // İptal edilen seans randevusu seriden çözülür; seans yeniden planlanabilir.
+                var linked = await db.TreatmentSeriesSessions.FirstOrDefaultAsync(x => x.AppointmentId == a.Id, tc);
+                if (linked is not null) linked.AppointmentId = null;
             }
             Touch(a);
             AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
@@ -447,9 +465,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
     private static readonly System.Linq.Expressions.Expression<Func<Appointment, AppointmentListItem>> ListProjection = a =>
         new AppointmentListItem(a.Id, a.PatientId, a.Patient!.FullName, a.Patient.Phone, a.DentistId, a.UnitId,
             a.TreatmentTypeId, a.TreatmentType!.Name, a.StartUtc, a.EndUtc, a.Status, a.Source, a.IsEmergency,
-            a.IsOutsideWorkingHours, a.Version);
+            a.IsOutsideWorkingHours, a.Version,
+            a.SeriesSession != null ? a.SeriesSession.SeriesId : null,
+            a.SeriesSession != null ? a.SeriesSession.SessionNo : null,
+            a.SeriesSession != null ? a.SeriesSession.Series!.Sessions.Count : null);
 
-    private static AppointmentListItem ToListItem(Appointment a) =>
-        new(a.Id, a.PatientId, a.Patient!.FullName, a.Patient.Phone, a.DentistId, a.UnitId, a.TreatmentTypeId,
-            a.TreatmentType!.Name, a.StartUtc, a.EndUtc, a.Status, a.Source, a.IsEmergency, a.IsOutsideWorkingHours, a.Version);
 }

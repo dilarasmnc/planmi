@@ -53,6 +53,8 @@ public class Appointment : Entity, IClinicScoped
 
     public List<AppointmentStatusHistory> History { get; set; } = new();
     public List<AppointmentNote> Notes { get; set; } = new();
+    /// <summary>Çok seanslı tedavinin bir seansıysa bağlı seans.</summary>
+    public TreatmentSeriesSession? SeriesSession { get; set; }
 
     public static readonly AppointmentStatus[] ActiveStatuses =
         [AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.NoShow];

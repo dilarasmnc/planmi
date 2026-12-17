@@ -253,6 +253,16 @@
       "outsideWorkingHours": "Seçilen saat hekimin mesaisi veya molası dışında.",
       "conflict": "Bu saat uygun değil.",
       "consentRequired": "Kaydetmek için \"Hastaya aydınlatma metni bildirildi / onay alındı\" kutusunu işaretleyin."
+    },
+    "series": {
+      "notFound": "Tedavi serisi bulunamadı.",
+      "sessionNotFound": "Seans bulunamadı.",
+      "cancelled": "Bu tedavi serisi iptal edilmiş.",
+      "sessionAlreadyBooked": "Bu seansın zaten bir randevusu var.",
+      "treatmentMismatch": "Seans randevusu serinin tedavi türüyle aynı olmalı.",
+      "patientMismatch": "Seans randevusu serinin hastasına verilmeli.",
+      "notMultiSession": "Bu tedavi türü çok seanslı değil.",
+      "appointmentAlreadyInSeries": "Bu randevu zaten bir tedavi serisine bağlı."
     }
   },
   "warnings": {

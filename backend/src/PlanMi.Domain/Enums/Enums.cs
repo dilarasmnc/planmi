@@ -22,3 +22,5 @@ public enum AppointmentChange { Created = 1, Rescheduled = 2, StatusChanged = 3,
 
 /// <summary>KVKK onayının nasıl alındığı.</summary>
 public enum ConsentChannel { Online = 1, Staff = 2 }
+
+public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }

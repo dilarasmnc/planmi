@@ -72,3 +72,28 @@ public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord
         b.HasIndex(x => x.AppointmentId);
     }
 }
+
+public class TreatmentSeriesConfiguration : IEntityTypeConfiguration<TreatmentSeries>
+{
+    public void Configure(EntityTypeBuilder<TreatmentSeries> b)
+    {
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Patient).WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.TreatmentType).WithMany().HasForeignKey(x => x.TreatmentTypeId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Dentist>().WithMany().HasForeignKey(x => x.DentistId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Sessions).WithOne(x => x.Series).HasForeignKey(x => x.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.PatientId);
+    }
+}
+
+public class TreatmentSeriesSessionConfiguration : IEntityTypeConfiguration<TreatmentSeriesSession>
+{
+    public void Configure(EntityTypeBuilder<TreatmentSeriesSession> b)
+    {
+        // Bir randevu en fazla bir seansa bağlanır (bire bir; EF benzersiz indeksi NULL'ları hariç tutar).
+        b.HasOne(x => x.Appointment).WithOne(a => a.SeriesSession)
+            .HasForeignKey<TreatmentSeriesSession>(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.SeriesId, x.SessionNo }).IsUnique();
+        b.HasIndex(x => x.PlannedDate);
+    }
+}

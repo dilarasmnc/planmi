@@ -747,6 +747,92 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("TimeOffs");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DentistId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TreatmentTypeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("DentistId");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("TreatmentTypeId");
+
+                    b.ToTable("TreatmentSeries");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentSeriesSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("PlannedDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SessionNo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .IsUnique()
+                        .HasFilter("[AppointmentId] IS NOT NULL");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("PlannedDate");
+
+                    b.HasIndex("SeriesId", "SessionNo")
+                        .IsUnique();
+
+                    b.ToTable("TreatmentSeriesSessions");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1219,6 +1305,55 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentSeries", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Dentist", null)
+                        .WithMany()
+                        .HasForeignKey("DentistId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.TreatmentType", "TreatmentType")
+                        .WithMany()
+                        .HasForeignKey("TreatmentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Patient");
+
+                    b.Navigation("TreatmentType");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentSeriesSession", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Appointment", "Appointment")
+                        .WithOne("SeriesSession")
+                        .HasForeignKey("PlanMi.Domain.Entities.TreatmentSeriesSession", "AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PlanMi.Domain.Entities.TreatmentSeries", "Series")
+                        .WithMany("Sessions")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("Series");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>
                 {
                     b.HasOne("PlanMi.Domain.Entities.Clinic", null)
@@ -1332,6 +1467,8 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Navigation("History");
 
                     b.Navigation("Notes");
+
+                    b.Navigation("SeriesSession");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Clinic", b =>
@@ -1346,6 +1483,11 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Navigation("TreatmentTypes");
 
                     b.Navigation("WorkingHours");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentSeries", b =>
+                {
+                    b.Navigation("Sessions");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.TreatmentType", b =>

@@ -14,7 +14,8 @@ namespace PlanMi.Api.Controllers;
 [ApiController]
 [Route("api/v1/clinic")]
 [Authorize(Policy = Policies.ClinicStaff)]
-public sealed class AppointmentsController(AppointmentService appointments, AvailabilityService availability) : ControllerBase
+public sealed class AppointmentsController(AppointmentService appointments, AvailabilityService availability,
+    TreatmentSeriesService series) : ControllerBase
 {
     /// <summary>Müsait slotlar. <c>from</c> klinik saat dilimindeki gün (yyyy-MM-dd), <c>days</c> 1–14.</summary>
     [HttpGet("availability")]
@@ -49,6 +50,26 @@ public sealed class AppointmentsController(AppointmentService appointments, Avai
 
     [HttpPost("appointments/{id:guid}/notes")]
     public Task<AppointmentNoteDto> AddNote(Guid id, AddNoteRequest r, CancellationToken ct) => appointments.AddNoteAsync(id, r, ct);
+
+    // ---- Çok seanslı tedavi serileri ----
+    [HttpGet("series")]
+    public Task<IReadOnlyList<SeriesDto>> ListSeries([FromQuery] Guid? patientId = null, [FromQuery] bool includeCancelled = false,
+        CancellationToken ct = default) => series.ListAsync(patientId, includeCancelled, ct);
+
+    [HttpGet("series/{id:guid}")] public Task<SeriesDto> GetSeries(Guid id, CancellationToken ct) => series.GetAsync(id, ct);
+
+    [HttpPost("series")]
+    public async Task<ActionResult<SeriesDto>> CreateSeries(CreateSeriesRequest r, CancellationToken ct)
+    {
+        var s = await series.CreateAsync(r, ct);
+        return CreatedAtAction(nameof(GetSeries), new { id = s.Id }, s);
+    }
+
+    [HttpPut("series/{id:guid}/sessions/{sessionNo:int}")]
+    public Task<SeriesDto> ReplanSession(Guid id, int sessionNo, ReplanSessionRequest r, CancellationToken ct) =>
+        series.ReplanSessionAsync(id, sessionNo, r, ct);
+
+    [HttpPost("series/{id:guid}/cancel")] public Task<SeriesDto> CancelSeries(Guid id, CancellationToken ct) => series.CancelAsync(id, ct);
 
     [HttpGet("patients")]
     public Task<IReadOnlyList<PatientDto>> SearchPatients([FromQuery] string? q, CancellationToken ct) => appointments.SearchPatientsAsync(q, ct);
