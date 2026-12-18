@@ -71,6 +71,8 @@ run('Tanıtım sayfası düzenleyicisi', async () => {
   resp = page.waitForResponse((r) => r.url().endsWith('/gallery/order'))
   await page.click('[aria-label="Resepsiyon yukarı taşı"]')
   await resp
+  // Yanıt geldikten sonra liste yeniden çizilir; sırayı DOM'da bekle (CI'da yarış koşulu görüldü).
+  await page.waitForFunction(() => [...document.querySelectorAll('.gallery-grid li')].map((l) => l.dataset.image).join(',') === 'Bekleme salonu,Resepsiyon,Muayene odası', null, { timeout: 5000 }).catch(() => {})
   const gal = await page.locator('.gallery-grid li').evaluateAll((ls) => ls.map((l) => l.dataset.image))
   check(gal.join(',') === 'Bekleme salonu,Resepsiyon,Muayene odası', 'galeri sırası: ' + gal.join(','))
 
