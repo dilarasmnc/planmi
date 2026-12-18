@@ -808,9 +808,16 @@
     "phone": "Phone",
     "email": "Email",
     "social": "Social media",
-    "directions": "Open in map",
+    "directions": "Get directions",
     "mapLabel": "Location of {{name}}",
     "emergency": "In an emergency, please call the clinic:",
-    "poweredBy": "Made with"
+    "poweredBy": "Made with",
+    "book": "Book an appointment",
+    "bookTreatment": "Book this treatment",
+    "bookByPhoneAria": "{{label}}: call the clinic ({{phone}})",
+    "newTab": "opens in a new tab",
+    "showMap": "Show map",
+    "mapBefore": "The map is loaded from a third-party service ({{provider}}). When you open it, your IP address is shared with that service.",
+    "mapAfter": "The map is loaded from a third-party service ({{provider}})."
   }
 }

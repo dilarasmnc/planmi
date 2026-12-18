@@ -14,6 +14,14 @@
 .pp-lang button { border: 0; background: transparent; padding: .35rem .6rem; font: inherit; font-size: .8rem; font-weight: 600; color: var(--pm-muted); cursor: pointer; min-width: 40px; min-height: 32px; }
 .pp-lang button[aria-pressed='true'] { background: var(--pm-cta); color: #fff; }
 .pp-call { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; }
+/* "Randevu Al": üst çubukta CTA; mobilde altta sabit çubuk (üstteki gizlenir). */
+.pp-book-top, .pp-book-bottom { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600;
+  background: var(--pm-cta); color: #fff; border-radius: 10px; padding: .6rem 1.1rem; white-space: nowrap; flex-shrink: 0; }
+.pp-book-top:hover, .pp-book-bottom:hover { background: var(--pm-cta-hover); }
+.pp-book-bar { display: none; }
+.pp-book-link { display: inline-block; margin-top: .25rem; font-weight: 600; font-size: .92rem; }
+.pp-treatments .pp-card { display: flex; flex-direction: column; }
+.pp-treatments .pp-meta { margin-top: auto !important; }
 .pp-nav { display: flex; gap: 1.25rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; }
 .pp-nav::-webkit-scrollbar { display: none; }
 .pp-nav a { white-space: nowrap; color: var(--pm-muted); text-decoration: none; font-size: .9rem; font-weight: 500; padding: .5rem 0 .6rem; border-bottom: 2px solid transparent; }
@@ -78,10 +86,18 @@ main#top { flex: 1; }
 .pp-contact address { font-style: normal; line-height: 1.55; margin-bottom: .3rem; }
 .pp-social { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .pp-social a { display: inline-block; border: 1px solid var(--pm-border); border-radius: 999px; padding: .35rem .8rem; text-decoration: none; font-size: .9rem; background: #fff; }
+.pp-directions { align-self: flex-start; display: inline-flex; align-items: center; gap: .35rem; }
+.pp-map { display: flex; flex-direction: column; gap: .4rem; min-height: 320px; }
+.pp-map-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; text-align: center;
+  padding: 1.5rem; color: var(--pm-cta); background: repeating-linear-gradient(45deg, #EFEBFF 0 12px, #F5F3FE 12px 24px); }
+.pp-map-placeholder .btn { background: #fff; }
+.pp-map-note { margin: 0; font-size: .82rem; color: var(--pm-muted); max-width: 32rem; line-height: 1.45; }
+.pp-map-placeholder .pp-map-note { color: var(--pm-text); }
 .clinic-map { width: 100%; height: 320px; border-radius: var(--pm-radius); border: 1px solid var(--pm-border); z-index: 0; background: #E9E6F5; }
 @media (min-width: 800px) {
   .pp-contact.has-map { grid-template-columns: minmax(260px, 1fr) 1.4fr; }
-  .clinic-map { height: 100%; min-height: 360px; }
+  .pp-map { min-height: 360px; }
+  .clinic-map { flex: 1; height: auto; min-height: 360px; }
 }
 
 .pp-footer { background: var(--pm-text); color: #D9D7E5; padding: 1.5rem 0; font-size: .9rem; }
@@ -94,6 +110,11 @@ main#top { flex: 1; }
 .pp-notfound h1 { margin: .5rem 0 0; }
 
 @media (max-width: 560px) {
+  .pp-book-top { display: none; }
+  .pp-book-bar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255, 255, 255, .97);
+    border-top: 1px solid var(--pm-border); padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgba(42, 42, 56, .08); }
+  .pp-book-bottom { display: flex; width: 100%; padding: .8rem 1rem; font-size: 1.05rem; }
+  .pp:has(.pp-book-bar) .pp-footer { padding-bottom: calc(1.5rem + 4.5rem + env(safe-area-inset-bottom)); }
   .pp-call span { display: none; }
   .pp-call { padding: .55rem .7rem; }
   .pp-logo { height: 32px; }

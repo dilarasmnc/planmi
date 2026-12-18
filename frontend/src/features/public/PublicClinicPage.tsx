@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, api } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { useLocalized } from '../calendar/data'
-import { ClinicMap } from './ClinicMap'
+import { bookingTarget, detectPlatform, directionsUrl, telHref } from './links'
+import { mapTiles } from './mapConfig'
 import { SECTION_ANCHORS, type PublicClinicPage as PageData } from './types'
 import './public-page.css'
+
+// Leaflet yalnızca ziyaretçi haritayı açmak isterse indirilir.
+const ClinicMap = lazy(() => import('./ClinicMap'))
 
 /**
  * Herkese açık klinik sayfası (/klinik/:slug). Yalnızca yayındaki sayfa görünür; `?preview=1` ile giriş yapmış
@@ -102,11 +106,12 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
             ))}
           </div>
           {page.phone && (
-            <a className="btn btn-cta pp-call" href={`tel:${page.phone.replace(/[^\d+]/g, '')}`} data-testid="call-cta"
+            <a className="btn btn-outline pp-call" href={telHref(page.phone)} data-testid="call-cta"
               aria-label={t('public.callAria', { phone: page.phone })}>
               <PhoneIcon /> <span>{t('public.call')}</span>
             </a>
           )}
+          <BookButton page={page} className="pp-book-top" testId="book-cta" />
         </div>
         {filled.length > 1 && (
           <nav className="pp-wrap pp-nav" aria-label={t('public.sectionsNav')}>
@@ -153,11 +158,37 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
 
       <footer className="pp-footer">
         <div className="pp-wrap">
-          {page.phone && <p className="pp-emergency">{t('public.emergency')} <a href={`tel:${page.phone.replace(/[^\d+]/g, '')}`}>{page.phone}</a></p>}
+          {page.phone && <p className="pp-emergency">{t('public.emergency')} <a href={telHref(page.phone)}>{page.phone}</a></p>}
           <p>© {page.name} · {t('public.poweredBy')} <span className="pm-logo pp-footer-logo">PlanMi</span></p>
         </div>
       </footer>
+      {/* Mobilde ekranın altında sabit "Randevu Al" (şartname md. 20: sayfanın her yerinde erişilebilir). */}
+      {bookingTarget(page) && (
+        <div className="pp-book-bar">
+          <BookButton page={page} className="pp-book-bottom" testId="book-cta-mobile" />
+        </div>
+      )}
     </div>
+  )
+}
+
+/**
+ * "Randevu Al". Online akış (3.5) bitene kadar kliniği arar; erişilebilir ad görünen metinle başlar ve
+ * telefonla arama yapılacağını söyler. 3.5'te bookingTarget() randevu akışına yönlendirecek.
+ */
+function BookButton({ page, treatmentId, className, testId, label }: {
+  page: PageData; treatmentId?: string; className: string; testId: string; label?: string
+}) {
+  const { t } = useTranslation()
+  const target = bookingTarget(page, treatmentId)
+  if (!target) return null
+  const text = label ?? t('public.book')
+  return (
+    <a className={className} href={target.href} data-testid={testId} data-booking={target.kind}
+      {...(treatmentId && { 'data-treatment-id': treatmentId })}
+      aria-label={t('public.bookByPhoneAria', { label: text, phone: page.phone })}>
+      {text}
+    </a>
   )
 }
 
@@ -189,6 +220,7 @@ function Treatments({ page }: { page: PageData }) {
             <span>{t('public.duration', { count: tr.durationMinutes })}</span>
             {tr.isMultiSession && <span className="pp-chip">{t('public.multiSession')}</span>}
           </p>
+          <BookButton page={page} treatmentId={tr.id} className="pp-book-link" testId="book-treatment" label={t('public.bookTreatment')} />
         </li>
       ))}
     </ul>
@@ -310,21 +342,27 @@ function OpeningHours({ page }: { page: PageData }) {
 function Contact({ page, showHours }: { page: PageData; showHours: boolean }) {
   const { t } = useTranslation()
   const address = [page.address, [page.district, page.city].filter(Boolean).join(' / ')].filter(Boolean)
-  const hasMap = page.latitude !== null && page.longitude !== null
+  const hasCoords = page.latitude !== null && page.longitude !== null
+  const [platform] = useState(() => detectPlatform(navigator.userAgent, navigator.maxTouchPoints))
+  const directions = directionsUrl({ lat: page.latitude, lng: page.longitude, address: address.join(', ') || null, name: page.name }, platform)
+  const external = directions?.startsWith('https:')
   return (
-    <div className={`pp-contact${hasMap ? ' has-map' : ''}`}>
+    <div className={`pp-contact${hasCoords && mapTiles ? ' has-map' : ''}`}>
       <div className="pp-contact-info">
         {address.length > 0 && (
           <div>
             <h3>{t('public.address')}</h3>
             <address>{address.map((l, i) => <span key={i}>{l}<br /></span>)}</address>
-            {hasMap && (
-              <a href={`https://www.openstreetmap.org/?mlat=${page.latitude}&mlon=${page.longitude}#map=17/${page.latitude}/${page.longitude}`}
-                target="_blank" rel="noreferrer">{t('public.directions')} ↗</a>
-            )}
           </div>
         )}
-        {page.phone && <div><h3>{t('public.phone')}</h3><a href={`tel:${page.phone.replace(/[^\d+]/g, '')}`}>{page.phone}</a></div>}
+        {directions && (
+          <a className="btn btn-outline pp-directions" href={directions} data-testid="directions"
+            {...(external && { target: '_blank', rel: 'noopener noreferrer' })}>
+            <PinIcon /> {t('public.directions')}
+            {external && <><span aria-hidden="true"> ↗</span><span className="sr-only"> ({t('public.newTab')})</span></>}
+          </a>
+        )}
+        {page.phone && <div><h3>{t('public.phone')}</h3><a href={telHref(page.phone)}>{page.phone}</a></div>}
         {page.email && <div><h3>{t('public.email')}</h3><a href={`mailto:${page.email}`}>{page.email}</a></div>}
         {page.socialLinks.length > 0 && (
           <div>
@@ -338,7 +376,37 @@ function Contact({ page, showHours }: { page: PageData; showHours: boolean }) {
         )}
         {showHours && <div><h3>{t('page.section.OpeningHours')}</h3><OpeningHours page={page} /></div>}
       </div>
-      {hasMap && <ClinicMap lat={page.latitude!} lng={page.longitude!} label={t('public.mapLabel', { name: page.name })} />}
+      {hasCoords && mapTiles && <MapOnDemand page={page} />}
+    </div>
+  )
+}
+
+/**
+ * Harita varsayılan olarak yüklenmez: karo sunucusu (üçüncü taraf) ziyaretçinin IP adresini görür. Ziyaretçi
+ * "Haritayı göster"e basarsa yüklenir; öncesinde ve sonrasında haritanın üçüncü taraf hizmetten geldiği yazılır.
+ * Seçim saklanmaz: her ziyarette yeniden sorulur.
+ */
+function MapOnDemand({ page }: { page: PageData }) {
+  const { t } = useTranslation()
+  const [shown, setShown] = useState(false)
+  const tiles = mapTiles!
+  const label = t('public.mapLabel', { name: page.name })
+  return (
+    <div className="pp-map">
+      {shown
+        ? <Suspense fallback={<div className="clinic-map pp-map-placeholder" aria-busy="true" />}>
+            <ClinicMap lat={page.latitude!} lng={page.longitude!} label={label} tiles={tiles} />
+          </Suspense>
+        : (
+          <div className="clinic-map pp-map-placeholder" data-testid="map-placeholder">
+            <MapIcon />
+            <button type="button" className="btn btn-outline" onClick={() => setShown(true)} data-testid="show-map">
+              {t('public.showMap')}
+            </button>
+            <p className="pp-map-note">{t('public.mapBefore', { provider: tiles.provider })}</p>
+          </div>
+        )}
+      {shown && <p className="pp-map-note" data-testid="map-notice">{t('public.mapAfter', { provider: tiles.provider })}</p>}
     </div>
   )
 }
@@ -402,6 +470,11 @@ function initials(name: string) {
 const PhoneIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
     <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" />
+  </svg>
+)
+const MapIcon = () => (
+  <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+    <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" /><path d="M9 4v14M15 6v14" />
   </svg>
 )
 const PinIcon = () => (

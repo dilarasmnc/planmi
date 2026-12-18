@@ -808,9 +808,16 @@
     "phone": "Telefon",
     "email": "E-posta",
     "social": "Sosyal medya",
-    "directions": "Haritada aç",
+    "directions": "Yol tarifi al",
     "mapLabel": "{{name}} konumu",
     "emergency": "Acil durumda lütfen kliniği arayın:",
-    "poweredBy": "Bu sayfa şununla hazırlandı:"
+    "poweredBy": "Bu sayfa şununla hazırlandı:",
+    "book": "Randevu Al",
+    "bookTreatment": "Bu tedavi için randevu al",
+    "bookByPhoneAria": "{{label}}: kliniği arayın ({{phone}})",
+    "newTab": "yeni sekmede açılır",
+    "showMap": "Haritayı göster",
+    "mapBefore": "Harita üçüncü taraf bir hizmetten ({{provider}}) yüklenir. Haritayı açtığınızda IP adresiniz bu hizmete iletilir.",
+    "mapAfter": "Harita üçüncü taraf bir hizmetten ({{provider}}) yüklenmektedir."
   }
 }

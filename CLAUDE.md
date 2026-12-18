@@ -150,7 +150,15 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   değişkenleriyle değişir (lokalde Mailpit). Onay/değişiklik/iptal e-postaları backend'den anında gider;
   hatırlatmalar Functions ile. E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
   `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
-- Harita: Leaflet + OpenStreetMap (atıf görünür, işaretçi resimsiz çember). SEO: React 19'un yerleşik `<title>/<meta>/<link>`
+- **Harita (KVKK, onaylı):** varsayılan olarak **yüklenmez** (karo sunucusu ziyaretçi IP'sini görür); yerinde
+  "Haritayı göster" düğmesi ve üçüncü taraf/IP notu, tıklanınca Leaflet tembel yüklenir, altında "üçüncü taraf hizmet"
+  notu; seçim saklanmaz. "Yol tarifi al" her zaman görünür (Android `geo:`, iOS Apple Haritalar, masaüstü OSM yol tarifi;
+  konum gizliyse adresle). Karo sağlayıcısı `VITE_MAP_TILE_URL/ATTRIBUTION/PROVIDER_NAME` (boşsa harita yok).
+  OSM karo sunucusu yalnızca geliştirmede; E2E karoları yakalayıp yerel görselle yanıtlar.
+- **"Randevu Al" (şartname md. 20, onaylı):** herkese açık sayfanın her yerinde: üst çubukta "Ara"nın yanında, mobilde
+  ekranın altında sabit çubuk, her tedavi kartında "Bu tedavi için randevu al". 3.5'e kadar telefona yönlendirir
+  (`links.ts` → `bookingTarget`); 3.5'te randevu akışına bağlanır, tedavi kartından gelince tedavi önceden seçili.
+- Harita kütüphanesi: Leaflet (atıf görünür, işaretçi resimsiz çember). SEO: React 19'un yerleşik `<title>/<meta>/<link>`
   etiketleri (react-helmet-async gerekmez) + JSON-LD `Dentist` (puan/yorum yok) + API site haritası + `robots.txt`.
 
 ## Randevu kuralları (onaylı)
@@ -302,6 +310,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         Önizleme `GET /clinic/page/preview` (yalnızca yönetici; sayfada önizleme bandı + `noindex`). Dil: `?lang=en` (boş EN → TR),
         sayfadaki TR/EN düğmesi adresi günceller; canonical + hreflang. Çalışma saatlerinde bugün klinik saat diliminde vurgulanır.
         Galeri büyütme (`<dialog>`, ok tuşları). Acil durum için yalnızca telefon (altbilgi). Site haritası `GET /public/sitemap.xml`.
+        Ek: "Randevu Al" her yerde (3.5'e kadar telefon) ve isteğe bağlı harita + "Yol tarifi al" (Tasarım bölümü).
   - [ ] 3.3 KVKK metinleri (sürümlü)
   - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
   - [ ] 3.5 hasta randevu ekranları
@@ -318,3 +327,5 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi: Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;
       Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
+- [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
+      ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.

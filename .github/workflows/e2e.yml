@@ -70,7 +70,12 @@ jobs:
           nohup dotnet run --project backend/src/PlanMi.Api -c Release --no-build --no-launch-profile > api.log 2>&1 &
       - name: Web arayüzünü derle ve başlat
         working-directory: frontend
-        env: { VITE_API_BASE_URL: "http://localhost:5080" }
+        env:
+          VITE_API_BASE_URL: "http://localhost:5080"
+          # Sahte karo sunucusu: E2E karo isteklerini yakalayıp yerel görselle yanıtlar (dış sunucuya istek gitmez).
+          VITE_MAP_TILE_URL: "https://tiles.e2e.invalid/{z}/{x}/{y}.png"
+          VITE_MAP_TILE_ATTRIBUTION: "E2E test karoları"
+          VITE_MAP_PROVIDER_NAME: "E2E Tiles"
         run: |
           npm ci
           npm run build
