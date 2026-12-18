@@ -131,6 +131,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 ```powershell
 dotnet test backend/PlanMi.slnx      # Docker çalışıyor olmalı (entegrasyon testleri SQL Server container açar)
 cd frontend; npm run i18n:check; npm run lint; npm run build
+cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 ```
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
@@ -144,6 +145,37 @@ cd frontend; npm run i18n:check; npm run lint; npm run build
   - Randevu: hekim/ünite çift randevusunun engellenmesi (aynı slota eşzamanlı 6 istek → tek kayıt),
     "mesai dışı, yine de kaydet" onayı ve kaydı, izin/acil blok kuralları, sürükle-bırak taşıma ve sürüm
     kontrolü, durum geçişleri, hekimin yalnızca kendi randevularını görmesi, klinikler arası izolasyon
+  - Sıralama (tüm liste, yalnızca yönetici, klinikler arası id reddi) ve özet sayfası (hekim yalnızca kendini görür)
+
+### Uçtan uca (E2E) testler — `e2e/`
+
+Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel akışlarını sınar
+(Playwright kütüphanesi, düz Node betikleri):
+
+| Betik | Ne sınar |
+|---|---|
+| `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla. Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
+| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, mobil + EN. |
+| `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
+
+Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):
+
+```powershell
+# API'yi giriş limiti yükseltilmiş olarak başlatın (testler aynı IP'den çok sayıda giriş yapar)
+$env:RateLimits__AuthPerMinute = "1000"; dotnet run --project backend/src/PlanMi.Api
+cd frontend; npm run dev                     # ayrı terminalde
+cd e2e; npm ci; npx playwright install chromium
+npm test                                     # hepsi
+node run.js onboarding                       # yalnızca biri
+```
+
+- Adresler ortam değişkeniyle değişir: `E2E_WEB_URL` (varsayılan `http://localhost:5173`), `E2E_API_URL`
+  (`http://localhost:5080`), `E2E_MAILPIT_URL` (`http://localhost:8025`), `E2E_SUPERADMIN_EMAIL` / `E2E_SUPERADMIN_PASSWORD`
+  (varsayılan geliştirme hesabı). Ekran görüntüleri `e2e/shots/` klasörüne yazılır (`E2E_SHOTS_DIR`; repoya girmez).
+- Her betik kendi yeni kliniğini oluşturur; mevcut veriye dokunmaz, tekrar tekrar çalıştırılabilir.
+- **CI:** `.github/workflows/e2e.yml` main'e her push/merge'de ve elle (Actions → *E2E (Playwright)* → *Run workflow*)
+  çalışır; SQL Server ve Mailpit servis konteynerleri, Release API ve derlenmiş web arayüzü (`vite preview`) kullanılır.
+  Ekran görüntüleri `e2e-screenshots`, hata durumunda API/web logları `e2e-logs` artifact'ı olarak indirilebilir.
 
 ---
 

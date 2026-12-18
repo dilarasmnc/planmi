@@ -1,0 +1,11 @@
+{
+  "name": "planmi-e2e",
+  "private": true,
+  "description": "PlanMi uçtan uca (Playwright) testleri",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

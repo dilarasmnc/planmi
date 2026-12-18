@@ -1,0 +1,106 @@
+name: E2E (Playwright)
+
+# Panelin uçtan uca testleri: gerçek API + SQL Server + Mailpit + derlenmiş web arayüzü, Chromium ile.
+# main'e her push'ta (merge dahil) ve elle (Actions → E2E → Run workflow) çalışır.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: E2e_Only_Passw0rd!
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'E2e_Only_Passw0rd!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s --health-retries 15 --health-start-period 20s
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      # Yalnızca bu geçici CI ortamı için değerler (gerçek gizli bilgi değildir; veritabanı iş bitince silinir).
+      ASPNETCORE_ENVIRONMENT: Development        # geliştirme süper admin hesabı (admin@planmi.local) oluşur
+      ASPNETCORE_URLS: http://localhost:5080
+      ConnectionStrings__Default: Server=localhost,1433;Database=PlanMiE2E;User Id=sa;Password=E2e_Only_Passw0rd!;TrustServerCertificate=True;Encrypt=False
+      Jwt__Issuer: planmi-api
+      Jwt__Audience: planmi-clients
+      Jwt__SigningKey: e2e-only-signing-key-not-a-secret-0123456789
+      Cors__AllowedOrigins: http://localhost:5173
+      App__PublicWebUrl: http://localhost:5173
+      Email__Provider: Smtp
+      Email__Smtp__Host: localhost
+      Email__Smtp__Port: "1025"
+      Email__Smtp__UseStartTls: "false"
+      Email__FromAddress: no-reply@planmi.local
+      Storage__Provider: LocalDisk
+      Storage__LocalDisk__RootPath: ${{ github.workspace }}/uploads
+      Storage__LocalDisk__PublicBaseUrl: http://localhost:5080/files
+      # Testler aynı IP'den çok sayıda giriş yapar; giriş limiti yalnızca burada yükseltilir.
+      RateLimits__AuthPerMinute: "1000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      - name: API'yi derle ve başlat
+        run: |
+          dotnet build backend/src/PlanMi.Api -c Release
+          nohup dotnet run --project backend/src/PlanMi.Api -c Release --no-build --no-launch-profile > api.log 2>&1 &
+      - name: Web arayüzünü derle ve başlat
+        working-directory: frontend
+        env: { VITE_API_BASE_URL: "http://localhost:5080" }
+        run: |
+          npm ci
+          npm run build
+          nohup npx vite preview --port 5173 --strictPort > ../web.log 2>&1 &
+      - name: Playwright'ı kur
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Servislerin hazır olmasını bekle
+        run: |
+          for i in $(seq 1 90); do
+            curl -fs http://localhost:5080/health > /dev/null && curl -fs http://localhost:5173/ > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Servisler başlamadı"; cat api.log; cat web.log; exit 1
+      - name: Uçtan uca testler
+        working-directory: e2e
+        env: { E2E_SHOTS_DIR: "${{ github.workspace }}/e2e-shots" }
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: e2e-shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-logs
+          path: |
+            api.log
+            web.log
