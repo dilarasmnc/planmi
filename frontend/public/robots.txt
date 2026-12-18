@@ -1,0 +1,8 @@
+# Herkese açık klinik sayfaları dizine eklenebilir; panel ve giriş ekranları eklenmez.
+# Site haritası API'den gelir (GET /api/v1/public/sitemap.xml); adresi Search Console'a eklenir (README).
+User-agent: *
+Allow: /klinik/
+Disallow: /panel
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password

@@ -772,6 +772,45 @@
       "YouTube": "youtube.com/@channel",
       "LinkedIn": "linkedin.com/company/name",
       "TikTok": "tiktok.com/@username"
+    },
+    "viewPage": "View page",
+    "previewPage": "Preview",
+    "viewPageHint": "Opens in a new tab.",
+    "jumpNav": "Editor sections",
+    "jump": {
+      "images": "Images",
+      "texts": "Texts",
+      "sections": "Sections",
+      "gallery": "Gallery",
+      "faq": "FAQ",
+      "social": "Social media"
     }
+  },
+  "public": {
+    "call": "Call",
+    "callAria": "Call the clinic: {{phone}}",
+    "sectionsNav": "Page sections",
+    "preview": "Preview.",
+    "previewDraft": "This page is a draft; visitors cannot see it.",
+    "previewLive": "This page is live; visitors see this content too.",
+    "previewLogin": "Sign in as the clinic administrator to preview a draft page.",
+    "notFoundTitle": "Page not found",
+    "notFoundText": "The clinic page you are looking for does not exist or is not published right now.",
+    "home": "Home",
+    "duration_one": "About {{count}} min",
+    "duration_other": "About {{count}} min",
+    "multiSession": "Multiple sessions",
+    "experience_one": "{{count}} year of experience",
+    "experience_other": "{{count}} years of experience",
+    "openImage": "Enlarge image: {{caption}}",
+    "closed": "Closed",
+    "address": "Address",
+    "phone": "Phone",
+    "email": "Email",
+    "social": "Social media",
+    "directions": "Open in map",
+    "mapLabel": "Location of {{name}}",
+    "emergency": "In an emergency, please call the clinic:",
+    "poweredBy": "Made with"
   }
 }

@@ -150,6 +150,8 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
   - Tanıtım sayfası: yayın engelleri, bölüm listesi, sosyal medya adresi doğrulaması (şema, alan adı, kullanıcı bilgisi),
     görsellerin içerik imzasıyla doğrulanması (PNG diye gönderilen SVG reddi, 2 MB), galeri/SSS sırası, yalnızca yöneticinin
     yazması ve klinikler arası izolasyon
+  - Herkese açık sayfa (`/klinik/{slug}`): taslak ziyaretçiye 404, önizleme yalnızca kendi kliniğinin yöneticisine,
+    askıdaki klinik 404, yanıtta fiyat/iç alan yok, gizli hekim/bölüm/pasif SSS yok, klinikler arası veri karışmaması, site haritası
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -161,6 +163,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 |---|---|
 | `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla (yalnızca kendi raporu). Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
 | `page.e2e.js` | Tanıtım sayfası düzenleyicisi: yayın engelleri, metinler ve SEO sayacı, logo/kapak, bölüm sırası/gizleme, galeri (hasta görseli uyarısı, açıklama, sıra), SSS, sosyal medya doğrulaması, ayarlardan telefon/adres girip yayınlama, sekreterin erişememesi, mobil EN. |
+| `public.e2e.js` | Herkese açık klinik sayfası: taslakta ziyaretçiye 404, düzenleyicideki bölüm menüsü ve "Önizle / Sayfayı görüntüle" (yeni sekme, taslakta önizleme bandı + noindex), yayındaki içerik (fiyat yok, gizli hekim/pasif SSS yok, bölüm sırası, bugün vurgulu çalışma saatleri, harita + OSM atfı, "Ara" tel: bağlantısı), SEO etiketleri ve JSON-LD (puan/yorum yok), galeri büyütme (ok tuşları, Esc), TR/EN (`?lang=en`, boş EN → TR), mobilde taşma yok, gizlenen bölüm ve yayından kaldırma hemen yansır. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
@@ -224,6 +227,9 @@ node run.js onboarding                       # yalnızca biri
    - Variable: `API_BASE_URL=https://<app-service-adı>.azurewebsites.net`
 3. `main` dalına push yapıldığında `.github/workflows/frontend.yml` önce i18n kontrolü, lint ve build adımlarını çalıştırır, sonra deploy eder.
 4. SPA yönlendirmesi ve güvenlik başlıkları `frontend/public/staticwebapp.config.json` dosyasında. Static Web Apps'in yerleşik auth özelliği **kullanılmıyor**.
+5. **Arama motorları:** klinik sayfaları `https://<web-adresi>/klinik/{slug}` (İngilizcesi `?lang=en`). `robots.txt` paneli
+   dizin dışı tutar. Site haritası API'dedir: `https://<api-adresi>/api/v1/public/sitemap.xml` (adresler `App__PublicWebUrl`
+   ile üretilir). Google Search Console'da web sitesini doğrulayıp bu site haritası adresini ekleyin.
 
 ### 5) E-posta (Brevo)
 1. [Brevo](https://www.brevo.com) hesabı açın ve gönderici alan adınızı doğrulayın (SPF/DKIM kayıtları).

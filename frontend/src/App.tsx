@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
 import { RequireAuth } from './components/RequireAuth'
@@ -19,6 +20,9 @@ import { UnitsPage } from './features/clinic/UnitsPage'
 import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
 
+// Herkese açık klinik sayfası ayrı pakette: ziyaretçi panel kodunu, panel kullanıcısı Leaflet'i indirmez.
+const PublicClinicPage = lazy(() => import('./features/public/PublicClinicPage'))
+
 export default function App() {
   return (
     <Routes>
@@ -26,6 +30,7 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/klinik/:slug" element={<Suspense fallback={null}><PublicClinicPage /></Suspense>} />
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />

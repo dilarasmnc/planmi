@@ -11,11 +11,13 @@ namespace PlanMi.Api.Controllers;
 [ApiController]
 [Route("api/v1/clinic/page")]
 [Authorize(Policy = Policies.ClinicStaff)]
-public sealed class ClinicPageController(PageService pages) : ControllerBase
+public sealed class ClinicPageController(PageService pages, PublicPageService publicPages) : ControllerBase
 {
     private const long UploadLimit = ImageUpload.MaxBytes + 64 * 1024;
 
     [HttpGet] public Task<PageDto> Get(CancellationToken ct) => pages.GetAsync(ct);
+    /// <summary>Herkese açık sayfanın taslak dahil önizlemesi (yalnızca yönetici).</summary>
+    [HttpGet("preview")] public Task<PublicClinicPageDto> Preview(CancellationToken ct) => publicPages.GetPreviewAsync(ct);
     [HttpPut] public Task<PageDto> Update(SavePageRequest r, CancellationToken ct) => pages.UpdateAsync(r, ct);
     [HttpPut("sections")] public Task<PageDto> Sections(SaveSectionsRequest r, CancellationToken ct) => pages.SetSectionsAsync(r, ct);
     [HttpPut("social-links")] public Task<PageDto> Social(SaveSocialLinksRequest r, CancellationToken ct) => pages.SetSocialLinksAsync(r, ct);

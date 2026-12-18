@@ -150,7 +150,8 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   değişkenleriyle değişir (lokalde Mailpit). Onay/değişiklik/iptal e-postaları backend'den anında gider;
   hatırlatmalar Functions ile. E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
   `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
-- Harita: Leaflet + OpenStreetMap. SEO: react-helmet-async + API sitemap.
+- Harita: Leaflet + OpenStreetMap (atıf görünür, işaretçi resimsiz çember). SEO: React 19'un yerleşik `<title>/<meta>/<link>`
+  etiketleri (react-helmet-async gerekmez) + JSON-LD `Dentist` (puan/yorum yok) + API site haritası + `robots.txt`.
 
 ## Randevu kuralları (onaylı)
 - **Çift randevu hiçbir koşulda yok:** aynı hekime veya üniteye örtüşen aktif randevu (Pending/Confirmed/
@@ -235,7 +236,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 67 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar ve 3.1 tanıtım sayfası dahil) + frontend Vitest (biçimlendiriciler).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 72 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1 tanıtım sayfası ve 3.2 herkese açık sayfa dahil) + frontend Vitest (biçimlendiriciler).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -292,7 +293,15 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         Boş EN alanı herkese açık sayfada TR'ye düşer. **Görsel yükleme (tüm görseller, hekim fotoğrafı dahil):**
         `ImageUpload` içerik imzasıyla JPEG/PNG/WebP doğrular, istemcinin Content-Type'ına güvenmez, SVG reddedilir,
         en fazla 2 MB, rastgele dosya adı; eski logo/kapak/galeri dosyası değişince/silinince depodan silinir.
-  - [ ] 3.2 herkese açık sayfa `/klinik/{slug}`
+        Düzenleyicinin üstünde "Sayfayı görüntüle" (taslakta "Önizle" → `?preview=1`, yeni sekme) ve yapışkan bölüm menüsü
+        (Görseller · Metinler · Bölümler · Galeri · SSS · Sosyal medya; mobilde yatay kaydırılır).
+  - [x] 3.2 herkese açık sayfa `/klinik/{slug}` (ayrı, tembel yüklenen paket). `GET /public/clinics/{slug}` anonim, rate limit'li,
+        `Cache-Control: no-cache` (değişiklik hemen görünür); yalnızca aktif klinik + yayındaki sayfa, aksi 404 `page.notFound`.
+        Her sorgu `IgnoreQueryFilters()` + açık `ClinicId ==`. Yanıtta fiyat, kullanıcı/iç alan yok; yalnızca aktif ve "sayfada
+        göster" hekimler, aktif tedaviler ve SSS, görünür bölümler sırasıyla; konum yalnızca "harita göster" açıksa.
+        Önizleme `GET /clinic/page/preview` (yalnızca yönetici; sayfada önizleme bandı + `noindex`). Dil: `?lang=en` (boş EN → TR),
+        sayfadaki TR/EN düğmesi adresi günceller; canonical + hreflang. Çalışma saatlerinde bugün klinik saat diliminde vurgulanır.
+        Galeri büyütme (`<dialog>`, ok tuşları). Acil durum için yalnızca telefon (altbilgi). Site haritası `GET /public/sitemap.xml`.
   - [ ] 3.3 KVKK metinleri (sürümlü)
   - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
   - [ ] 3.5 hasta randevu ekranları

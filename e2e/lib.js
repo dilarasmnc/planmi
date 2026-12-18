@@ -30,6 +30,17 @@ async function call(token, method, p, body) {
   return t ? JSON.parse(t) : null
 }
 
+/** Kurulum için dosya yükleme (multipart, alan adı `file`). */
+async function upload(token, p, file, fields = {}) {
+  const form = new FormData()
+  const type = file.endsWith('.png') ? 'image/png' : 'image/jpeg'
+  form.append('file', new Blob([fs.readFileSync(path.join(FIXTURES, file))], { type }), file)
+  for (const [k, v] of Object.entries(fields)) form.append(k, v)
+  const res = await fetch(API + p, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: form })
+  if (!res.ok) throw new Error(`POST ${p} → ${res.status} ${await res.text()}`)
+  return res.json()
+}
+
 /** Mailpit'ten verilen adrese giden son şifre belirleme linkini okur. */
 async function resetLinkFor(email) {
   for (let i = 0; i < 40; i++) {
@@ -55,7 +66,7 @@ async function createClinicViaApi(prefix, password = 'Yeni-Sifre-2026') {
   const token = decodeURIComponent(new URL(link).searchParams.get('token'))
   await call(null, 'POST', '/api/v1/auth/reset-password', { token, newPassword: password })
   const admin = (await call(null, 'POST', '/api/v1/auth/login', { email, password })).accessToken
-  return { admin, email, password }
+  return { admin, email, password, slug }
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -114,6 +125,6 @@ function run(name, fn) {
 }
 
 module.exports = {
-  WEB, API, MAILPIT, SA_EMAIL, SA_PASSWORD, SHOTS, FIXTURES, check, shot, call, resetLinkFor, createClinicViaApi,
+  WEB, API, MAILPIT, SA_EMAIL, SA_PASSWORD, SHOTS, FIXTURES, check, shot, call, upload, resetLinkFor, createClinicViaApi,
   standardWeek, nextMonday, addDays, trDate, todayIstanbul, login, setPassword, watchErrors, run,
 }

@@ -43,3 +43,13 @@
   .faq-list li { flex-wrap: wrap; }
   .faq-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Bölüm menüsü: üst çubuğun (56px) altında yapışkan; dar ekranda yatay kaydırılır. */
+.jump-nav { position: sticky; top: 56px; z-index: 5; display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: thin;
+  background: rgba(245, 243, 254, .96); backdrop-filter: blur(6px); padding: .45rem 0; margin: -.25rem 0; }
+.jump-nav a { white-space: nowrap; text-decoration: none; color: var(--pm-text); font-size: .88rem; font-weight: 500;
+  padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--pm-border); background: #fff; }
+.jump-nav a:hover { border-color: var(--pm-primary); color: var(--pm-cta); }
+.page-editor .card[id^='edit-'] { scroll-margin-top: 112px; }
+.page-editor .card[id^='edit-']:focus { outline: none; }
+.page-editor .card[id^='edit-']:focus-visible { outline: 3px solid var(--pm-primary); }

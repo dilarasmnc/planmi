@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<Clinics.UnitService>();
         services.AddScoped<Clinics.DentistService>();
         services.AddScoped<Pages.PageService>();
+        services.AddScoped<Pages.PublicPageService>();
         services.AddScoped<Clinics.AvailabilityBlocksService>();
         services.AddScoped<Scheduling.AvailabilityService>();
         services.AddScoped<Appointments.AppointmentService>();

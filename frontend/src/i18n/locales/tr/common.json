@@ -772,6 +772,45 @@
       "YouTube": "youtube.com/@kanal",
       "LinkedIn": "linkedin.com/company/ad",
       "TikTok": "tiktok.com/@kullaniciadi"
+    },
+    "viewPage": "Sayfayı görüntüle",
+    "previewPage": "Önizle",
+    "viewPageHint": "Yeni sekmede açılır.",
+    "jumpNav": "Düzenleyici bölümleri",
+    "jump": {
+      "images": "Görseller",
+      "texts": "Metinler",
+      "sections": "Bölümler",
+      "gallery": "Galeri",
+      "faq": "SSS",
+      "social": "Sosyal medya"
     }
+  },
+  "public": {
+    "call": "Ara",
+    "callAria": "Kliniği ara: {{phone}}",
+    "sectionsNav": "Sayfa bölümleri",
+    "preview": "Önizleme.",
+    "previewDraft": "Sayfa taslakta; ziyaretçiler bu sayfayı göremez.",
+    "previewLive": "Sayfa yayında; ziyaretçiler de bu içeriği görüyor.",
+    "previewLogin": "Taslak sayfayı önizlemek için klinik yöneticisi olarak giriş yapın.",
+    "notFoundTitle": "Sayfa bulunamadı",
+    "notFoundText": "Aradığınız klinik sayfası yok veya şu anda yayında değil.",
+    "home": "Ana sayfa",
+    "duration_one": "Yaklaşık {{count}} dk",
+    "duration_other": "Yaklaşık {{count}} dk",
+    "multiSession": "Birden çok seans",
+    "experience_one": "{{count}} yıl deneyim",
+    "experience_other": "{{count}} yıl deneyim",
+    "openImage": "Görseli büyüt: {{caption}}",
+    "closed": "Kapalı",
+    "address": "Adres",
+    "phone": "Telefon",
+    "email": "E-posta",
+    "social": "Sosyal medya",
+    "directions": "Haritada aç",
+    "mapLabel": "{{name}} konumu",
+    "emergency": "Acil durumda lütfen kliniği arayın:",
+    "poweredBy": "Bu sayfa şununla hazırlandı:"
   }
 }

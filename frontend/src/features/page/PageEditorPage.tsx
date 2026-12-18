@@ -34,6 +34,7 @@ export function PageEditorPage() {
       {d && (
         <>
           <PublishCard page={d} canEdit={canEdit} />
+          <JumpNav />
           <ImagesCard page={d} canEdit={canEdit} />
           <TextsCard page={d} canEdit={canEdit} />
           <SectionsCard page={d} canEdit={canEdit} />
@@ -43,6 +44,30 @@ export function PageEditorPage() {
         </>
       )}
     </div>
+  )
+}
+
+const JUMPS = [
+  ['images', 'edit-images'], ['texts', 'edit-texts'], ['sections', 'edit-sections'],
+  ['gallery', 'edit-gallery'], ['faq', 'edit-faq'], ['social', 'edit-social'],
+] as const
+
+/** Uzun düzenleyicide bölümlere atlama menüsü: üstte yapışkan, mobilde yatay kaydırılır. */
+function JumpNav() {
+  const { t } = useTranslation()
+  return (
+    <nav className="jump-nav" aria-label={t('page.jumpNav')} data-testid="jump-nav">
+      {JUMPS.map(([k, id]) => (
+        <a key={k} href={`#${id}`} onClick={(e) => {
+          // Router ile hash değişikliği yerine doğrudan kaydır; odak başlığa taşınır (klavye/ekran okuyucu).
+          const el = document.getElementById(id)
+          if (!el) return
+          e.preventDefault()
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          el.focus({ preventScroll: true })
+        }}>{t(`page.jump.${k}`)}</a>
+      ))}
+    </nav>
   )
 }
 
@@ -75,6 +100,12 @@ function PublishCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
             <p className="hint" style={{ margin: '.15rem 0 0' }}>{t('page.publishedAt', { date: formatInstant(page.publishedAtUtc, i18n.language) })}</p>
           )}
         </div>
+        <a className="btn btn-outline" id="view-page" target="_blank" rel="opener"
+          href={page.isPublished ? `/klinik/${page.slug}` : `/klinik/${page.slug}?preview=1`}
+          title={t('page.viewPageHint')}>
+          {t(page.isPublished ? 'page.viewPage' : 'page.previewPage')} <span aria-hidden="true">↗</span>
+          <span className="sr-only"> ({t('page.viewPageHint')})</span>
+        </a>
         {canEdit && (
           <button type="button" className={`btn ${page.isPublished ? 'btn-outline' : 'btn-cta'}`} id="publish-toggle"
             disabled={publish.isPending || (!page.isPublished && page.publishBlockers.length > 0)}
@@ -100,7 +131,7 @@ function PublishCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
 function ImagesCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
   const { t } = useTranslation()
   return (
-    <section className="card" aria-labelledby="images-title">
+    <section className="card" id="edit-images" tabIndex={-1} aria-labelledby="images-title">
       <h2 id="images-title" className="sched-h2">{t('page.images')}</h2>
       <div className="grid-2">
         <ImageSlot kind="logo" url={page.logoUrl} canEdit={canEdit} />
@@ -170,7 +201,7 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
   const save = usePageMutation(() => put('', f))
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => setSaved(true) }) }
   return (
-    <form className="card" onSubmit={submit} noValidate aria-labelledby="texts-title">
+    <form className="card" id="edit-texts" tabIndex={-1} onSubmit={submit} noValidate aria-labelledby="texts-title">
       <h2 id="texts-title" className="sched-h2">{t('page.texts')}</h2>
       <p className="hint">{t('page.textsHint')}</p>
       <fieldset disabled={!canEdit} className="plain-fieldset">
@@ -236,7 +267,7 @@ function SectionsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
     change(next)
   }
   return (
-    <section className="card" aria-labelledby="sections-title">
+    <section className="card" id="edit-sections" tabIndex={-1} aria-labelledby="sections-title">
       <h2 id="sections-title" className="sched-h2">{t('page.sections')}</h2>
       <p className="hint">{t('page.sectionsHint')}</p>
       <ul className="section-list">
@@ -281,7 +312,7 @@ function GalleryCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
   }
 
   return (
-    <section className="card" aria-labelledby="gallery-title">
+    <section className="card" id="edit-gallery" tabIndex={-1} aria-labelledby="gallery-title">
       <h2 id="gallery-title" className="sched-h2">{t('page.gallery')} <span className="hint">({page.gallery.length}/30)</span></h2>
       <div className="alert gallery-rule" role="note" data-testid="gallery-rule">
         <strong>{t('page.galleryRuleTitle')}</strong>
@@ -358,7 +389,7 @@ function FaqCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
     reorder.mutate(ids)
   }
   return (
-    <section className="card" aria-labelledby="faq-title">
+    <section className="card" id="edit-faq" tabIndex={-1} aria-labelledby="faq-title">
       <div className="row">
         <h2 id="faq-title" className="sched-h2">{t('page.faq')}</h2>
         <span className="spacer" />
@@ -426,7 +457,7 @@ function SocialCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
     setSaved(false)
   }
   return (
-    <form className="card" aria-labelledby="social-title" noValidate
+    <form className="card" id="edit-social" tabIndex={-1} aria-labelledby="social-title" noValidate
       onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: (data) => { setLinks(data.socialLinks); setSaved(true) } }) }}>
       <h2 id="social-title" className="sched-h2">{t('page.social')}</h2>
       <p className="hint">{t('page.socialHint')}</p>
