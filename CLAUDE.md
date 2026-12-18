@@ -63,6 +63,10 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
 - **Tarih/saat biçimi tarayıcı dilinden bağımsızdır (onaylı):** saat her yerde 24 saat `SS:dd` (`TimeInput`);
   tarih TR'de `GG.AA.YYYY`, EN'de `DD/MM/YYYY` (`DateInput` = metin alanı + açılır ay takvimi, pazartesiden başlar;
   gösterim `features/calendar/time.ts` → `formatDate`/`formatDay`/`formatInstant`). `<input type="date|time">` kullanılmaz.
+- **Sayı/yüzde biçimi:** arayüz diline göre, tüm yüzdeler `i18n/format.ts` → `formatPercent` üzerinden
+  (TR `%28,6`, EN `28.6%`; değer yoksa "—"); sayılar `formatNumber`. Elle `%` birleştirilmez (Vitest: `format.test.ts`).
+- **Mobil tablolar:** rapor tabloları ≤600px'te satır başına karta döner (`.card-table`, başlık gizli, hücreler
+  `data-label` ile etiketli); E2E TR+EN'de yatay taşma olmadığını denetler.
 - Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
   "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
 - **Sıralama:** kullanıcıya 1'den gösterilir, sayı alanı yok; yukarı/aşağı ok düğmeleri (hekim, ünite, tedavi türü).
@@ -201,16 +205,18 @@ docker compose up -d sqlserver mailpit        # bağımlılıklar
 dotnet run --project backend/src/PlanMi.Api   # API (http://localhost:5080)
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
+cd frontend && npm test                       # frontend birim testleri (Vitest)
+cd e2e && npm test                            # uçtan uca (API + web çalışıyor olmalı)
 dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Infrastructure -o Persistence/Migrations
 ```
 
 ## Durum
 - [x] 1. aşama: altyapı, JWT auth (dönen refresh token, hesap kilidi), roller, süper admin + görüntüleme oturumu,
       audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 46 birim + 31 entegrasyon.
-- [x] 2. aşama: randevu motoru
+- [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 52 entegrasyon (2.4a, ayar ekranları, sıralama, özet ve raporlar dahil).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 52 entegrasyon (2.4a, ayar ekranları, sıralama, özet ve raporlar dahil) + frontend Vitest (biçimlendiriciler).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);

@@ -130,11 +130,12 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 
 ```powershell
 dotnet test backend/PlanMi.slnx      # Docker çalışıyor olmalı (entegrasyon testleri SQL Server container açar)
-cd frontend; npm run i18n:check; npm run lint; npm run build
+cd frontend; npm run i18n:check; npm run lint; npm test; npm run build
 cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 ```
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
+- **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar).
 - **Entegrasyon testleri** (gerçek SQL Server):
   - Rol bazlı erişim ve klinikler arası izolasyon
   - Hesap kilitleme
@@ -156,7 +157,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | Betik | Ne sınar |
 |---|---|
 | `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla (yalnızca kendi raporu). Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
-| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu), mobil + EN. |
+| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):

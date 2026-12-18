@@ -8,6 +8,7 @@ import { DateInput } from '../../components/DateInput'
 import { ErrorAlert } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
 import { addDays, formatDate, mondayOf, todayIn, weekdayName } from '../calendar/time'
+import { formatNumber, formatPercent } from '../../i18n/format'
 import './reports.css'
 
 interface Totals {
@@ -130,13 +131,7 @@ export function ReportsPage() {
   )
 }
 
-/** TR: %12,5 · EN: 12.5% */
-const pct = (v: number | null, lang: string) => {
-  if (v === null) return '—'
-  const en = lang.startsWith('en')
-  const n = (v * 100).toLocaleString(en ? 'en-GB' : 'tr-TR', { maximumFractionDigits: 1 })
-  return en ? `${n}%` : `%${n}`
-}
+const pct = formatPercent
 
 function StatTiles({ totals }: { totals: Totals }) {
   const { t, i18n } = useTranslation()
@@ -191,11 +186,15 @@ function DailyChart({ days }: { days: Day[] }) {
       </div>
       {asTable ? (
         <div className="table-wrap">
-          <table className="table" data-testid="daily-table">
+          <table className="table card-table" data-testid="daily-table">
             <thead><tr><th>{t('reports.date')}</th><th>{t('reports.series.active')}</th><th>{t('reports.series.cancelled')}</th></tr></thead>
             <tbody>
               {days.map((x) => (
-                <tr key={x.date}><td>{weekdayName(x.date, i18n.language, 'short')} {formatDate(x.date, i18n.language)}</td><td>{x.active}</td><td>{x.cancelled}</td></tr>
+                <tr key={x.date}>
+                  <td className="card-title">{weekdayName(x.date, i18n.language, 'short')} {formatDate(x.date, i18n.language)}</td>
+                  <td className="num" data-label={t('reports.series.active')}>{x.active}</td>
+                  <td className="num" data-label={t('reports.series.cancelled')}>{x.cancelled}</td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -233,9 +232,7 @@ function DailyChart({ days }: { days: Day[] }) {
   )
 }
 
-function hours(min: number, lang: string) {
-  return (min / 60).toLocaleString(lang.startsWith('en') ? 'en-GB' : 'tr-TR', { maximumFractionDigits: 1 })
-}
+const hours = (min: number, lang: string) => formatNumber(min / 60, lang)
 
 function OccupancyTable({ kind, rows }: { kind: 'dentists' | 'units'; rows: (Occ & Partial<DentistRow>)[] }) {
   const { t, i18n } = useTranslation()
@@ -245,7 +242,7 @@ function OccupancyTable({ kind, rows }: { kind: 'dentists' | 'units'; rows: (Occ
       <h2 id={`${kind}-title`} className="sched-h2">{t(`reports.${kind}`)}</h2>
       {rows.length === 0 ? <p className="muted">{t('reports.empty')}</p> : (
         <div className="table-wrap">
-          <table className="table occ-table" data-testid={`${kind}-table`}>
+          <table className="table card-table occ-table" data-testid={`${kind}-table`}>
             <thead>
               <tr>
                 <th>{t(isDentist ? 'reports.dentist' : 'reports.unit')}</th>
@@ -258,7 +255,7 @@ function OccupancyTable({ kind, rows }: { kind: 'dentists' | 'units'; rows: (Occ
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} data-row={r.name}>
-                  <td className="occ-name">{r.name}{!r.isActive && <span className="hint"> ({t('common.inactive')})</span>}</td>
+                  <td className="card-title">{r.name}{!r.isActive && <span className="hint"> ({t('common.inactive')})</span>}</td>
                   <td className="num" data-label={t('reports.appointments')}>{r.appointments}</td>
                   {isDentist && <>
                     <td className="num" data-label={t('appointment.status.Completed')}>{r.completed}</td>
@@ -299,7 +296,7 @@ function Breakdown({ title, id, rows }: { title: string; id: string; rows: { key
             <li key={r.key}>
               <span className="hbar-label">{typeof r.label === 'string' ? r.label : loc(r.label)}</span>
               <span className="hbar-track"><span className="hbar-fill" style={{ width: `${(r.count / max) * 100}%` }} /></span>
-              <span className="hbar-value">{r.count}<span className="hint"> · {pct(Math.round((r.count / total) * 100) / 100, i18n.language)}</span></span>
+              <span className="hbar-value">{r.count}<span className="hint"> · {pct(r.count / total, i18n.language, 0)}</span></span>
             </li>
           ))}
         </ul>
@@ -310,7 +307,7 @@ function Breakdown({ title, id, rows }: { title: string; id: string; rows: { key
 }
 
 function SurveyCard({ survey }: { survey: Report['survey'] }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <section className="card survey-card" aria-labelledby="survey-title" data-testid="survey-card">
       <h2 id="survey-title" className="sched-h2">{t('reports.survey.title')}</h2>
@@ -318,7 +315,7 @@ function SurveyCard({ survey }: { survey: Report['survey'] }) {
         <div className="stat-row">
           <div className="stat-tile"><span className="stat-label">{t('reports.survey.sent')}</span><span className="stat-value">{survey.sent}</span></div>
           <div className="stat-tile"><span className="stat-label">{t('reports.survey.responses')}</span><span className="stat-value">{survey.responses}</span></div>
-          <div className="stat-tile"><span className="stat-label">{t('reports.survey.average')}</span><span className="stat-value">{survey.averageScore?.toFixed(1) ?? '—'}</span></div>
+          <div className="stat-tile"><span className="stat-label">{t('reports.survey.average')}</span><span className="stat-value">{survey.averageScore === null ? '—' : formatNumber(survey.averageScore, i18n.language)}</span></div>
         </div>
       ) : (
         <p className="muted" style={{ margin: 0 }}>{t('reports.survey.pending')}</p>

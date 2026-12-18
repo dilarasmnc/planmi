@@ -6,6 +6,31 @@ const { WEB, check, shot, call, createClinicViaApi, standardWeek, nextMonday, tr
 
 const out = (n) => shot('cal', n)
 
+/** Rapor sayfasında tüm yüzdeler dile uygun mu (TR: %80, EN: 80%), mobilde tablolar kart düzeninde ve taşmıyor mu. */
+async function checkReportFormat(page, lang, mobile) {
+  const texts = await page.locator('.stat-value, .meter-value, .hbar-value .hint').allTextContents()
+  const percents = texts.map((x) => x.replace(/^\s*·\s*/, '').trim()).filter((x) => x.includes('%'))
+  const ok = lang === 'en' ? /^\d[\d.,]*%$/ : /^%\d[\d.,]*$/
+  check(percents.length >= 5 && percents.every((x) => ok.test(x)), `${lang.toUpperCase()} yüzde biçimi (${percents.length} değer): ${percents.join(' ')}`)
+  if (!mobile) return
+  await page.click('.report-page button[aria-pressed]')
+  await page.waitForSelector('[data-testid=daily-table]')
+  for (const name of ['dentists', 'units', 'daily']) {
+    const table = page.locator(`[data-testid=${name}-table]`)
+    if (await table.count() === 0) continue
+    check(await table.locator('thead').isHidden(), `${lang.toUpperCase()} mobil: ${name} tablosu kart düzeninde (başlık gizli)`)
+    const display = await table.locator('tbody tr').first().evaluate((e) => getComputedStyle(e).display)
+    check(display === 'flex', `${lang.toUpperCase()} mobil: ${name} satırları kart (${display})`)
+  }
+  const overflow = await page.evaluate(() => {
+    const bad = [...document.querySelectorAll('.report-page .table-wrap, .report-page .card')]
+      .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className}:${e.firstElementChild?.dataset.testid}:${e.scrollWidth}/${e.clientWidth}`)
+    return { bad, page: document.documentElement.scrollWidth > window.innerWidth }
+  })
+  check(overflow.bad.length === 0 && !overflow.page, `${lang.toUpperCase()} mobil: rapor tablolarında yatay taşma yok ${JSON.stringify(overflow)}`)
+  await page.click('.report-page button[aria-pressed]')
+}
+
 run('Takvim ve randevu formu', async () => {
   // ---- Kurulum (API) ----
   const { admin, email, password } = await createClinicViaApi('takvim')
@@ -174,6 +199,8 @@ run('Takvim ve randevu formu', async () => {
   await page.screenshot({ path: out('8-treatment-form') })
   await page.click('.modal button[type=submit]')
   await page.waitForSelector('tr[data-treatment="Diş beyazlatma"]')
+  // Liste kayıttan sonra yeniden yüklenir; sıra numarası kalıcı değere oturana kadar bekle (soğuk başlangıçta yavaş).
+  await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no', { hasText: /^9$/ }).waitFor({ timeout: 5000 }).catch(() => {})
   check(await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no').textContent() === '9', 'yeni tedavi listenin sonunda (9.)')
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/clinic/treatment-types/order') && r.request().method() === 'PUT')
   await page.click('[aria-label="Diş beyazlatma yukarı taşı"]')
@@ -229,6 +256,7 @@ run('Takvim ve randevu formu', async () => {
   check(await page.locator('[data-stat=cancellationRate] .stat-value').textContent() === '%25', 'iptal oranı %25 (1/4)')
   check(await page.locator('[data-stat=noShowRate] .stat-value').textContent() === '%50', 'gelmeme oranı %50 (1 gelmedi / 2 sonuçlanan)')
   check(await page.locator('[data-testid=dentists-table] tbody tr').count() === 2, 'hekim doluluk tablosunda 2 hekim')
+  await checkReportFormat(page, 'tr', false)
   await page.click('text=Tablo görünümü')
   check(await page.locator('[data-testid=daily-table] tbody tr').count() === 1, 'günlük tablo görünümü: 1 gün')
   await page.selectOption('#report-dentist', { label: 'Dt. Ali Kaya' })
@@ -251,7 +279,13 @@ run('Takvim ve randevu formu', async () => {
   await mob.goto(`${WEB}/panel/reports`)
   await mob.waitForSelector('[data-stat=total]')
   check((await mob.locator('[data-testid=report-range]').textContent()).includes('/'), 'EN raporda tarih DD/MM/YYYY')
+  await checkReportFormat(mob, 'en', true)
   await mob.screenshot({ path: out('m2-reports-en'), fullPage: true })
+  await mob.evaluate(() => localStorage.setItem('planmi.lang', 'tr'))
+  await mob.reload()
+  await mob.waitForSelector('[data-stat=total]')
+  await checkReportFormat(mob, 'tr', true)
+  await mob.screenshot({ path: out('m3-reports-tr'), fullPage: true })
 
   const conflicts = seen.responses.filter((r) => r.startsWith('409'))
   check(seen.errors.filter((e) => !/409|Conflict/.test(e)).length === 0 && mseen.errors.length === 0, 'konsol hatası yok ' + JSON.stringify(seen.errors))

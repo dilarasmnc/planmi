@@ -55,16 +55,15 @@
   .bar-label { font-size: .62rem; }
   .report-page .stat-tile { flex-wrap: wrap; }
   .report-page .stat-sub { flex-basis: 100%; order: 3; margin-top: -.15rem; }
-  /* Doluluk tabloları dar ekranda satır başına kart: ad + doluluk çubuğu, altında etiketli sayılar. */
-  .occ-table thead { display: none; }
-  .occ-table, .occ-table tbody { display: block; }
-  .table.occ-table tr { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--pm-border); }
-  .table.occ-table td { display: block; border: 0; padding: 0; }
-  .occ-table td.occ-name { flex-basis: 100%; font-weight: 600; }
-  .occ-table td.occ-col { flex-basis: 100%; order: -1; min-width: 0; margin: .1rem 0 .2rem; }
-  .occ-table td.occ-name { order: -2; }
-  .occ-table td.num { text-align: left; font-size: .85rem; }
-  .occ-table td[data-label]::before { content: attr(data-label) ': '; color: var(--pm-muted); }
+  /* Rapor tabloları dar ekranda satır başına kart: başlık (ad/tarih), varsa doluluk çubuğu, altında etiketli sayılar. */
+  .card-table thead { display: none; }
+  .card-table, .card-table tbody { display: block; }
+  .table.card-table tr { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--pm-border); }
+  .table.card-table td { display: block; border: 0; padding: 0; }
+  .card-table td.card-title { flex-basis: 100%; font-weight: 600; order: -2; }
+  .card-table td.occ-col { flex-basis: 100%; order: -1; min-width: 0; margin: .1rem 0 .2rem; }
+  .card-table td.num { text-align: left; font-size: .85rem; }
+  .card-table td[data-label]::before { content: attr(data-label) ': '; color: var(--pm-muted); }
 }
 
 .report-filters input:not([type='checkbox']), .report-filters select {
