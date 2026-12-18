@@ -146,6 +146,7 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     "mesai dışı, yine de kaydet" onayı ve kaydı, izin/acil blok kuralları, sürükle-bırak taşıma ve sürüm
     kontrolü, durum geçişleri, hekimin yalnızca kendi randevularını görmesi, klinikler arası izolasyon
   - Sıralama (tüm liste, yalnızca yönetici, klinikler arası id reddi) ve özet sayfası (hekim yalnızca kendini görür)
+  - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
 
@@ -154,8 +155,8 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 
 | Betik | Ne sınar |
 |---|---|
-| `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla. Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
-| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, mobil + EN. |
+| `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla (yalnızca kendi raporu). Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
+| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):

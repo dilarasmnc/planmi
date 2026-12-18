@@ -441,6 +441,77 @@ public class AppointmentTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Reports_count_rates_and_occupancy_and_respect_roles()
+    {
+        var c = await Setup();
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 2", isActive = true, displayOrder = 1 })).StatusCode);
+        var dentistUser = await _api.CreateStaff(c.Admin, "Dentist");
+        var own = await CreateDentist(c.Admin, "Dt. Kendisi", dentistUser.Id);
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"))));
+        var a2 = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("19:00"), allowOutside: true)));
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistB, At("09:00"))));
+        await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, own, At("11:00"))));
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(a2)}/status",
+            new { version = VersionOf(a2), status = "Cancelled", reason = "Hasta aradı" })).StatusCode);
+        // B'ye pazartesi 14:00–18:00 izin → müsait 480 − 240 = 240 dk
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/time-offs",
+            new { dentistId = c.DentistB, start = At("14:00"), end = At("18:00"), type = "Leave" })).StatusCode);
+
+        var day = Monday.ToString("yyyy-MM-dd");
+        var r = await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={day}&to={day}")).ReadAs<JsonElement>();
+        var totals = r.GetProperty("totals");
+        Assert.Equal(5, totals.GetProperty("total").GetInt32());
+        Assert.Equal(1, totals.GetProperty("cancelled").GetInt32());
+        Assert.Equal(0.2, totals.GetProperty("cancellationRate").GetDouble());
+        Assert.Equal(JsonValueKind.Null, totals.GetProperty("noShowRate").ValueKind); // henüz sonucu belli randevu yok
+        Assert.Equal(4, r.GetProperty("daily")[0].GetProperty("active").GetInt32());
+        JsonElement Dentist(JsonElement rep, Guid id) => rep.GetProperty("dentists").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id);
+        var da = Dentist(r, c.DentistA);
+        Assert.Equal(2, da.GetProperty("appointments").GetInt32());
+        Assert.Equal(1, da.GetProperty("cancelled").GetInt32());
+        Assert.Equal(480, da.GetProperty("availableMinutes").GetInt32());   // 09–18, 12:30–13:30 mola
+        Assert.Equal(30, da.GetProperty("bookedMinutes").GetInt32());       // mesai dışı 19:00 ve iptal sayılmaz
+        Assert.Equal(0.0625, da.GetProperty("occupancy").GetDouble());
+        Assert.Equal(240, Dentist(r, c.DentistB).GetProperty("availableMinutes").GetInt32());
+        var units = r.GetProperty("units").EnumerateArray().ToList();
+        Assert.Equal(2, units.Count);
+        Assert.Equal(90, units.Sum(u => u.GetProperty("bookedMinutes").GetInt32())); // 3 × 30 dk açılış saatleri içinde
+        Assert.Equal(4, r.GetProperty("treatments")[0].GetProperty("count").GetInt32());
+        Assert.False(r.GetProperty("survey").GetProperty("enabled").GetBoolean());
+
+        // Gelmedi oranı: bugün 00:00 geldi, 00:30 gelmedi → 0.5
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
+        foreach (var (time, status) in new[] { ("00:00", "Completed"), ("00:30", "NoShow") })
+        {
+            var x = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, $"{today:yyyy-MM-dd}T{time}:00+03:00", allowOutside: true)));
+            Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(x)}/status", new { version = VersionOf(x), status })).StatusCode);
+        }
+        var t = await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).ReadAs<JsonElement>();
+        Assert.Equal(0.5, t.GetProperty("totals").GetProperty("noShowRate").GetDouble());
+
+        // Hekim yalnızca kendini görür (başka hekim istese de), ünite tablosu boş; sekreter erişemez; aralık sınırı.
+        var dentist = await _api.As(dentistUser.Email, dentistUser.Password);
+        var mine = await (await dentist.GetAsync($"/api/v1/clinic/reports?from={day}&to={day}&dentistId={c.DentistA}")).ReadAs<JsonElement>();
+        Assert.Equal(own, mine.GetProperty("dentistId").GetGuid());
+        Assert.Equal(1, mine.GetProperty("totals").GetProperty("total").GetInt32());
+        Assert.Equal([own], mine.GetProperty("dentists").EnumerateArray().Select(x => x.GetProperty("id").GetGuid()));
+        Assert.Equal(0, mine.GetProperty("units").GetArrayLength());
+        var receptionistUser = await _api.CreateStaff(c.Admin, "Receptionist");
+        var receptionist = await _api.As(receptionistUser.Email, receptionistUser.Password);
+        Assert.Equal(HttpStatusCode.Forbidden, (await receptionist.GetAsync($"/api/v1/clinic/reports?from={day}&to={day}")).StatusCode);
+        Assert.Equal("validation.range", await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={day}&to={Monday.AddDays(400):yyyy-MM-dd}")).ErrorCode());
+        Assert.Equal("validation.range", await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={day}&to={Monday.AddDays(-1):yyyy-MM-dd}")).ErrorCode());
+
+        // Klinikler arası: başka kliniğin yöneticisi bu randevuları görmez.
+        var (_, e2, p2) = await _api.CreateClinicWithAdmin();
+        var other = await _api.As(e2, p2);
+        var o = await (await other.GetAsync($"/api/v1/clinic/reports?from={day}&to={day}")).ReadAs<JsonElement>();
+        Assert.Equal(0, o.GetProperty("totals").GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task New_dentist_gets_all_treatments_and_dentist_with_empty_list_cannot_be_booked()
     {
         var c = await Setup();

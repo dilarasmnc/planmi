@@ -63,7 +63,8 @@
     "schedule": "Working schedule",
     "dentists": "Dentists",
     "units": "Units",
-    "settings": "Clinic settings"
+    "settings": "Clinic settings",
+    "reports": "Reports"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -606,5 +607,61 @@
     "down": "Move {{name}} down",
     "upShort": "Move up",
     "downShort": "Move down"
+  },
+  "reports": {
+    "title": "Reports",
+    "titleOwn": "My reports",
+    "subtitle": "Appointments, cancellation and no-show rates and occupancy for the selected period.",
+    "noAccess": "Reports are available to clinic admins and dentists only.",
+    "filters": "Report filters",
+    "period": "Period",
+    "presets": {
+      "week": "This week",
+      "month": "This month",
+      "last30": "Last 30 days",
+      "custom": "Custom"
+    },
+    "from": "From",
+    "to": "To",
+    "dentist": "Dentist",
+    "unit": "Unit",
+    "allDentists": "All dentists",
+    "invalidRange": "The start date cannot be after the end date.",
+    "stats": {
+      "total": "Total appointments",
+      "completed": "Attended",
+      "cancellationRate": "Cancellation rate",
+      "noShowRate": "No-show rate"
+    },
+    "ofTotal": "{{count}} cancelled / total",
+    "ofResolved": "{{count}} no-show / resolved",
+    "daily": "Daily appointments",
+    "dailyAria": "Appointment chart for {{days}} days",
+    "date": "Date",
+    "series": {
+      "active": "Appointments",
+      "cancelled": "Cancelled"
+    },
+    "showTable": "Table view",
+    "showChart": "Chart view",
+    "dentists": "Dentist occupancy",
+    "units": "Unit occupancy",
+    "appointments": "Appointments",
+    "bookedHours": "Booked / available hours",
+    "occupancy": "Occupancy",
+    "noHours": "No available hours",
+    "empty": "No records in this period.",
+    "treatments": "Treatment types",
+    "sources": "Booking source",
+    "excludesCancelled": "Cancelled appointments are not counted.",
+    "survey": {
+      "title": "Internal satisfaction survey",
+      "pending": "Results will appear here once the internal satisfaction survey is connected in stage 4.",
+      "sent": "Sent",
+      "responses": "Responses",
+      "average": "Average score",
+      "privacy": "Survey results are visible inside the clinic only and are never published."
+    },
+    "definitions": "Cancellation rate = cancelled / total. No-show rate = no-show / (attended + no-show). Occupancy = time of non-cancelled appointments within working hours / available time (working hours − breaks − leave − holidays). Days follow the clinic time zone."
   }
 }

@@ -21,9 +21,10 @@ void i18n
     detection: { order: ['localStorage'], caches: ['localStorage'], lookupLocalStorage: 'planmi.lang' },
   })
 
-i18n.on('languageChanged', (lng) => {
-  document.documentElement.lang = lng
-})
+// <html lang> büyük harf dönüşümünü (TR: i→İ) ve ekran okuyucuyu etkiler; açılıştaki dil için de ayarlanır.
+const syncHtmlLang = (lng: string) => { document.documentElement.lang = lng?.startsWith('en') ? 'en' : 'tr' }
+syncHtmlLang(i18n.language)
+i18n.on('languageChanged', syncHtmlLang)
 
 /** Backend'in beklediği dil değeri (Tr | En). */
 export const apiLanguage = (): 'Tr' | 'En' => (i18n.language?.startsWith('en') ? 'En' : 'Tr')

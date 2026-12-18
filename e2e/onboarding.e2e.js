@@ -235,6 +235,10 @@ run('Yeni klinik kurulumu (panel)', async () => {
   await page.waitForSelector('.sched-week')
   check(await page.locator('.sched-picker').count() === 0 && await page.locator('[data-day=Wednesday] input[type=checkbox]').isChecked(), 'hekim kendi planını görüyor')
   check(await page.locator('nav >> text=Klinik ayarları').count() === 0, 'hekimde ayarlar menüsü yok')
+  await page.click('nav >> text=Raporlar')
+  await page.waitForSelector('[data-stat=total]')
+  check(await page.locator('h1').textContent() === 'Raporlarım' && await page.locator('#report-dentist').count() === 0, 'hekim raporda yalnızca kendini görüyor (hekim seçimi yok)')
+  check(await page.locator('[data-testid=dentists-table] tbody tr').count() === 1 && await page.locator('[data-testid=units-table]').count() === 0, 'hekim raporunda tek hekim satırı, ünite tablosu yok')
 
   // ---- Mobil görüntüler (yönetici) ----
   const m = await browser.newContext({ ...devices['iPhone 13'] })

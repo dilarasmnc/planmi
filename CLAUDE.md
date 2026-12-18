@@ -207,11 +207,11 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 ## Durum
 - [x] 1. aşama: altyapı, JWT auth (dönen refresh token, hesap kilidi), roller, süper admin + görüntüleme oturumu,
       audit log, personel yönetimi, TR/EN panel iskeleti, Docker, CI. Testler: 46 birim + 31 entegrasyon.
-- [ ] 2. aşama: randevu motoru
+- [x] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 51 entegrasyon (2.4a, ayar ekranları, sıralama ve özet dahil).
-  - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 52 entegrasyon (2.4a, ayar ekranları, sıralama, özet ve raporlar dahil).
+  - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
           çalışma saatleri/mola gölgesi, şimdi çizgisi; sürükle-bırak taşıma (sütuna göre hekim/ünite değişir,
@@ -243,7 +243,17 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           bugünkü randevu, onay bekleyen (başlangıcı gelmemiş Pending), bu haftaki iptal (pazartesi–pazar, klinik saat
           dilimi) sayıları + bugünün randevuları hekim bazında. Hekim yalnızca kendi randevularını ve sayılarını görür.
     - [x] E2E testleri repoda (`e2e/`), CI'da `e2e.yml` (main'e push/merge + elle tetikleme).
-    - [ ] 2.4c raporlar
+    - [x] 2.4c raporlar (`/panel/reports`, `GET /clinic/reports?from&to&dentistId`): dönem (bu hafta / bu ay /
+          son 30 gün / özel, en fazla 366 gün, uçlar dahil, klinik saat dilimine göre gün). **Erişim:** yönetici tüm klinik
+          (+ hekim filtresi), hekim yalnızca kendi verisi (başka hekim istese de kendisi), sekreter erişemez (403).
+          Tanımlar: iptal oranı = iptal / toplam; gelmeme oranı = gelmedi / (geldi + gelmedi), sonuçlanan yoksa "—";
+          doluluk = iptal edilmemiş randevuların müsait süreyle kesişimi / müsait süre. Hekim müsait süresi = mesai −
+          mola − kendi izinleri − klinik tatilleri; ünite müsait süresi = açılış saatleri − klinik tatilleri (ünite
+          tablosu yalnızca hekim filtresi yokken). Mesai dışı randevu doluluğa girmez ama sayılarda vardır. Tedavi ve
+          kaynak dağılımı iptalleri saymaz. Dönemde randevusu olmayan pasif hekim/ünite listelenmez.
+          Günlük grafik: randevu (#5B4FD1) + iptal (#E0703A) yığılmış çubuk (validate_palette geçti), ipucu, tablo
+          görünümü. **İç memnuniyet anketi** bölümü hazır (`survey.enabled=false`); 4. aşamada SatisfactionSurveys
+          bağlanınca gönderilen/yanıt/ortalama puan burada görünür (yalnızca klinik içi).
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst

@@ -63,7 +63,8 @@
     "schedule": "Çalışma planı",
     "dentists": "Hekimler",
     "units": "Üniteler",
-    "settings": "Klinik ayarları"
+    "settings": "Klinik ayarları",
+    "reports": "Raporlar"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -606,5 +607,61 @@
     "down": "{{name}} aşağı taşı",
     "upShort": "Yukarı taşı",
     "downShort": "Aşağı taşı"
+  },
+  "reports": {
+    "title": "Raporlar",
+    "titleOwn": "Raporlarım",
+    "subtitle": "Seçilen dönemdeki randevular, iptal ve gelmeme oranları ile doluluk.",
+    "noAccess": "Raporları yalnızca klinik yöneticisi ve hekimler görüntüleyebilir.",
+    "filters": "Rapor filtreleri",
+    "period": "Dönem",
+    "presets": {
+      "week": "Bu hafta",
+      "month": "Bu ay",
+      "last30": "Son 30 gün",
+      "custom": "Özel"
+    },
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "dentist": "Hekim",
+    "unit": "Ünite",
+    "allDentists": "Tüm hekimler",
+    "invalidRange": "Başlangıç tarihi bitiş tarihinden sonra olamaz.",
+    "stats": {
+      "total": "Toplam randevu",
+      "completed": "Gelen hasta",
+      "cancellationRate": "İptal oranı",
+      "noShowRate": "Gelmeme oranı"
+    },
+    "ofTotal": "{{count}} iptal / toplam",
+    "ofResolved": "{{count}} gelmedi / sonuçlanan",
+    "daily": "Günlük randevular",
+    "dailyAria": "{{days}} günlük randevu grafiği",
+    "date": "Tarih",
+    "series": {
+      "active": "Randevu",
+      "cancelled": "İptal"
+    },
+    "showTable": "Tablo görünümü",
+    "showChart": "Grafik görünümü",
+    "dentists": "Hekim doluluğu",
+    "units": "Ünite doluluğu",
+    "appointments": "Randevu",
+    "bookedHours": "Dolu / müsait saat",
+    "occupancy": "Doluluk",
+    "noHours": "Müsait saat yok",
+    "empty": "Bu dönemde kayıt yok.",
+    "treatments": "Tedavi türleri",
+    "sources": "Randevu kaynağı",
+    "excludesCancelled": "İptal edilen randevular sayılmaz.",
+    "survey": {
+      "title": "İç memnuniyet anketi",
+      "pending": "İç memnuniyet anketi 4. aşamada bağlanınca sonuçlar burada görünecek.",
+      "sent": "Gönderilen",
+      "responses": "Yanıt",
+      "average": "Ortalama puan",
+      "privacy": "Anket sonuçları yalnızca klinik içinde görünür; hiçbir zaman herkese açık yayınlanmaz."
+    },
+    "definitions": "İptal oranı = iptal / toplam randevu. Gelmeme oranı = gelmedi / (geldi + gelmedi). Doluluk = iptal edilmemiş randevuların mesai içindeki süresi / müsait süre (mesai − mola − izin − tatil). Günler klinik saat dilimine göredir."
   }
 }

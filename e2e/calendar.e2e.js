@@ -215,6 +215,26 @@ run('Takvim ve randevu formu', async () => {
   check(await page.locator('.today-item >> text=Bugün İptal').count() === 0, 'özet listesinde iptal yok')
   await page.screenshot({ path: out('9-dashboard') })
 
+  // 9b) Raporlar: varsayılan "Bu ay"; bugüne daraltınca sayılar ve oranlar API ile tutarlı.
+  await page.click('nav >> text=Raporlar')
+  await page.waitForSelector('[data-stat=total]')
+  check(await page.locator('[aria-checked=true]').textContent() === 'Bu ay', 'rapor varsayılan dönemi "Bu ay"')
+  check((await page.locator('[data-testid=survey-card]').textContent()).includes('4. aşamada'), 'iç memnuniyet anketi yer tutucusu görünüyor')
+  await page.screenshot({ path: out('10-reports-month'), fullPage: true })
+  const [fromInput, toInput] = await page.locator('.report-filters .date-text').all()
+  await fromInput.fill(trDate(today)); await fromInput.press('Tab')
+  await toInput.fill(trDate(today)); await toInput.press('Tab')
+  await page.waitForFunction(() => document.querySelector('[data-stat=total] .stat-value')?.textContent === '4')
+  check(await page.locator('[aria-checked=true]').textContent() === 'Özel', 'tarih elle değişince dönem "Özel"')
+  check(await page.locator('[data-stat=cancellationRate] .stat-value').textContent() === '%25', 'iptal oranı %25 (1/4)')
+  check(await page.locator('[data-stat=noShowRate] .stat-value').textContent() === '%50', 'gelmeme oranı %50 (1 gelmedi / 2 sonuçlanan)')
+  check(await page.locator('[data-testid=dentists-table] tbody tr').count() === 2, 'hekim doluluk tablosunda 2 hekim')
+  await page.click('text=Tablo görünümü')
+  check(await page.locator('[data-testid=daily-table] tbody tr').count() === 1, 'günlük tablo görünümü: 1 gün')
+  await page.selectOption('#report-dentist', { label: 'Dt. Ali Kaya' })
+  await page.waitForFunction(() => document.querySelector('[data-stat=total] .stat-value')?.textContent === '2')
+  check(await page.locator('[data-testid=units-table]').count() === 0, 'hekim filtresinde ünite tablosu yok')
+
   // 10) Mobil + EN
   const mob = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   const mseen = watchErrors(mob)
@@ -228,6 +248,10 @@ run('Takvim ve randevu formu', async () => {
   check(await mob.inputValue('.cal-toolbar .date-text') === monday.split('-').reverse().join('/'), 'EN arayüzde tarih DD/MM/YYYY')
   await mob.waitForTimeout(600)
   await mob.screenshot({ path: out('m1-calendar-en') })
+  await mob.goto(`${WEB}/panel/reports`)
+  await mob.waitForSelector('[data-stat=total]')
+  check((await mob.locator('[data-testid=report-range]').textContent()).includes('/'), 'EN raporda tarih DD/MM/YYYY')
+  await mob.screenshot({ path: out('m2-reports-en'), fullPage: true })
 
   const conflicts = seen.responses.filter((r) => r.startsWith('409'))
   check(seen.errors.filter((e) => !/409|Conflict/.test(e)).length === 0 && mseen.errors.length === 0, 'konsol hatası yok ' + JSON.stringify(seen.errors))

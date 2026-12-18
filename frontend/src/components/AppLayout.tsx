@@ -48,6 +48,7 @@ export function AppLayout() {
           )}
           {inClinic && <NavLink to="/panel/calendar">{t('nav.calendar')}</NavLink>}
           {inClinic && <NavLink to="/panel/schedule">{t('nav.schedule')}</NavLink>}
+          {inClinic && (isClinicAdmin || user?.role === 'Dentist') && <NavLink to="/panel/reports">{t('nav.reports')}</NavLink>}
           {inClinic && <NavLink to="/panel/dentists">{t('nav.dentists')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/units">{t('nav.units')}</NavLink>}
           {inClinic && <NavLink to="/panel/treatment-types">{t('nav.treatmentTypes')}</NavLink>}
