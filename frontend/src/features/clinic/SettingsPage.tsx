@@ -51,6 +51,8 @@ function SettingsForm({ initial }: { initial: ClinicSettings }) {
     }),
     onSuccess: (data) => {
       qc.setQueryData(['clinic-settings'], data)
+      // Tanıtım sayfasının yayın engelleri (telefon/adres) ayarlara bağlı.
+      void qc.invalidateQueries({ queryKey: ['clinic-page'] })
       setSaved(true)
     },
   })

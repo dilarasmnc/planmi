@@ -412,6 +412,120 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("ClinicOpeningHours");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CoverPath")
+                        .HasMaxLength(400)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("CoverUrl")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LogoPath")
+                        .HasMaxLength(400)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("PublishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("ShowMap")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId")
+                        .IsUnique();
+
+                    b.ToTable("ClinicPages");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicPageSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Key")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("ClinicId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("ClinicPageSections");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicSocialLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Platform")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.ToTable("ClinicSocialLinks");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.ConsentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -535,6 +649,65 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.HasIndex("TreatmentTypeId");
 
                     b.ToTable("DentistTreatmentTypes");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Faq", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.ToTable("Faqs");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.GalleryImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.ToTable("GalleryImages");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.PasswordResetToken", b =>
@@ -1104,6 +1277,145 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicPage", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "About", b1 =>
+                        {
+                            b1.Property<Guid>("ClinicPageId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("About_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(4000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(4000)")
+                                .HasColumnName("About_Tr");
+
+                            b1.HasKey("ClinicPageId");
+
+                            b1.ToTable("ClinicPages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClinicPageId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "SeoDescription", b1 =>
+                        {
+                            b1.Property<Guid>("ClinicPageId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(160)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(160)")
+                                .HasColumnName("SeoDescription_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(160)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(160)")
+                                .HasColumnName("SeoDescription_Tr");
+
+                            b1.HasKey("ClinicPageId");
+
+                            b1.ToTable("ClinicPages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClinicPageId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "SeoTitle", b1 =>
+                        {
+                            b1.Property<Guid>("ClinicPageId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(70)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(70)")
+                                .HasColumnName("SeoTitle_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(70)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(70)")
+                                .HasColumnName("SeoTitle_Tr");
+
+                            b1.HasKey("ClinicPageId");
+
+                            b1.ToTable("ClinicPages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClinicPageId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Tagline", b1 =>
+                        {
+                            b1.Property<Guid>("ClinicPageId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(160)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(160)")
+                                .HasColumnName("Tagline_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(160)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(160)")
+                                .HasColumnName("Tagline_Tr");
+
+                            b1.HasKey("ClinicPageId");
+
+                            b1.ToTable("ClinicPages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ClinicPageId");
+                        });
+
+                    b.Navigation("About")
+                        .IsRequired();
+
+                    b.Navigation("SeoDescription")
+                        .IsRequired();
+
+                    b.Navigation("SeoTitle")
+                        .IsRequired();
+
+                    b.Navigation("Tagline")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicPageSection", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ClinicSocialLink", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.ConsentRecord", b =>
                 {
                     b.HasOne("PlanMi.Domain.Entities.Appointment", null)
@@ -1238,6 +1550,108 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("TreatmentType");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Faq", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Answer", b1 =>
+                        {
+                            b1.Property<Guid>("FaqId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(2000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(2000)")
+                                .HasColumnName("Answer_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(2000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(2000)")
+                                .HasColumnName("Answer_Tr");
+
+                            b1.HasKey("FaqId");
+
+                            b1.ToTable("Faqs");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FaqId");
+                        });
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Question", b1 =>
+                        {
+                            b1.Property<Guid>("FaqId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(300)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Question_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(300)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(300)")
+                                .HasColumnName("Question_Tr");
+
+                            b1.HasKey("FaqId");
+
+                            b1.ToTable("Faqs");
+
+                            b1.WithOwner()
+                                .HasForeignKey("FaqId");
+                        });
+
+                    b.Navigation("Answer")
+                        .IsRequired();
+
+                    b.Navigation("Question")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.GalleryImage", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Caption", b1 =>
+                        {
+                            b1.Property<Guid>("GalleryImageId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(200)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("Caption_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(200)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("Caption_Tr");
+
+                            b1.HasKey("GalleryImageId");
+
+                            b1.ToTable("GalleryImages");
+
+                            b1.WithOwner()
+                                .HasForeignKey("GalleryImageId");
+                        });
+
+                    b.Navigation("Caption")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.PasswordResetToken", b =>

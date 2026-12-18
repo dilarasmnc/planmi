@@ -64,7 +64,8 @@
     "dentists": "Hekimler",
     "units": "Üniteler",
     "settings": "Klinik ayarları",
-    "reports": "Raporlar"
+    "reports": "Raporlar",
+    "page": "Tanıtım sayfası"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -207,7 +208,8 @@
       "timeRange": "Bitiş saati başlangıçtan sonra olmalı.",
       "overlappingRanges": "Saat aralıkları çakışıyor.",
       "invalid": "Geçersiz değer.",
-      "phone": "Geçerli bir telefon numarası girin."
+      "phone": "Geçerli bir telefon numarası girin.",
+      "tooMany": "Çok fazla öğe."
     },
     "clinic": {
       "notFound": "Klinik bulunamadı.",
@@ -296,6 +298,24 @@
     },
     "reorder": {
       "mismatch": "Liste başka bir oturumda değişmiş; sayfa yenilendi, tekrar deneyin."
+    },
+    "page": {
+      "aboutRequired": "Türkçe \"Hakkımızda\" metni girilmeli.",
+      "phoneRequired": "Klinik ayarlarında telefon girilmeli.",
+      "addressRequired": "Klinik ayarlarında adres girilmeli."
+    },
+    "social": {
+      "invalidUrl": "Geçerli bir adres girin; sosyal medya adresi platformun alan adıyla başlamalı.",
+      "duplicatePlatform": "Her platform yalnızca bir kez eklenebilir."
+    },
+    "gallery": {
+      "limit": "Galeride en fazla 30 görsel olabilir.",
+      "notFound": "Görsel bulunamadı."
+    },
+    "faq": {
+      "limit": "En fazla 50 soru eklenebilir.",
+      "notFound": "Soru bulunamadı.",
+      "languageMismatch": "Soru hangi dillerde girildiyse cevap da aynı dillerde girilmeli."
     }
   },
   "warnings": {
@@ -663,5 +683,95 @@
       "privacy": "Anket sonuçları yalnızca klinik içinde görünür; hiçbir zaman herkese açık yayınlanmaz."
     },
     "definitions": "İptal oranı = iptal / toplam randevu. Gelmeme oranı = gelmedi / (geldi + gelmedi). Doluluk = iptal edilmemiş randevuların mesai içindeki süresi / müsait süre (mesai − mola − izin − tatil). Günler klinik saat dilimine göredir."
+  },
+  "page": {
+    "title": "Tanıtım sayfası",
+    "noAccess": "Tanıtım sayfasını yalnızca klinik yöneticisi düzenleyebilir.",
+    "published": "Yayında",
+    "draft": "Taslak",
+    "address": "Sayfa adresi",
+    "publishedAt": "Yayın tarihi: {{date}}",
+    "publish": "Yayınla",
+    "unpublish": "Yayından kaldır",
+    "draftHint": "Sayfa taslak; herkese açık değil. Eksikleri tamamlayıp yayınlayabilirsiniz.",
+    "liveHint": "Sayfa yayında; burada kaydettiğiniz değişiklikler hemen herkese açık sayfaya yansır.",
+    "blockersTitle": "Yayınlamak için tamamlanması gerekenler:",
+    "images": "Logo ve kapak görseli",
+    "logo": "Logo",
+    "cover": "Kapak görseli",
+    "noImage": "Görsel yok",
+    "upload": "Yükle",
+    "change": "Değiştir",
+    "remove": "Kaldır",
+    "logoHint": "Kare veya yatay logo; JPG, PNG veya WEBP, en fazla 2 MB.",
+    "coverHint": "Sayfanın üstünde geniş görsel (önerilen oran 3:1). Hasta görseli kullanmayın.",
+    "texts": "Sayfa metinleri",
+    "textsHint": "Her alanı Türkçe ve İngilizce girebilirsiniz; İngilizce boş bırakılırsa ziyaretçiye Türkçe metin gösterilir.",
+    "tagline": "Kısa tanıtım cümlesi",
+    "about": "Hakkımızda",
+    "aboutHint": "Türkçe metin zorunludur (yayın için). Kliniğinizi abartısız ve bilgilendirici biçimde anlatın. Fiyat, indirim, kampanya, \"garanti\" gibi vaatler ve hasta teşekkürleri sağlık tanıtım mevzuatına aykırıdır.",
+    "seo": "Arama motoru (SEO)",
+    "seoHint": "Google sonuçlarında görünen başlık ve açıklama. Boş bırakılırsa klinik adı ve kısa tanıtım kullanılır.",
+    "seoTitle": "SEO başlığı",
+    "seoDescription": "SEO açıklaması",
+    "showMap": "Haritada konumu göster",
+    "noLocation": "önce Klinik ayarları'nda enlem/boylam girin",
+    "sections": "Bölümler",
+    "sectionsHint": "Sayfadaki bölümlerin sırası ve görünürlüğü. Değişiklik hemen kaydedilir.",
+    "hidden": "Gizli",
+    "section": {
+      "About": "Hakkımızda",
+      "Treatments": "Tedaviler",
+      "Dentists": "Hekimlerimiz",
+      "Gallery": "Galeri",
+      "Faq": "Sıkça sorulan sorular",
+      "OpeningHours": "Çalışma saatleri",
+      "Contact": "İletişim ve konum"
+    },
+    "gallery": "Galeri",
+    "galleryRuleTitle": "Hasta görseli yüklemeyin",
+    "galleryRule": "Galeriye yalnızca klinik ortamı, cihazlar ve ekip görselleri yüklenebilir. Hasta fotoğrafı, tedavi öncesi/sonrası görseli ve hastanın tanınabileceği her türlü görsel sağlık tanıtım mevzuatı ve KVKK nedeniyle yasaktır.",
+    "chooseImage": "Görsel seç",
+    "caption": "Açıklama",
+    "captionHint": "Görme engelli ziyaretçiler için görselin ne gösterdiğini kısaca yazın (ör. \"Bekleme salonu\").",
+    "addImage": "Galeriye ekle",
+    "galleryEmpty": "Henüz görsel yok.",
+    "noCaption": "Açıklama yok",
+    "image": "Görsel",
+    "editCaption": "Görsel açıklaması",
+    "confirmDeleteImage": "Bu görsel galeriden kaldırılsın mı?",
+    "faq": "Sıkça sorulan sorular",
+    "addFaq": "Soru ekle",
+    "editFaq": "Soruyu düzenle",
+    "faqEmpty": "Henüz soru yok.",
+    "question": "Soru",
+    "answer": "Cevap",
+    "faqLangHint": "Soruyu hangi dilde yazdıysanız cevabı da o dilde yazın.",
+    "faqActive": "Sayfada göster",
+    "confirmDeleteFaq": "Bu soru silinsin mi?",
+    "social": "Sosyal medya ve web sitesi",
+    "socialHint": "Sosyal medya adresleri yalnızca ilgili platformun alan adıyla kabul edilir (ör. instagram.com).",
+    "socialEmpty": "Henüz bağlantı yok.",
+    "platform": "Platform",
+    "url": "Adres",
+    "addLink": "Bağlantı ekle",
+    "platforms": {
+      "Website": "Web sitesi",
+      "Instagram": "Instagram",
+      "Facebook": "Facebook",
+      "X": "X (Twitter)",
+      "YouTube": "YouTube",
+      "LinkedIn": "LinkedIn",
+      "TikTok": "TikTok"
+    },
+    "urlPlaceholder": {
+      "Website": "https://ornekklinik.com",
+      "Instagram": "instagram.com/kullaniciadi",
+      "Facebook": "facebook.com/sayfaadi",
+      "X": "x.com/kullaniciadi",
+      "YouTube": "youtube.com/@kanal",
+      "LinkedIn": "linkedin.com/company/ad",
+      "TikTok": "tiktok.com/@kullaniciadi"
+    }
   }
 }

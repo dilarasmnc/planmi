@@ -24,3 +24,8 @@ public enum AppointmentChange { Created = 1, Rescheduled = 2, StatusChanged = 3,
 public enum ConsentChannel { Online = 1, Staff = 2 }
 
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
+
+/// <summary>Tanıtım sayfası bölümleri; yönetici görünürlük ve sırayı belirler.</summary>
+public enum PageSectionKey { About = 1, Treatments = 2, Dentists = 3, Gallery = 4, Faq = 5, OpeningHours = 6, Contact = 7 }
+
+public enum SocialPlatform { Website = 1, Instagram = 2, Facebook = 3, X = 4, YouTube = 5, LinkedIn = 6, TikTok = 7 }

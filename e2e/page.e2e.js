@@ -1,0 +1,158 @@
+// Tanıtım sayfası düzenleyicisi (/panel/page): yayın engelleri, metinler, logo/kapak, bölüm sırası ve görünürlüğü,
+// galeri (hasta görseli uyarısı, açıklama, sıra), SSS, sosyal medya doğrulaması, yayınlama. Tümü arayüzden.
+const path = require('path')
+const { chromium, devices } = require('playwright')
+const { WEB, check, shot, call, createClinicViaApi, login, setPassword, watchErrors, run } = require('./lib')
+
+const out = (n) => shot('page', n)
+const fixture = (n) => path.join(__dirname, 'fixtures', n)
+
+run('Tanıtım sayfası düzenleyicisi', async () => {
+  const { admin, email, password } = await createClinicViaApi('sayfa')
+  const browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 })
+  const seen = watchErrors(page)
+  await login(page, email, password)
+
+  // 1) Taslak sayfa ve yayın engelleri
+  await page.click('nav >> text=Tanıtım sayfası')
+  await page.waitForSelector('[data-testid=page-status]')
+  check(await page.locator('[data-testid=page-status]').textContent() === 'Taslak', 'yeni sayfa taslak')
+  check((await page.locator('[data-testid=page-url]').textContent()).includes('/klinik/sayfa-'), 'sayfa adresi /klinik/{slug}')
+  const blockers = await page.locator('[data-testid=publish-blockers] li').allTextContents()
+  check(blockers.length === 3, 'üç yayın engeli: ' + blockers.join(' | '))
+  check(await page.isDisabled('#publish-toggle'), 'eksikler varken Yayınla pasif')
+  check(await page.locator('[data-testid=gallery-rule]').isVisible(), 'galeride hasta görseli uyarısı görünüyor')
+  await page.screenshot({ path: out('1-empty'), fullPage: true })
+
+  // 2) Metinler (SEO sayacı ve sınır)
+  await page.fill('#tagline-tr', 'Kadıköy’de aile diş kliniği')
+  await page.fill('#tagline-en', 'Family dental clinic in Kadıköy')
+  await page.fill('#about-tr', 'Kliniğimiz 2010’dan beri Moda’da hizmet veriyor.\n\nGenel diş hekimliği, kanal tedavisi ve çocuk diş hekimliği alanlarında çalışıyoruz.')
+  await page.fill('#about-en', 'Our clinic has served Moda since 2010.')
+  await page.fill('#seot-tr', 'x'.repeat(71))
+  check(await page.locator('.char-count.over').count() === 1, 'SEO başlığı 70 karakteri aşınca sayaç kırmızı')
+  await page.click('form[aria-labelledby=texts-title] button.btn-cta')
+  await page.waitForSelector('text=Bu alan çok uzun')
+  check(true, 'sunucu SEO başlığı uzunluğunu reddetti ve alan altında gösterdi')
+  await page.fill('#seot-tr', 'Gülümseme Diş Kliniği | Kadıköy')
+  await page.click('form[aria-labelledby=texts-title] button.btn-cta')
+  await page.waitForSelector('form[aria-labelledby=texts-title] [role=status]')
+  check((await page.locator('[data-testid=publish-blockers] li').count()) === 2, 'Hakkımızda girilince 2 engel kaldı')
+
+  // 3) Logo ve kapak
+  await page.setInputFiles('[data-slot=logo] input[type=file]', fixture('logo.png'))
+  await page.waitForSelector('[data-slot=logo] img')
+  await page.setInputFiles('[data-slot=cover] input[type=file]', fixture('cover.jpg'))
+  await page.waitForSelector('[data-slot=cover] img')
+  check(true, 'logo ve kapak yüklendi')
+
+  // 4) Bölümler: Galeri gizle, Hekimlerimiz yukarı
+  const saved = () => page.waitForResponse((r) => r.url().endsWith('/api/v1/clinic/page/sections') && r.request().method() === 'PUT')
+  let resp = saved()
+  await page.click('[aria-label="Hekimlerimiz yukarı taşı"]')
+  await resp
+  resp = saved()
+  await page.uncheck('[data-section=Gallery] input')
+  await resp
+  const order = await page.locator('.section-list li').evaluateAll((ls) => ls.map((l) => l.dataset.section))
+  check(order.join(',') === 'About,Dentists,Treatments,Gallery,Faq,OpeningHours,Contact', 'bölüm sırası: ' + order.join(','))
+  check(await page.locator('[data-section=Gallery] .badge').textContent() === 'Gizli', 'galeri bölümü gizli işaretli')
+
+  // 5) Galeri: 3 görsel, açıklama, sıra
+  for (const [file, cap] of [['gallery-1.jpg', 'Bekleme salonu'], ['gallery-2.jpg', 'Muayene odası'], ['gallery-3.jpg', 'Resepsiyon']]) {
+    await page.setInputFiles('#gallery-file', fixture(file))
+    await page.fill('#gcap-tr', cap)
+    await page.click('.gallery-add button.btn-cta')
+    await page.waitForSelector(`[data-image="${cap}"]`)
+  }
+  check(await page.locator('.gallery-grid li').count() === 3, 'galeride 3 görsel')
+  check(await page.locator('[data-image="Resepsiyon"] img').getAttribute('alt') === 'Resepsiyon', 'açıklama alt metni olarak kullanılıyor')
+  resp = page.waitForResponse((r) => r.url().endsWith('/gallery/order'))
+  await page.click('[aria-label="Resepsiyon yukarı taşı"]')
+  await resp
+  const gal = await page.locator('.gallery-grid li').evaluateAll((ls) => ls.map((l) => l.dataset.image))
+  check(gal.join(',') === 'Bekleme salonu,Resepsiyon,Muayene odası', 'galeri sırası: ' + gal.join(','))
+
+  // 6) SSS: dil uyuşmazlığı hatası, sonra iki soru
+  await page.click('text=+ Soru ekle')
+  await page.fill('#fq-tr', 'Otopark var mı?')
+  await page.fill('#fq-en', 'Is there parking?')
+  await page.fill('#fa-tr', 'Evet, binanın önünde ücretsiz otopark var.')
+  await page.click('.modal button.btn-cta')
+  await page.waitForSelector('.modal .alert')
+  check((await page.locator('.modal .alert').textContent()).includes('aynı dillerde'), 'cevap eksik dilde: uyarı')
+  await page.fill('#fa-en', 'Yes, free parking in front of the building.')
+  await page.click('.modal button.btn-cta')
+  await page.waitForSelector('[data-faq="Otopark var mı?"]')
+  await page.click('text=+ Soru ekle')
+  await page.fill('#fq-tr', 'Kartla ödeme yapabilir miyim?')
+  await page.fill('#fa-tr', 'Evet, tüm kartlar geçerlidir.')
+  await page.click('.modal button.btn-cta')
+  await page.waitForSelector('[data-faq="Kartla ödeme yapabilir miyim?"]')
+  check(await page.locator('.faq-list li').count() === 2, 'iki SSS eklendi')
+
+  // 7) Sosyal medya: yanlış alan adı reddedilir
+  await page.click('text=+ Bağlantı ekle')
+  await page.selectOption('.social-row >> nth=0 >> select', 'Instagram')
+  await page.fill('.social-row >> nth=0 >> input', 'https://instagram.com.kotu.example/gulus')
+  await page.click('form[aria-labelledby=social-title] button.btn-cta')
+  await page.waitForSelector('form[aria-labelledby=social-title] .alert')
+  check(true, 'sahte Instagram alan adı reddedildi')
+  await page.fill('.social-row >> nth=0 >> input', 'instagram.com/gulumsemedis')
+  await page.click('text=+ Bağlantı ekle')
+  await page.selectOption('.social-row >> nth=1 >> select', 'Website')
+  await page.fill('.social-row >> nth=1 >> input', 'gulumsemedis.example')
+  await page.click('form[aria-labelledby=social-title] button.btn-cta')
+  await page.waitForSelector('form[aria-labelledby=social-title] [role=status]')
+  check(await page.inputValue(".social-row >> nth=0 >> input") === "https://instagram.com/gulumsemedis" && await page.inputValue(".social-row >> nth=1 >> input") === "https://gulumsemedis.example", "adresler https:// ile tamamlandı, sonda / yok")
+
+  // 8) Telefon/adres girilince yayınla (ayarlar ekranından)
+  await page.click('nav >> text=Klinik ayarları')
+  await page.waitForSelector('#cp')
+  await page.fill('#cp', '0216 555 00 11')
+  await page.fill('#ca', 'Moda Cd. No: 12')
+  await page.click('form.stack button.btn-cta >> nth=0')
+  await page.waitForSelector('text=Kaydedildi')
+  await page.click('nav >> text=Tanıtım sayfası')
+  await page.waitForSelector('#publish-toggle:not([disabled])')
+  await page.click('#publish-toggle')
+  await page.waitForFunction(() => document.querySelector('[data-testid=page-status]')?.textContent === 'Yayında')
+  check(await page.locator('[data-testid=publish-blockers]').count() === 0, 'yayınlandı, engel kalmadı')
+  const api = await call(admin, 'GET', '/api/v1/clinic/page')
+  check(api.isPublished && api.gallery.length === 3 && api.faqs.length === 2 && api.socialLinks.length === 2 && api.logoUrl && api.coverUrl,
+    'API: yayında, 3 görsel, 2 SSS, 2 bağlantı, logo ve kapak')
+  await page.screenshot({ path: out('2-filled'), fullPage: true })
+
+  // 9) Sekreter menüde görmez, adrese gitse de düzenleyemez
+  const recEmail = `sekreter-${Date.now()}@klinik.test`
+  await call(admin, 'POST', '/api/v1/clinic/staff', { fullName: 'Sena Sekreter', email: recEmail, role: 'Receptionist' })
+  const rp = await browser.newPage({ viewport: { width: 1200, height: 800 } })
+  await setPassword(rp, recEmail, 'Sekreter-Sifre-2026')
+  await login(rp, recEmail, 'Sekreter-Sifre-2026')
+  check(await rp.locator('nav >> text=Tanıtım sayfası').count() === 0, 'sekreterde Tanıtım sayfası menüsü yok')
+  await rp.goto(WEB + '/panel/page')
+  await rp.waitForSelector('.alert-warning')
+  check(await rp.locator('#publish-toggle').count() === 0, 'sekreter adrese gitse de düzenleyiciyi göremiyor')
+  await rp.close()
+
+  check(seen.errors.length === 0, 'konsol hatası yok ' + JSON.stringify(seen.errors))
+  const unexpected = seen.responses.filter((r) => !/^400 (PUT \/api\/v1\/clinic\/page|POST \/api\/v1\/clinic\/page\/faqs|PUT \/api\/v1\/clinic\/page\/social-links)/.test(r))
+  check(unexpected.length === 0, 'yalnızca beklenen doğrulama hataları: ' + JSON.stringify(seen.responses))
+
+  // 10) Mobil (EN)
+  const m = await browser.newContext({ ...devices['iPhone 13'] })
+  const mp = await m.newPage()
+  const mseen = watchErrors(mp)
+  await mp.goto(WEB + '/login')
+  await mp.evaluate(() => localStorage.setItem('planmi.lang', 'en'))
+  await login(mp, email, password)
+  await mp.goto(WEB + '/panel/page')
+  await mp.waitForSelector('[data-testid=page-status]')
+  check(await mp.locator('[data-testid=page-status]').textContent() === 'Published', 'EN: Published')
+  const overflow = await mp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  check(!overflow, 'mobilde yatay taşma yok')
+  await mp.screenshot({ path: out('m1-editor-en'), fullPage: true })
+  check(mseen.errors.length === 0, 'mobilde konsol hatası yok')
+  await browser.close()
+})

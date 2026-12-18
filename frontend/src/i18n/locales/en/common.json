@@ -64,7 +64,8 @@
     "dentists": "Dentists",
     "units": "Units",
     "settings": "Clinic settings",
-    "reports": "Reports"
+    "reports": "Reports",
+    "page": "Clinic page"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -207,7 +208,8 @@
       "timeRange": "End time must be after start time.",
       "overlappingRanges": "Time ranges overlap.",
       "invalid": "Invalid value.",
-      "phone": "Enter a valid phone number."
+      "phone": "Enter a valid phone number.",
+      "tooMany": "Too many items."
     },
     "clinic": {
       "notFound": "Clinic not found.",
@@ -296,6 +298,24 @@
     },
     "reorder": {
       "mismatch": "The list was changed in another session; it has been refreshed, please try again."
+    },
+    "page": {
+      "aboutRequired": "Enter the Turkish \"About us\" text.",
+      "phoneRequired": "Enter a phone number in Clinic settings.",
+      "addressRequired": "Enter an address in Clinic settings."
+    },
+    "social": {
+      "invalidUrl": "Enter a valid address; social media links must use the platform's domain.",
+      "duplicatePlatform": "Each platform can be added only once."
+    },
+    "gallery": {
+      "limit": "The gallery can have at most 30 images.",
+      "notFound": "Image not found."
+    },
+    "faq": {
+      "limit": "You can add at most 50 questions.",
+      "notFound": "Question not found.",
+      "languageMismatch": "Enter the answer in the same languages as the question."
     }
   },
   "warnings": {
@@ -663,5 +683,95 @@
       "privacy": "Survey results are visible inside the clinic only and are never published."
     },
     "definitions": "Cancellation rate = cancelled / total. No-show rate = no-show / (attended + no-show). Occupancy = time of non-cancelled appointments within working hours / available time (working hours − breaks − leave − holidays). Days follow the clinic time zone."
+  },
+  "page": {
+    "title": "Clinic page",
+    "noAccess": "Only the clinic admin can edit the clinic page.",
+    "published": "Published",
+    "draft": "Draft",
+    "address": "Page address",
+    "publishedAt": "Published on {{date}}",
+    "publish": "Publish",
+    "unpublish": "Unpublish",
+    "draftHint": "The page is a draft and not public. Complete the missing items to publish it.",
+    "liveHint": "The page is published; changes you save here appear on the public page immediately.",
+    "blockersTitle": "To publish, complete:",
+    "images": "Logo and cover image",
+    "logo": "Logo",
+    "cover": "Cover image",
+    "noImage": "No image",
+    "upload": "Upload",
+    "change": "Change",
+    "remove": "Remove",
+    "logoHint": "Square or landscape logo; JPG, PNG or WEBP, up to 2 MB.",
+    "coverHint": "Wide image at the top of the page (3:1 recommended). Do not use patient images.",
+    "texts": "Page texts",
+    "textsHint": "Each field can be entered in Turkish and English; if English is empty, visitors see the Turkish text.",
+    "tagline": "Short tagline",
+    "about": "About us",
+    "aboutHint": "The Turkish text is required to publish. Describe your clinic in a factual, modest way. Prices, discounts, campaigns, \"guarantee\" claims and patient testimonials are not allowed under health advertising rules.",
+    "seo": "Search engines (SEO)",
+    "seoHint": "Title and description shown in Google results. If empty, the clinic name and tagline are used.",
+    "seoTitle": "SEO title",
+    "seoDescription": "SEO description",
+    "showMap": "Show location on a map",
+    "noLocation": "enter latitude/longitude in Clinic settings first",
+    "sections": "Sections",
+    "sectionsHint": "Order and visibility of the page sections. Changes are saved immediately.",
+    "hidden": "Hidden",
+    "section": {
+      "About": "About us",
+      "Treatments": "Treatments",
+      "Dentists": "Our dentists",
+      "Gallery": "Gallery",
+      "Faq": "FAQ",
+      "OpeningHours": "Opening hours",
+      "Contact": "Contact and location"
+    },
+    "gallery": "Gallery",
+    "galleryRuleTitle": "Do not upload patient images",
+    "galleryRule": "Only images of the clinic, equipment and team may be uploaded. Patient photos, before/after images and any image in which a patient can be identified are prohibited under health advertising rules and data protection law (KVKK).",
+    "chooseImage": "Choose image",
+    "caption": "Caption",
+    "captionHint": "Briefly describe what the image shows for visually impaired visitors (e.g. \"Waiting room\").",
+    "addImage": "Add to gallery",
+    "galleryEmpty": "No images yet.",
+    "noCaption": "No caption",
+    "image": "Image",
+    "editCaption": "Image caption",
+    "confirmDeleteImage": "Remove this image from the gallery?",
+    "faq": "Frequently asked questions",
+    "addFaq": "Add question",
+    "editFaq": "Edit question",
+    "faqEmpty": "No questions yet.",
+    "question": "Question",
+    "answer": "Answer",
+    "faqLangHint": "Write the answer in the same language(s) as the question.",
+    "faqActive": "Show on page",
+    "confirmDeleteFaq": "Delete this question?",
+    "social": "Social media and website",
+    "socialHint": "Social media addresses are accepted only with the platform's own domain (e.g. instagram.com).",
+    "socialEmpty": "No links yet.",
+    "platform": "Platform",
+    "url": "Address",
+    "addLink": "Add link",
+    "platforms": {
+      "Website": "Website",
+      "Instagram": "Instagram",
+      "Facebook": "Facebook",
+      "X": "X (Twitter)",
+      "YouTube": "YouTube",
+      "LinkedIn": "LinkedIn",
+      "TikTok": "TikTok"
+    },
+    "urlPlaceholder": {
+      "Website": "https://exampleclinic.com",
+      "Instagram": "instagram.com/username",
+      "Facebook": "facebook.com/pagename",
+      "X": "x.com/username",
+      "YouTube": "youtube.com/@channel",
+      "LinkedIn": "linkedin.com/company/name",
+      "TikTok": "tiktok.com/@username"
+    }
   }
 }

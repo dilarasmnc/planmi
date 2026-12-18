@@ -67,18 +67,16 @@ public sealed class DentistService(IAppDbContext db, ClinicAccess access, IFileS
         await db.SaveChangesAsync(ct);
     }
 
-    public static readonly string[] AllowedPhotoTypes = ["image/jpeg", "image/png", "image/webp"];
-    public const long MaxPhotoBytes = 2 * 1024 * 1024;
+    public const long MaxPhotoBytes = ImageUpload.MaxBytes;
 
-    public async Task<DentistDto> SetPhotoAsync(Guid id, Stream content, string contentType, long length, CancellationToken ct)
+    public async Task<DentistDto> SetPhotoAsync(Guid id, Stream content, long length, CancellationToken ct)
     {
         access.EnsureAdmin();
-        if (!AllowedPhotoTypes.Contains(contentType)) throw new ValidationAppException("file.invalidType");
-        if (length is <= 0 or > MaxPhotoBytes) throw new ValidationAppException("file.tooLarge");
+        var img = await ImageUpload.ReadAsync(content, length, ct);
         var d = await LoadAsync(id, ct);
-        var ext = contentType switch { "image/png" => "png", "image/webp" => "webp", _ => "jpg" };
         // Rastgele dosya adı: eski URL önbellekte kalmaz, tahmin edilemez.
-        d.PhotoUrl = await storage.SaveAsync($"clinics/{access.ClinicId}/dentists/{d.Id}/{Guid.NewGuid():N}.{ext}", content, contentType, ct);
+        d.PhotoUrl = await storage.SaveAsync($"clinics/{access.ClinicId}/dentists/{d.Id}/{Guid.NewGuid():N}.{img.Extension}",
+            new MemoryStream(img.Bytes), img.ContentType, ct);
         await db.SaveChangesAsync(ct);
         return ToDto(d);
     }

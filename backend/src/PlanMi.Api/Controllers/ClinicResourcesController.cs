@@ -55,7 +55,7 @@ public sealed class ClinicResourcesController(
     public async Task<DentistDto> UploadPhoto(Guid id, IFormFile file, CancellationToken ct)
     {
         await using var s = file.OpenReadStream();
-        return await dentists.SetPhotoAsync(id, s, file.ContentType, file.Length, ct);
+        return await dentists.SetPhotoAsync(id, s, file.Length, ct);
     }
 
     [HttpGet("dentists/{id:guid}/schedule")] public Task<WeeklyScheduleDto> GetSchedule(Guid id, CancellationToken ct) => dentists.GetScheduleAsync(id, ct);

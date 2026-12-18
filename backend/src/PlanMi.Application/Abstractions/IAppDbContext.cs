@@ -27,6 +27,11 @@ public interface IAppDbContext
     DbSet<ConsentRecord> ConsentRecords { get; }
     DbSet<TreatmentSeries> TreatmentSeries { get; }
     DbSet<TreatmentSeriesSession> TreatmentSeriesSessions { get; }
+    DbSet<ClinicPage> ClinicPages { get; }
+    DbSet<ClinicPageSection> ClinicPageSections { get; }
+    DbSet<ClinicSocialLink> ClinicSocialLinks { get; }
+    DbSet<GalleryImage> GalleryImages { get; }
+    DbSet<Faq> Faqs { get; }
 
     /// <summary>
     /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.

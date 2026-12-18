@@ -10,6 +10,7 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { DashboardPage } from './features/clinic/DashboardPage'
 import { StaffPage } from './features/clinic/StaffPage'
+import { PageEditorPage } from './features/page/PageEditorPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { SchedulePage } from './features/schedule/SchedulePage'
 import { DentistsPage } from './features/clinic/DentistsPage'
@@ -30,6 +31,7 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="schedule" element={<SchedulePage />} />
+        <Route path="page" element={<PageEditorPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="treatment-types" element={<TreatmentTypesPage />} />
         <Route path="dentists" element={<DentistsPage />} />

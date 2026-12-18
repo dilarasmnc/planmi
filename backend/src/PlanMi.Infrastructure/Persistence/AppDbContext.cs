@@ -33,6 +33,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<TreatmentSeries> TreatmentSeries => Set<TreatmentSeries>();
     public DbSet<TreatmentSeriesSession> TreatmentSeriesSessions => Set<TreatmentSeriesSession>();
+    public DbSet<ClinicPage> ClinicPages => Set<ClinicPage>();
+    public DbSet<ClinicPageSection> ClinicPageSections => Set<ClinicPageSection>();
+    public DbSet<ClinicSocialLink> ClinicSocialLinks => Set<ClinicSocialLink>();
+    public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
+    public DbSet<Faq> Faqs => Set<Faq>();
 
     public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {

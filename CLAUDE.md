@@ -193,6 +193,25 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   4. aşamada bildirim sistemine bağlanınca gider), hayır → randevular olduğu gibi kalır. "Tamamlandı" saklanmaz,
   tüm seans randevuları Completed ise hesaplanır. Hekim yalnızca sorumlu olduğu serileri görür.
 
+## 3. aşama kararları (onaylı)
+- **Sayfa adresi:** yol tabanlı `/klinik/{slug}` (alt alan adı yok; kliniğe özel alan adı kapsam dışı).
+- **KVKK metinleri:** Devora varsayılan şablonu verir, klinik düzenler; metinler **sürümlü** (ConsentTexts),
+  hastanın onayladığı sürüm ConsentRecords'a yazılır.
+- **Galeri:** yalnızca klinik/ekip/ortam görselleri; **tedavi öncesi/sonrası ve hasta görseli yasak**, panelde
+  yükleme alanında kalıcı uyarı. Görseller içerik imzasıyla (magic bytes) doğrulanır; SVG kabul edilmez.
+- **E-posta kodu:** 6 hane, 10 dk geçerli, 5 deneme, yeniden gönderim 60 sn'de bir, e-posta başına saatte en fazla 5 kod.
+- **Online randevu sınırları (klinik ayarı):** en az X saat önce (varsayılan 2), en fazla Y gün sonra (varsayılan 60).
+  Hasta başına en fazla 3 gelecek online randevu.
+- **Tekrar gelen hasta:** aynı klinikte **e-posta + ad** (büyük/küçük harf, Türkçe İ/ı ve boşluk farkı normalize)
+  eşleşirse mevcut hasta kaydına bağlanır; ad farklıysa aynı e-postayla **yeni** hasta açılır (aile aynı e-postayı
+  paylaşabilir). Yalnızca e-postayla eşleştirme yapılmaz. Hastaya önceki kayıtlar hiçbir zaman gösterilmez.
+- **Acil randevu:** acil belirtide yalnızca klinik telefonu gösterilir (online acil slot yok).
+- **AI:** geliştirmede sahte sağlayıcı (`Ai__Provider=Fake`); gerçek Groq/Gemini testi Dilara'nın ortamında.
+  Anahtarlar yalnızca `.env` (`.env.example`'da değişken adları).
+- **AI içerik asistanı kapsamı:** Hakkımızda, tedavi açıklamaları, SSS, hekim özgeçmişi, SEO başlığı ve açıklaması.
+- **Kötüye kullanım koruması:** herkese açık formlarda gizli honeypot alanı; IP başına kod gönderme ve randevu
+  oluşturma limiti (amaç: formla rastgele adreslere e-posta gönderip e-posta kotasını tüketmeyi engellemek).
+
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
 2. Randevu motoru (kaynaklar, slot, çakışma, seri, acil blok, takvim, raporlar)
@@ -216,7 +235,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 52 entegrasyon (2.4a, ayar ekranları, sıralama, özet ve raporlar dahil) + frontend Vitest (biçimlendiriciler).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 67 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar ve 3.1 tanıtım sayfası dahil) + frontend Vitest (biçimlendiriciler).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -261,9 +280,32 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           görünümü. **İç memnuniyet anketi** bölümü hazır (`survey.enabled=false`); 4. aşamada SatisfactionSurveys
           bağlanınca gönderilen/yanıt/ortalama puan burada görünür (yalnızca klinik içi).
 
+- [ ] 3. aşama: klinik tanıtım sayfası, AI asistanları, hasta randevu akışı
+  - [x] 3.1 tanıtım sayfası verisi + panel düzenleyici (`/panel/page`, `GET/PUT /clinic/page/*`, yalnızca yönetici yazar,
+        personel okur). ClinicPages (klinik başına 1; slogan, Hakkımızda, SEO başlığı ≤70 / açıklaması ≤160, logo, kapak,
+        harita göster), ClinicPageSections (7 bölüm: About, Treatments, Dentists, Gallery, Faq, OpeningHours, Contact;
+        sıra + görünürlük, her bölüm bir kez), ClinicSocialLinks (en fazla 10, platform başına 1; yalnızca http(s), kullanıcı
+        bilgisi yok; sosyal platformlarda https + platformun alan adı, Website http de olabilir), GalleryImages (en fazla 30,
+        açıklama = alt metin), Faqs (en fazla 50; soru hangi dillerdeyse cevap da o dillerde). **Yayın:** Türkçe Hakkımızda +
+        klinik telefonu + adres zorunlu (`page.aboutRequired/phoneRequired/addressRequired`); yayın/yayından kaldırma audit'li.
+        Yayındaki sayfada kaydedilen değişiklik hemen yayına girer (ayrı taslak kopyası yok; AI taslakları 3.7'de ayrı tutulur).
+        Boş EN alanı herkese açık sayfada TR'ye düşer. **Görsel yükleme (tüm görseller, hekim fotoğrafı dahil):**
+        `ImageUpload` içerik imzasıyla JPEG/PNG/WebP doğrular, istemcinin Content-Type'ına güvenmez, SVG reddedilir,
+        en fazla 2 MB, rastgele dosya adı; eski logo/kapak/galeri dosyası değişince/silinince depodan silinir.
+  - [ ] 3.2 herkese açık sayfa `/klinik/{slug}`
+  - [ ] 3.3 KVKK metinleri (sürümlü)
+  - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
+  - [ ] 3.5 hasta randevu ekranları
+  - [ ] 3.6 AI altyapısı + tedavi önerisi
+  - [ ] 3.7 AI içerik asistanı
+  - [ ] 3.8 E2E ve dokümanlar
+
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
       (onaylı karar: canlıya geçişte httpOnly cookie'ye geçilecek).
 - [ ] Hedef tarihleri kilometre taşlarına işle (Dilara sonra verecek; iş bunun için **beklemez**).
 - [ ] KVKK saklama süreleri için hukukçu teyidi al.
+- [ ] Hukukçu teyidi: Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;
+      Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
+- [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
