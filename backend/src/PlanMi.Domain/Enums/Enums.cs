@@ -23,6 +23,9 @@ public enum AppointmentChange { Created = 1, Rescheduled = 2, StatusChanged = 3,
 /// <summary>KVKK onayının nasıl alındığı.</summary>
 public enum ConsentChannel { Online = 1, Staff = 2 }
 
+/// <summary>KVKK metin türü: aydınlatma metni (bilgilendirme) ve açık rıza metni.</summary>
+public enum ConsentTextKind { InformationNotice = 1, ExplicitConsent = 2 }
+
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 
 /// <summary>Tanıtım sayfası bölümleri; yönetici görünürlük ve sırayı belirler.</summary>

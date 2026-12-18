@@ -7,6 +7,8 @@ import { useAuth } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
+import { LegalText } from '../../components/LegalText'
+import type { ConsentOverview } from '../consent/types'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
 import { hhmm, parseHhmm, utcToZoned, zonedToUtc } from './time'
 
@@ -250,6 +252,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
           <span>{t('appointment.kvkkConsent')}<br /><span className="hint">{t('appointment.kvkkConsentHint', { name: user?.fullName })}</span></span>
         </label>
+        <ConsentNoticeDetails />
 
         {isOutsideHoursError(err) ? (
           <div className="alert alert-warning">
@@ -267,5 +270,31 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
         </div>
       </form>
     </Modal>
+  )
+}
+
+/** Hastaya okunacak/iletilecek yürürlükteki aydınlatma metni; yalnızca açılınca yüklenir. */
+function ConsentNoticeDetails() {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const q = useQuery({
+    queryKey: ['consent-texts'],
+    queryFn: () => api<ConsentOverview>('/api/v1/clinic/consent-texts'),
+    enabled: open,
+  })
+  const notice = q.data?.current.find((x) => x.kind === 'InformationNotice')
+  const en = i18n.language.startsWith('en')
+  return (
+    <details className="consent-notice-details" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="form-kvkk-notice">
+      <summary>{t('appointment.showNotice')}</summary>
+      <ErrorAlert error={q.error} />
+      {q.isPending && open && <p className="hint">{t('common.loading')}</p>}
+      {notice && (
+        <div className="consent-notice-body">
+          <p className="hint">{t('appointment.noticeVersion', { version: notice.version })}</p>
+          <LegalText text={(en ? notice.rendered.en : null) ?? notice.rendered.tr ?? ''} headingLevel={4} />
+        </div>
+      )}
+    </details>
   )
 }

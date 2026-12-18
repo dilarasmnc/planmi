@@ -65,7 +65,8 @@
     "units": "Üniteler",
     "settings": "Klinik ayarları",
     "reports": "Raporlar",
-    "page": "Tanıtım sayfası"
+    "page": "Tanıtım sayfası",
+    "consent": "KVKK metinleri"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -316,6 +317,13 @@
       "limit": "En fazla 50 soru eklenebilir.",
       "notFound": "Soru bulunamadı.",
       "languageMismatch": "Soru hangi dillerde girildiyse cevap da aynı dillerde girilmeli."
+    },
+    "consentText": {
+      "unknownField": "Metinde tanınmayan alan var; yalnızca listedeki alanları kullanın:",
+      "unchanged": "Metin yürürlükteki sürümle aynı; yeni sürüm yayınlanmadı.",
+      "stale": "Bu metnin daha yeni bir sürümü yayınlanmış. Sayfayı yenileyip değişikliklerinizi yeniden uygulayın.",
+      "notFound": "Metin bulunamadı.",
+      "invalidKind": "Geçersiz metin türü."
     }
   },
   "warnings": {
@@ -420,7 +428,9 @@
       "Completed": "Geldi",
       "NoShow": "Gelmedi",
       "Cancelled": "İptal"
-    }
+    },
+    "showNotice": "Aydınlatma metnini göster",
+    "noticeVersion": "Yürürlükteki sürüm: v{{version}}"
   },
   "series": {
     "title": "Tedavi serisi",
@@ -818,6 +828,61 @@
     "newTab": "yeni sekmede açılır",
     "showMap": "Haritayı göster",
     "mapBefore": "Harita üçüncü taraf bir hizmetten ({{provider}}) yüklenir. Haritayı açtığınızda IP adresiniz bu hizmete iletilir.",
-    "mapAfter": "Harita üçüncü taraf bir hizmetten ({{provider}}) yüklenmektedir."
+    "mapAfter": "Harita üçüncü taraf bir hizmetten ({{provider}}) yüklenmektedir.",
+    "legalNav": "Yasal metinler",
+    "kvkkNotice": "KVKK Aydınlatma Metni",
+    "kvkkConsent": "Açık Rıza Metni",
+    "kvkkTitle": "KVKK metinleri",
+    "kvkkPreview": "Önizleme: kliniğinizin yürürlükteki KVKK metinleri.",
+    "kvkkVersion": "Sürüm {{version}} · {{date}} tarihinden beri yürürlükte",
+    "kvkkTurkishOnly": "Bu metnin İngilizce sürümü bulunmuyor; Türkçe metin gösteriliyor.",
+    "backToClinic": "Klinik sayfasına dön"
+  },
+  "consent": {
+    "title": "KVKK metinleri",
+    "subtitle": "Hastalara gösterilen aydınlatma metni ve açık rıza metni. Her yayın yeni bir sürümdür; eski sürümler değiştirilemez.",
+    "noticeTitle": "Önemli:",
+    "notice": "Varsayılan metinler Devora Yazılım tarafından hazırlanan şablondur ve hukuki danışmanlık yerine geçmez. Yayınlamadan önce kliniğinize uygunluğunu bir hukukçuya teyit ettirin. Hastanın onayladığı sürüm randevu kaydında saklanır.",
+    "kind": {
+      "InformationNotice": "Aydınlatma metni",
+      "ExplicitConsent": "Açık rıza metni"
+    },
+    "history": "Sürüm geçmişi",
+    "historyHint": "Yayınlanan her sürüm saklanır; hastaların onayladığı sürüm randevu kaydına bağlıdır.",
+    "version": "Sürüm",
+    "publishedAt": "Yayın tarihi",
+    "publishedBy": "Yayınlayan",
+    "source": "Kaynak",
+    "inForce": "Yürürlükte",
+    "system": "Sistem (şablon)",
+    "fromTemplate": "Devora şablonu",
+    "edited": "Klinik düzenlemesi",
+    "view": "Görüntüle",
+    "inForceSince": "{{date}} tarihinden beri yürürlükte",
+    "editedBy": "Düzenleyen: {{name}}",
+    "edit": "Düzenle ve yeni sürüm yayınla",
+    "noEnglish": "Bu metnin İngilizce sürümü yok; İngilizce sayfada Türkçe metin gösterilir.",
+    "discard": "Kaydedilmemiş değişiklikler silinecek. Devam edilsin mi?",
+    "editing": "{{kind}} — v{{version}} taslağı",
+    "loadTemplate": "Şablonu yükle",
+    "loadTemplateConfirm": "Metin Devora varsayılan şablonuyla değiştirilecek. Devam edilsin mi?",
+    "preview": "Önizle",
+    "backToEdit": "Düzenlemeye dön",
+    "formatHint": "Biçim: \"## \" ile başlayan satır başlık, \"- \" ile başlayan satır madde, boş satır yeni paragraf. Süslü parantezli alanlar klinik bilgileriyle doldurulur ve ayarlar değişince güncel kalır.",
+    "fieldsTitle": "Kullanılabilir alanlar",
+    "field": {
+      "klinik_adi": "Klinik adı",
+      "klinik_adresi": "Klinik adresi (adres, ilçe / il)",
+      "klinik_telefonu": "Klinik telefonu",
+      "klinik_eposta": "Klinik e-postası",
+      "hasta_verisi_saklama_ay": "Hasta verisi saklama süresi (ay)",
+      "sikayet_saklama_gun": "Şikâyet metni saklama süresi (gün)"
+    },
+    "text": "Metin",
+    "enHint": "Türkçe metin zorunludur; İngilizce boş bırakılırsa İngilizce sayfada Türkçe gösterilir.",
+    "publish": "Yeni sürümü yayınla",
+    "publishTitle": "Yeni sürüm yayınlansın mı?",
+    "publishConfirm": "v{{version}} hemen yürürlüğe girer ve bundan sonraki onaylar bu sürüme bağlanır. Yayınlanan sürüm değiştirilemez.",
+    "superseded": "Yerini yeni sürüme bıraktı"
   }
 }

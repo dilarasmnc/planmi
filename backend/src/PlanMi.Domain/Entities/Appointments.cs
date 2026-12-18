@@ -102,7 +102,26 @@ public class ConsentRecord : Entity, IClinicScoped
     public Guid? RecordedByUserId { get; set; }
     public bool InformationNoticeGiven { get; set; }
     public bool ExplicitConsentGiven { get; set; }
-    /// <summary>Onaylanan metnin sürümü (ConsentTexts, 3. aşama).</summary>
-    public string? TextVersion { get; set; }
+    /// <summary>Kayıt anında yürürlükteki aydınlatma metni sürümü (ConsentTexts).</summary>
+    public Guid? InformationNoticeTextId { get; set; }
+    /// <summary>Kayıt anında yürürlükteki açık rıza metni sürümü (ConsentTexts).</summary>
+    public Guid? ExplicitConsentTextId { get; set; }
     public string? IpAddress { get; set; }
+}
+
+/// <summary>
+/// Kliniğin KVKK metni sürümü (aydınlatma / açık rıza). Değiştirilmez, silinmez: her düzenleme yeni sürümdür;
+/// ConsentRecords hastanın gördüğü sürüme bağlanır. Metindeki {klinik_adi} gibi alanlar gösterimde klinik
+/// ayarlarından doldurulur (ConsentTemplates). İlk sürüm Devora şablonundan oluşur.
+/// </summary>
+public class ConsentText : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public ConsentTextKind Kind { get; set; }
+    public int Version { get; set; }
+    public LocalizedText Body { get; set; } = new();
+    /// <summary>Metin Devora şablonunun değiştirilmemiş hâliyse şablon sürümü; klinik düzenlediyse null.</summary>
+    public string? TemplateVersion { get; set; }
+    /// <summary>Yayınlayan kullanıcı; klinik oluşturulurken otomatik ilk sürümde null.</summary>
+    public Guid? PublishedByUserId { get; set; }
 }

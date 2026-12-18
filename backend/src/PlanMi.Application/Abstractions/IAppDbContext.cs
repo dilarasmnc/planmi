@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<AppointmentStatusHistory> AppointmentStatusHistory { get; }
     DbSet<AppointmentNote> AppointmentNotes { get; }
     DbSet<ConsentRecord> ConsentRecords { get; }
+    DbSet<ConsentText> ConsentTexts { get; }
     DbSet<TreatmentSeries> TreatmentSeries { get; }
     DbSet<TreatmentSeriesSession> TreatmentSeriesSessions { get; }
     DbSet<ClinicPage> ClinicPages { get; }

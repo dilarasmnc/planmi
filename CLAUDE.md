@@ -244,7 +244,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 72 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1 tanıtım sayfası ve 3.2 herkese açık sayfa dahil) + frontend Vitest (biçimlendiriciler).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 71 birim + 77 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.3 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -311,7 +311,18 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         sayfadaki TR/EN düğmesi adresi günceller; canonical + hreflang. Çalışma saatlerinde bugün klinik saat diliminde vurgulanır.
         Galeri büyütme (`<dialog>`, ok tuşları). Acil durum için yalnızca telefon (altbilgi). Site haritası `GET /public/sitemap.xml`.
         Ek: "Randevu Al" her yerde (3.5'e kadar telefon) ve isteğe bağlı harita + "Yol tarifi al" (Tasarım bölümü).
-  - [ ] 3.3 KVKK metinleri (sürümlü)
+  - [x] 3.3 KVKK metinleri (sürümlü). ConsentTexts (klinik, tür: InformationNotice/ExplicitConsent, sürüm, TR/EN gövde ≤20.000,
+        şablon sürümü, yayınlayan; yayın tarihi = oluşturma). **Yayınlanan sürüm değiştirilemez**; düzenleme = yeni sürüm
+        (`basedOnVersion` eskiyse 409 `consentText.stale`, değişmemiş metin `consentText.unchanged`), yalnızca yönetici yayınlar,
+        personel okur, yayın audit'li (`consentText.publish`). Yeni klinikte Devora şablonundan v1 (mevcut klinikler için
+        `DbInitializer` tamamlar). **Alanlar** (`{klinik_adi}`, `{klinik_adresi}`, `{klinik_telefonu}`, `{klinik_eposta}`,
+        `{hasta_verisi_saklama_ay}`, `{sikayet_saklama_gun}`) görüntülemede klinik ayarlarından doldurulur: iletişim/saklama
+        ayarı değişince metin güncel kalır, yeni sürüm gerekmez; bilinmeyen alan reddedilir (`consentText.unknownField`).
+        Biçim: `## ` başlık, `- ` madde, boş satır paragraf (HTML yok). TR zorunlu, boş EN → TR. ConsentRecords
+        `InformationNoticeTextId` + `ExplicitConsentTextId` ile onaylanan sürüme bağlanır. Panel `/panel/kvkk` (kalıcı hukukçu
+        uyarısı, sürüm geçmişi); randevu formunda "Aydınlatma metnini göster"; herkese açık `/klinik/{slug}/kvkk` (noindex,
+        `#acik-riza`) ve tanıtım sayfası alt bilgisinde "KVKK Aydınlatma Metni" + "Açık Rıza Metni" bağlantıları.
+        Şablon `2026.1` **hukukçu teyidi bekliyor** (Yapılacaklar).
   - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
   - [ ] 3.5 hasta randevu ekranları
   - [ ] 3.6 AI altyapısı + tedavi önerisi

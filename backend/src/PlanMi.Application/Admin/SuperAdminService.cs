@@ -68,6 +68,7 @@ public sealed class SuperAdminService(
         db.TreatmentTypes.AddRange(Clinics.ClinicDefaults.TreatmentTypes(clinic.Id));
         db.Units.Add(Clinics.ClinicDefaults.FirstUnit(clinic.Id));
         db.ClinicOpeningHours.AddRange(Clinics.ClinicDefaults.OpeningHours(clinic.Id));
+        db.ConsentTexts.AddRange(Consent.ConsentTextService.DefaultsFor(clinic.Id));
         audit.Add("admin.clinic.create", nameof(Clinic), clinic.Id.ToString(), new { clinic.Name, clinic.Slug, adminEmail = admin.Email }, clinic.Id);
         await db.SaveChangesAsync(ct);
 

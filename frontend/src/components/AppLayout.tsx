@@ -54,6 +54,7 @@ export function AppLayout() {
           {inClinic && <NavLink to="/panel/treatment-types">{t('nav.treatmentTypes')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/page">{t('nav.page')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/staff">{t('nav.staff')}</NavLink>}
+          {inClinic && <NavLink to="/panel/kvkk">{t('nav.consent')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/settings">{t('nav.settings')}</NavLink>}
         </nav>
         <main className="content">

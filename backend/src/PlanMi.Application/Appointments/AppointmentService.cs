@@ -76,7 +76,7 @@ public static class AppointmentWarnings
 /// - İzin/tatil ve acil blokları onayla da aşılamaz (acil blok için randevu "acil" olmalıdır).
 /// </summary>
 public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, AvailabilityService availability,
-    IClock clock, IAuditLogger audit)
+    IClock clock, IAuditLogger audit, Consent.ConsentTextService consentTexts)
 {
     public const int MaxListDays = 42;
     public const int MinDuration = 5, MaxDuration = 480;
@@ -206,10 +206,13 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             db.Appointments.Add(a);
             if (session is not null) session.AppointmentId = a.Id;
             AddHistory(a, AppointmentChange.Created, null, null, outside, null);
+            // Personel, kliniğin yürürlükteki metnini hastaya bildirdiğini onaylar: kayıt o sürüme bağlanır.
+            var (noticeId, consentId) = await consentTexts.CurrentIdsAsync(tc);
             db.ConsentRecords.Add(new ConsentRecord
             {
                 PatientId = patientId, AppointmentId = a.Id, Channel = ConsentChannel.Staff, RecordedByUserId = RequireUser(),
                 InformationNoticeGiven = true, ExplicitConsentGiven = true,
+                InformationNoticeTextId = noticeId, ExplicitConsentTextId = consentId,
             });
             AuditBackdated(a, start);
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });

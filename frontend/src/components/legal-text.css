@@ -1,0 +1,5 @@
+/* KVKK metinleri (panel + herkese açık sayfa). */
+.legal-text h2, .legal-text h3, .legal-text h4 { margin: 1.2rem 0 .4rem; font-size: 1.05rem; }
+.legal-text p, .legal-text li { line-height: 1.6; }
+.legal-text ul { padding-left: 1.3rem; }
+.legal-text > :first-child { margin-top: .75rem; }

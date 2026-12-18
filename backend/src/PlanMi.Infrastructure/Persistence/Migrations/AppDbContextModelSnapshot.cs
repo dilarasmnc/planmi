@@ -547,8 +547,14 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Property<bool>("ExplicitConsentGiven")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("ExplicitConsentTextId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("InformationNoticeGiven")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("InformationNoticeTextId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("IpAddress")
                         .HasMaxLength(64)
@@ -561,22 +567,59 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RecordedByUserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("TextVersion")
-                        .HasMaxLength(50)
-                        .IsUnicode(true)
-                        .HasColumnType("nvarchar(50)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AppointmentId");
 
                     b.HasIndex("ClinicId");
 
+                    b.HasIndex("ExplicitConsentTextId");
+
+                    b.HasIndex("InformationNoticeTextId");
+
                     b.HasIndex("PatientId");
 
                     b.HasIndex("RecordedByUserId");
 
                     b.ToTable("ConsentRecords");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ConsentText", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("PublishedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TemplateVersion")
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("PublishedByUserId");
+
+                    b.HasIndex("ClinicId", "Kind", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ConsentTexts");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>
@@ -1423,6 +1466,16 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AppointmentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("PlanMi.Domain.Entities.ConsentText", null)
+                        .WithMany()
+                        .HasForeignKey("ExplicitConsentTextId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("PlanMi.Domain.Entities.ConsentText", null)
+                        .WithMany()
+                        .HasForeignKey("InformationNoticeTextId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("PlanMi.Domain.Entities.Patient", null)
                         .WithMany()
                         .HasForeignKey("PatientId")
@@ -1433,6 +1486,48 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("RecordedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.ConsentText", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsOne("PlanMi.Domain.Common.LocalizedText", "Body", b1 =>
+                        {
+                            b1.Property<Guid>("ConsentTextId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("En")
+                                .HasMaxLength(20000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Body_En");
+
+                            b1.Property<string>("Tr")
+                                .HasMaxLength(20000)
+                                .IsUnicode(true)
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("Body_Tr");
+
+                            b1.HasKey("ConsentTextId");
+
+                            b1.ToTable("ConsentTexts");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConsentTextId");
+                        });
+
+                    b.Navigation("Body")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>

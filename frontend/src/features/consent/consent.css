@@ -1,0 +1,23 @@
+/* KVKK metinleri (panel) ve hukuki metin görünümü. */
+.consent-page { max-width: 980px; }
+.consent-notice { background: #EFEBFF; color: var(--pm-text); border-left: 4px solid var(--pm-primary); margin: 0; }
+.consent-tabs { display: flex; gap: .35rem; border-bottom: 1px solid var(--pm-border); overflow-x: auto; }
+.consent-tabs button { border: 0; background: none; font: inherit; font-weight: 600; color: var(--pm-muted); padding: .6rem .9rem;
+  border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+.consent-tabs button.active { color: var(--pm-cta); border-bottom-color: var(--pm-cta); }
+.consent-seg { display: inline-flex; border: 1px solid var(--pm-border); border-radius: 999px; overflow: hidden; }
+.consent-seg button { background: #fff; border: 0; padding: .35rem .8rem; cursor: pointer; font: inherit; font-size: .85rem; }
+.consent-seg button.on { background: var(--pm-cta); color: #fff; }
+.consent-body { margin-top: 1rem; max-height: 60vh; overflow-y: auto; padding-right: .5rem; border-top: 1px solid var(--pm-border); }
+.consent-fields { margin: .25rem 0 1rem; font-size: .9rem; }
+.consent-fields summary { cursor: pointer; font-weight: 600; color: var(--pm-cta); }
+.consent-fields ul { margin: .5rem 0 0; padding-left: 1.2rem; line-height: 1.7; }
+.consent-preview > div { border: 1px solid var(--pm-border); border-radius: 10px; padding: .75rem 1rem; max-height: 60vh; overflow-y: auto; }
+.consent-page textarea { font-size: .9rem; line-height: 1.5; }
+
+@media (max-width: 600px) {
+  .consent-page .card-table thead { display: none; }
+  .consent-page .card-table, .consent-page .card-table tbody { display: block; }
+  .consent-page .table.card-table tr { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--pm-border); }
+  .consent-page .table.card-table td { display: block; border: 0; padding: 0; }
+}

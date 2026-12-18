@@ -388,6 +388,11 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.True(consent.InformationNoticeGiven && consent.ExplicitConsentGiven);
         Assert.Equal(a.GetProperty("appointment").GetProperty("patientId").GetGuid(), consent.PatientId);
         Assert.True(consent.CreatedAtUtc > DateTime.UtcNow.AddMinutes(-5));
+        // Kayıt, kliniğin o an yürürlükteki KVKK metni sürümlerine bağlanır.
+        var texts = (await (await c.Admin.GetAsync("/api/v1/clinic/consent-texts")).ReadAs<JsonElement>()).GetProperty("current");
+        Guid CurrentId(string kind) => texts.EnumerateArray().Single(t => t.GetProperty("kind").GetString() == kind).GetProperty("id").GetGuid();
+        Assert.Equal(CurrentId("InformationNotice"), consent.InformationNoticeTextId);
+        Assert.Equal(CurrentId("ExplicitConsent"), consent.ExplicitConsentTextId);
     }
 
     [Fact]

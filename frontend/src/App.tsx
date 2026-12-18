@@ -17,11 +17,13 @@ import { SchedulePage } from './features/schedule/SchedulePage'
 import { DentistsPage } from './features/clinic/DentistsPage'
 import { SettingsPage } from './features/clinic/SettingsPage'
 import { UnitsPage } from './features/clinic/UnitsPage'
+import { ConsentTextsPage } from './features/consent/ConsentTextsPage'
 import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
 
 // Herkese açık klinik sayfası ayrı pakette: ziyaretçi panel kodunu, panel kullanıcısı Leaflet'i indirmez.
 const PublicClinicPage = lazy(() => import('./features/public/PublicClinicPage'))
+const PublicConsentPage = lazy(() => import('./features/public/PublicConsentPage'))
 
 export default function App() {
   return (
@@ -31,6 +33,7 @@ export default function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/klinik/:slug" element={<Suspense fallback={null}><PublicClinicPage /></Suspense>} />
+      <Route path="/klinik/:slug/kvkk" element={<Suspense fallback={null}><PublicConsentPage /></Suspense>} />
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />
@@ -42,6 +45,7 @@ export default function App() {
         <Route path="dentists" element={<DentistsPage />} />
         <Route path="units" element={<UnitsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="kvkk" element={<ConsentTextsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="admin/clinics" element={<RequireAuth platformAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth platformAdmin><UsersPage /></RequireAuth>} />

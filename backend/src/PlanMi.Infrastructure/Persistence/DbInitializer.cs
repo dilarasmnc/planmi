@@ -30,6 +30,8 @@ public static class DbInitializer
             await db.Database.MigrateAsync(ct);
         }
 
+        await EnsureConsentTextsAsync(db, log, ct);
+
         var env = sp.GetRequiredService<IHostEnvironment>();
         if (await db.Users.AnyAsync(u => u.Role == UserRole.SuperAdmin, ct))
         {
@@ -52,5 +54,21 @@ public static class DbInitializer
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         log.LogInformation("Initial super admin created: {Email}", user.Email);
+    }
+
+    /// <summary>
+    /// KVKK metni olmayan kliniklere şablondan ilk sürümü ekler (3.3 öncesi açılmış klinikler). Yeni klinikler bunu
+    /// oluşturulurken alır. Platform bağlamında yazıldığı için tenant koruması bilinçli olarak kapatılır. İdempotent.
+    /// </summary>
+    private static async Task EnsureConsentTextsAsync(AppDbContext db, ILogger log, CancellationToken ct)
+    {
+        var missing = await db.Clinics.AsNoTracking()
+            .Where(c => !db.ConsentTexts.IgnoreQueryFilters().Any(t => t.ClinicId == c.Id))
+            .Select(c => c.Id).ToListAsync(ct);
+        if (missing.Count == 0) return;
+        db.DisableTenantGuard();
+        foreach (var id in missing) db.ConsentTexts.AddRange(PlanMi.Application.Consent.ConsentTextService.DefaultsFor(id));
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("KVKK template texts added to {Count} clinic(s).", missing.Count);
     }
 }

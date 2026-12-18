@@ -63,13 +63,27 @@ public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord
 {
     public void Configure(EntityTypeBuilder<ConsentRecord> b)
     {
-        b.Property(x => x.TextVersion).HasMaxLength(50);
         b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.HasOne<ConsentText>().WithMany().HasForeignKey(x => x.InformationNoticeTextId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ConsentText>().WithMany().HasForeignKey(x => x.ExplicitConsentTextId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => x.PatientId);
         b.HasIndex(x => x.AppointmentId);
+    }
+}
+
+public class ConsentTextConfiguration : IEntityTypeConfiguration<ConsentText>
+{
+    public void Configure(EntityTypeBuilder<ConsentText> b)
+    {
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.PublishedByUserId).OnDelete(DeleteBehavior.Restrict);
+        // Uzun hukuki metin: 4000'i aşan uzunluk SQL Server'da nvarchar(max) olur; sınır servis katmanında.
+        b.OwnsLocalized(x => x.Body, "Body", PlanMi.Application.Consent.ConsentTemplates.MaxBodyLength);
+        b.Property(x => x.TemplateVersion).HasMaxLength(20);
+        b.HasIndex(x => new { x.ClinicId, x.Kind, x.Version }).IsUnique();
     }
 }
 

@@ -121,3 +121,11 @@ main#top { flex: 1; }
   .pp-dentist { flex-direction: column; }
   .pp-section { padding: 2rem 0; }
 }
+
+/* Alt bilgideki KVKK bağlantıları ve KVKK metinleri sayfası */
+.pp-legal-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 0.5rem; }
+.pp-legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pp-legal-main { padding-block: 2rem 3rem; max-width: 760px; }
+.pp-legal-doc + .pp-legal-doc { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--pm-border); }
+.pp-legal-doc h1 { font-size: 1.6rem; margin: 0 0 0.25rem; scroll-margin-top: 5rem; }
+.pp-legal-doc { scroll-margin-top: 5rem; }

@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useLocalized } from '../calendar/data'
 import { bookingTarget, detectPlatform, directionsUrl, telHref } from './links'
 import { mapTiles } from './mapConfig'
+import { useUrlLanguage } from './useUrlLanguage'
 import { SECTION_ANCHORS, type PublicClinicPage as PageData } from './types'
 import './public-page.css'
 
@@ -19,17 +20,12 @@ const ClinicMap = lazy(() => import('./ClinicMap'))
  */
 export default function PublicClinicPage() {
   const { slug = '' } = useParams()
-  const [params, setParams] = useSearchParams()
-  const { t, i18n } = useTranslation()
+  const [params] = useSearchParams()
+  const { t } = useTranslation()
   const { user, viewSession, loading } = useAuth()
-  const urlLang = params.get('lang')
+  const { lang, setLang } = useUrlLanguage()
   const wantsPreview = params.get('preview') === '1'
   const preview = wantsPreview && (!!user || !!viewSession)
-
-  // Adresteki dil, kayıtlı tercihten önce gelir (paylaşılan EN bağlantısı EN açılır).
-  useEffect(() => {
-    if ((urlLang === 'en' || urlLang === 'tr') && !i18n.language.startsWith(urlLang)) void i18n.changeLanguage(urlLang)
-  }, [urlLang, i18n])
 
   const page = useQuery({
     queryKey: ['public-clinic', slug, preview],
@@ -38,20 +34,11 @@ export default function PublicClinicPage() {
     retry: (n, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && n < 2,
   })
 
-  const setLang = (lng: 'tr' | 'en') => {
-    void i18n.changeLanguage(lng)
-    setParams((p) => {
-      const next = new URLSearchParams(p)
-      if (lng === 'en') next.set('lang', 'en'); else next.delete('lang')
-      return next
-    }, { replace: true })
-  }
-
   if (page.isPending) return <div className="pp-loading" aria-busy="true">{t('common.loading')}</div>
   // Önizleme isteğinde kendi kliniği olmayan oturum (ör. başka klinik) veya taslak sayfa → bulunamadı.
   if (page.error || !page.data || (preview && page.data.slug !== slug.toLowerCase()))
     return <NotFound previewDenied={wantsPreview && !preview} />
-  return <ClinicView page={page.data} lang={i18n.language.startsWith('en') ? 'en' : 'tr'} onLang={setLang} />
+  return <ClinicView page={page.data} lang={lang} onLang={setLang} />
 }
 
 function NotFound({ previewDenied }: { previewDenied: boolean }) {
@@ -82,6 +69,7 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
             : k === 'Faq' ? page.faqs.length > 0
               : true)
   const place = [page.district, page.city].filter(Boolean).join(', ')
+  const kvkkQuery = page.isPreview ? '?preview=1' : lang === 'en' ? '?lang=en' : ''
 
   return (
     <div className="pp" lang={lang}>
@@ -159,6 +147,11 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
       <footer className="pp-footer">
         <div className="pp-wrap">
           {page.phone && <p className="pp-emergency">{t('public.emergency')} <a href={telHref(page.phone)}>{page.phone}</a></p>}
+          {/* Kliniğin yürürlükteki (sürümlü) KVKK metinleri; randevu formuna ek olarak her zaman erişilebilir. */}
+          <nav className="pp-legal-links" aria-label={t('public.legalNav')}>
+            <Link to={`/klinik/${page.slug}/kvkk${kvkkQuery}`} data-testid="footer-kvkk">{t('public.kvkkNotice')}</Link>
+            <Link to={`/klinik/${page.slug}/kvkk${kvkkQuery}#acik-riza`} data-testid="footer-consent">{t('public.kvkkConsent')}</Link>
+          </nav>
           <p>© {page.name} · {t('public.poweredBy')} <span className="pm-logo pp-footer-logo">PlanMi</span></p>
         </div>
       </footer>

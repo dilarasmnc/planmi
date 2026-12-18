@@ -197,6 +197,12 @@ run('Herkese açık klinik sayfası', async () => {
   check(await ap.locator('html').getAttribute('lang') === 'en', '<html lang=en>')
   await ap.evaluate(() => window.scrollTo(0, 0))
   await ap.screenshot({ path: out('3-desktop-en'), fullPage: true })
+  // ?lang=en ile açılan sayfada TR düğmesi Türkçeye döner (adres güncellenirken eski ?lang=en yeniden uygulanmaz)
+  await ap.goto(url + '?lang=en')
+  await ap.waitForSelector('html[lang=en]')
+  await ap.click('.pp-lang button >> text=TR')
+  await ap.waitForFunction(() => !location.search.includes('lang=en') && document.documentElement.lang === 'tr', null, { timeout: 5000 })
+  check(true, '?lang=en adresinden TR düğmesiyle Türkçeye dönülür')
 
   // 5) Mobil TR ve EN: taşma yok, menü yatay kaydırılır
   for (const lang of ['tr', 'en']) {

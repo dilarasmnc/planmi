@@ -138,7 +138,10 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 ```
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
-- **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar).
+- **Birim testleri (KVKK şablonları):** şablonların yalnızca tanımlı alanları kullanması ve tamamen doldurulması,
+  boş değerlerin "—" olması, Türkçe karakterli yanlış alan adlarının (`{klinik_adı}`) yakalanması, boş EN'in TR'ye düşmesi.
+- **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar),
+  harita/yol tarifi bağlantıları, KVKK metni biçim ayrıştırıcısı (başlık/madde/paragraf, HTML yok).
 - **Entegrasyon testleri** (gerçek SQL Server):
   - Rol bazlı erişim ve klinikler arası izolasyon
   - Hesap kilitleme
@@ -155,6 +158,11 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     yazması ve klinikler arası izolasyon
   - Herkese açık sayfa (`/klinik/{slug}`): taslak ziyaretçiye 404, önizleme yalnızca kendi kliniğinin yöneticisine,
     askıdaki klinik 404, yanıtta fiyat/iç alan yok, gizli hekim/bölüm/pasif SSS yok, klinikler arası veri karışmaması, site haritası
+  - KVKK metinleri: yeni klinikte şablondan v1 (klinik bilgileri görüntülemede yerleşir, ayar değişince yeni sürüm gerekmez),
+    yeni sürümün öncekini değiştirmemesi, geçmiş ve audit, şablona dönüşün işaretlenmesi, doğrulamalar (değişmemiş metin,
+    bilinmeyen alan, TR zorunlu, 20.000 karakter, eski sürüme dayalı yayın → 409), personelin okuyup yalnızca yöneticinin
+    yayınlaması, klinikler arası izolasyon, herkese açık uç nokta (taslak/askıdaki/bilinmeyen klinik 404, iç alan yok),
+    randevunun KVKK kaydının yürürlükteki sürüm kimliklerine bağlanması
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -167,6 +175,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `onboarding.e2e.js` | Yeni klinik **yalnızca panelden** (API'ye doğrudan istek yok) kurulur: süper admin klinik açar → yönetici e-postadaki linkle şifre belirler → ayarlar → personel → hekim (fotoğraf, tedaviler, hesap bağlama, sıralama okları) → ünite → çalışma planı → randevu → hekim kendi hesabıyla (yalnızca kendi raporu). Tarayıcı dili en-US iken saatlerin SS:dd, tarihlerin GG.AA.YYYY olduğu da denetlenir. |
 | `page.e2e.js` | Tanıtım sayfası düzenleyicisi: yayın engelleri, metinler ve SEO sayacı, logo/kapak, bölüm sırası/gizleme, galeri (hasta görseli uyarısı, açıklama, sıra), SSS, sosyal medya doğrulaması, ayarlardan telefon/adres girip yayınlama, sekreterin erişememesi, mobil EN. |
 | `public.e2e.js` | Herkese açık klinik sayfası: taslakta ziyaretçiye 404, düzenleyicideki bölüm menüsü ve "Önizle / Sayfayı görüntüle" (yeni sekme, taslakta önizleme bandı + noindex), yayındaki içerik (fiyat yok, gizli hekim/pasif SSS yok, bölüm sırası, bugün vurgulu çalışma saatleri, "Ara" ve "Randevu Al" (üstte, mobilde altta sabit, her tedavi kartında; şimdilik tel:)), harita gizliliği (açılışta karo isteği/Leaflet yok, "Haritayı göster" ile yüklenir, üçüncü taraf notu, karolar test içinde yerel görselle yanıtlanır), "Yol tarifi al" (masaüstü OSM, iPhone Apple Haritalar), SEO etiketleri ve JSON-LD (puan/yorum yok), galeri büyütme (ok tuşları, Esc), TR/EN (`?lang=en`, boş EN → TR), mobilde taşma yok, gizlenen bölüm ve yayından kaldırma hemen yansır. |
+| `consent.e2e.js` | KVKK metinleri: panelde şablondan v1 (klinik bilgileri dolu), kalıcı hukukçu uyarısı, bilinmeyen alan hatası, v2 yayınlama (onay penceresi), sürüm geçmişi ve eski sürümün değişmeden görüntülenmesi, sekreterin salt okuması, randevu formunda "Aydınlatma metnini göster" (yürürlükteki sürüm), tanıtım sayfası alt bilgisindeki bağlantılar, herkese açık KVKK sayfası (sürüm/tarih, noindex, `#acik-riza`, TR/EN ve dil düğmesi, 404), mobilde taşma yok. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu, e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
@@ -286,5 +295,9 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 - **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
 - **CORS:** Yalnızca `Cors__AllowedOrigins` içindeki adreslere açıktır.
 - **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek.
+- **KVKK metinleri:** Aydınlatma ve açık rıza metinleri klinik başına sürümlüdür (`ConsentTexts`); yayınlanan sürüm değiştirilemez,
+  hastanın onayladığı sürüm `ConsentRecords`'a kimliğiyle yazılır. Devora şablonu (`2026.1`) **hukukçu teyidi bekliyor**.
+  Herkese açık: `GET /api/v1/public/clinics/{slug}/consent-texts`, sayfa `/klinik/{slug}/kvkk`; panel: `/panel/kvkk`
+  (`GET/POST /api/v1/clinic/consent-texts`, yalnızca yönetici yayınlar).
 - **Fontlar:** Yerelden sunulur. Google Fonts kullanılmaz, böylece kullanıcı IP'si üçüncü tarafa gitmez.
 - **Veritabanı:** Tüm metin alanları NVARCHAR'dır (Türkçe karakter desteği).

@@ -65,7 +65,8 @@
     "units": "Units",
     "settings": "Clinic settings",
     "reports": "Reports",
-    "page": "Clinic page"
+    "page": "Clinic page",
+    "consent": "Privacy texts"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -316,6 +317,13 @@
       "limit": "You can add at most 50 questions.",
       "notFound": "Question not found.",
       "languageMismatch": "Enter the answer in the same languages as the question."
+    },
+    "consentText": {
+      "unknownField": "The text contains unknown fields; use only the listed fields:",
+      "unchanged": "The text is the same as the version in force; no new version was published.",
+      "stale": "A newer version of this text has been published. Reload the page and apply your changes again.",
+      "notFound": "Text not found.",
+      "invalidKind": "Invalid text type."
     }
   },
   "warnings": {
@@ -420,7 +428,9 @@
       "Completed": "Attended",
       "NoShow": "No-show",
       "Cancelled": "Cancelled"
-    }
+    },
+    "showNotice": "Show privacy notice",
+    "noticeVersion": "Version in force: v{{version}}"
   },
   "series": {
     "title": "Treatment series",
@@ -818,6 +828,61 @@
     "newTab": "opens in a new tab",
     "showMap": "Show map",
     "mapBefore": "The map is loaded from a third-party service ({{provider}}). When you open it, your IP address is shared with that service.",
-    "mapAfter": "The map is loaded from a third-party service ({{provider}})."
+    "mapAfter": "The map is loaded from a third-party service ({{provider}}).",
+    "legalNav": "Legal texts",
+    "kvkkNotice": "Privacy Notice (KVKK)",
+    "kvkkConsent": "Explicit Consent Text",
+    "kvkkTitle": "Privacy texts",
+    "kvkkPreview": "Preview: your clinic's privacy texts in force.",
+    "kvkkVersion": "Version {{version}} · in force since {{date}}",
+    "kvkkTurkishOnly": "This text is not available in English; the Turkish text is shown.",
+    "backToClinic": "Back to clinic page"
+  },
+  "consent": {
+    "title": "Privacy texts",
+    "subtitle": "The privacy notice and explicit consent text shown to patients. Every publication is a new version; earlier versions cannot be changed.",
+    "noticeTitle": "Important:",
+    "notice": "The default texts are a template prepared by Devora Yazılım and are not legal advice. Have a lawyer confirm they fit your clinic before publishing. The version a patient accepted is stored with the appointment.",
+    "kind": {
+      "InformationNotice": "Privacy notice",
+      "ExplicitConsent": "Explicit consent text"
+    },
+    "history": "Version history",
+    "historyHint": "Every published version is kept; the version patients accepted is linked to their appointment.",
+    "version": "Version",
+    "publishedAt": "Published",
+    "publishedBy": "Published by",
+    "source": "Source",
+    "inForce": "In force",
+    "system": "System (template)",
+    "fromTemplate": "Devora template",
+    "edited": "Edited by clinic",
+    "view": "View",
+    "inForceSince": "In force since {{date}}",
+    "editedBy": "Edited by {{name}}",
+    "edit": "Edit and publish a new version",
+    "noEnglish": "This text has no English version; the Turkish text is shown on the English page.",
+    "discard": "Unsaved changes will be lost. Continue?",
+    "editing": "{{kind}} — draft of v{{version}}",
+    "loadTemplate": "Load template",
+    "loadTemplateConfirm": "The text will be replaced with the Devora default template. Continue?",
+    "preview": "Preview",
+    "backToEdit": "Back to editing",
+    "formatHint": "Format: a line starting with \"## \" is a heading, a line starting with \"- \" is a list item, a blank line starts a new paragraph. Fields in curly braces are filled with clinic details and stay current when settings change.",
+    "fieldsTitle": "Available fields",
+    "field": {
+      "klinik_adi": "Clinic name",
+      "klinik_adresi": "Clinic address (address, district / city)",
+      "klinik_telefonu": "Clinic phone",
+      "klinik_eposta": "Clinic email",
+      "hasta_verisi_saklama_ay": "Patient data retention (months)",
+      "sikayet_saklama_gun": "Complaint text retention (days)"
+    },
+    "text": "Text",
+    "enHint": "Turkish text is required; if English is left empty, the Turkish text is shown on the English page.",
+    "publish": "Publish new version",
+    "publishTitle": "Publish a new version?",
+    "publishConfirm": "v{{version}} takes effect immediately and future consents are linked to it. A published version cannot be changed.",
+    "superseded": "Superseded by a newer version"
   }
 }
