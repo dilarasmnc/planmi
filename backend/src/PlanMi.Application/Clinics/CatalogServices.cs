@@ -22,7 +22,7 @@ public sealed class TreatmentTypeService(IAppDbContext db, ClinicAccess access)
     public async Task<IReadOnlyList<TreatmentTypeDto>> ListAsync(bool includeInactive, CancellationToken ct)
     {
         var items = await db.TreatmentTypes.AsNoTracking().Include(t => t.AllowedUnits)
-            .Where(t => includeInactive || t.IsActive).OrderBy(t => t.DisplayOrder).ToListAsync(ct);
+            .Where(t => includeInactive || t.IsActive).OrderBy(t => t.DisplayOrder).ThenBy(t => t.CreatedAtUtc).ToListAsync(ct);
         return items.Select(ToDto).ToList();
     }
 

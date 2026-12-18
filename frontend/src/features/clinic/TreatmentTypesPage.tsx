@@ -41,7 +41,7 @@ export function TreatmentTypesPage() {
       <div className="row">
         <h1 style={{ margin: 0 }}>{t('treatments.title')}</h1>
         <span className="spacer" />
-        {canEdit && <button className="btn btn-cta" onClick={() => setEditing('new')}>+ {t('treatments.new')}</button>}
+        {canEdit && <button className="btn btn-cta" disabled={!list.data} onClick={() => setEditing('new')}>+ {t('treatments.new')}</button>}
       </div>
       <ErrorAlert error={list.error ?? reorder.error} />
       <div className="card table-wrap">

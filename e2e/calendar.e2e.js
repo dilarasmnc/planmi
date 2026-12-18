@@ -191,6 +191,7 @@ run('Takvim ve randevu formu', async () => {
 
   // 8) Tedavi türü: "Tüm hekimlere ekle" varsayılan işaretli; sıralama okları
   await page.click('nav >> text=Tedavi türleri')
+  // Liste yüklenmeden "Yeni" düğmesi pasif: yeni öğe her zaman listenin sonuna eklenir.
   await page.click('text=+ Yeni tedavi türü')
   check(await page.isChecked('.consent input'), '"Tüm hekimlere ekle" varsayılan işaretli')
   check(await page.locator('#ord').count() === 0, 'tedavi formunda sıra sayı alanı yok')
@@ -199,9 +200,8 @@ run('Takvim ve randevu formu', async () => {
   await page.screenshot({ path: out('8-treatment-form') })
   await page.click('.modal button[type=submit]')
   await page.waitForSelector('tr[data-treatment="Diş beyazlatma"]')
-  // Liste kayıttan sonra yeniden yüklenir; sıra numarası kalıcı değere oturana kadar bekle (soğuk başlangıçta yavaş).
-  await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no', { hasText: /^9$/ }).waitFor({ timeout: 5000 }).catch(() => {})
-  check(await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no').textContent() === '9', 'yeni tedavi listenin sonunda (9.)')
+  const newNo = await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no').textContent()
+  check(newNo === '9', 'yeni tedavi listenin sonunda (9.): ' + newNo)
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/clinic/treatment-types/order') && r.request().method() === 'PUT')
   await page.click('[aria-label="Diş beyazlatma yukarı taşı"]')
   check((await saved).ok() && await page.locator('tr[data-treatment="Diş beyazlatma"] .order-no').textContent() === '8', 'yukarı ok: 9. → 8.')
@@ -217,14 +217,15 @@ run('Takvim ve randevu formu', async () => {
     patient: { fullName: name, phone: '0532 000 00 00' }, treatmentTypeId: exam.id, dentistId,
     start: `${today}T${time}:00+03:00`, kvkkConsentConfirmed: true, source: 'Phone', allowOutsideWorkingHours: true })
   await book(dentists[0].id, '00:00', 'Bugün Hasta 1')
-  await book(dentists[1].id, '00:00', 'Bugün Hasta 2')
+  // Durumu değişecek randevular 00:00'da: gece yarısından hemen sonra çalışsa da başlangıçları geçmiştir.
+  await book(dentists[1].id, '00:30', 'Bugün Hasta 2')
   const cancelled = (await book(dentists[0].id, '00:30', 'Bugün İptal')).appointment
   await call(admin, 'POST', `/api/v1/clinic/appointments/${cancelled.id}/status`, { version: cancelled.version, status: 'Cancelled', reason: 'Hasta aradı' })
   // Geçmişteki randevular geldi/gelmedi işaretlenebilir → tüm durumlar takvimde ve özette görünür.
   const t1 = (await call(admin, 'GET', `/api/v1/clinic/appointments?from=${today}T00:00:00%2B03:00&to=${today}T23:59:00%2B03:00`))
   const h1 = t1.find((x) => x.patientName === 'Bugün Hasta 1')
   await call(admin, 'POST', `/api/v1/clinic/appointments/${h1.id}/status`, { version: h1.version, status: 'Completed' })
-  const ns = (await book(dentists[1].id, '00:30', 'Bugün Gelmedi')).appointment
+  const ns = (await book(dentists[1].id, '00:00', 'Bugün Gelmedi')).appointment
   await call(admin, 'POST', `/api/v1/clinic/appointments/${ns.id}/status`, { version: ns.version, status: 'NoShow' })
   await page.goto(`${WEB}/panel/calendar?date=${today}`)
   await page.waitForSelector('.appt.status-Completed')

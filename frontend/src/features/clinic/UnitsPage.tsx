@@ -36,7 +36,7 @@ export function UnitsPage() {
       <div className="row">
         <h1 style={{ margin: 0 }}>{t('units.title')}</h1>
         <span className="spacer" />
-        {canEdit && <button className="btn btn-cta" onClick={() => setEditing('new')}>+ {t('units.new')}</button>}
+        {canEdit && <button className="btn btn-cta" disabled={!units.data} onClick={() => setEditing('new')}>+ {t('units.new')}</button>}
       </div>
       <p className="hint" style={{ margin: 0 }}>{t('units.hint')}</p>
       <ErrorAlert error={units.error ?? treatments.error} />

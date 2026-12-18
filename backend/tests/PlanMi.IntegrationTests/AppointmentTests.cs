@@ -480,12 +480,13 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.Equal(4, r.GetProperty("treatments")[0].GetProperty("count").GetInt32());
         Assert.False(r.GetProperty("survey").GetProperty("enabled").GetBoolean());
 
-        // Gelmedi oranı: bugün 00:00 geldi, 00:30 gelmedi → 0.5
+        // Gelmedi oranı: biri geldi, biri gelmedi → 0.5
         var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
-        foreach (var (time, status) in new[] { ("00:00", "Completed"), ("00:30", "NoShow") })
+        // İkisi de 00:00'da (farklı hekimler): test gece yarısından hemen sonra çalışsa da başlangıçları geçmiştir.
+        foreach (var (dentistId, status) in new[] { (c.DentistA, "Completed"), (c.DentistB, "NoShow") })
         {
-            var x = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, $"{today:yyyy-MM-dd}T{time}:00+03:00", allowOutside: true)));
+            var x = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, dentistId, $"{today:yyyy-MM-dd}T00:00:00+03:00", allowOutside: true)));
             Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(x)}/status", new { version = VersionOf(x), status })).StatusCode);
         }
         var t = await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).ReadAs<JsonElement>();

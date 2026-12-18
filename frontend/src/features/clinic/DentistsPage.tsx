@@ -38,7 +38,7 @@ export function DentistsPage() {
       <div className="row">
         <h1 style={{ margin: 0 }}>{t('dentists.title')}</h1>
         <span className="spacer" />
-        {canEdit && <button className="btn btn-cta" onClick={() => setEditing('new')}>+ {t('dentists.new')}</button>}
+        {canEdit && <button className="btn btn-cta" disabled={!list.data} onClick={() => setEditing('new')}>+ {t('dentists.new')}</button>}
       </div>
       <p className="hint" style={{ margin: 0 }}>{t('dentists.hint')}</p>
       <ErrorAlert error={list.error ?? reorder.error} />
