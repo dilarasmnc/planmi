@@ -51,6 +51,15 @@ public sealed class TreatmentTypeService(IAppDbContext db, ClinicAccess access)
         return ToDto(t);
     }
 
+    public async Task<IReadOnlyList<TreatmentTypeDto>> ReorderAsync(ReorderRequest r, CancellationToken ct)
+    {
+        access.EnsureAdmin();
+        var items = await db.TreatmentTypes.Include(t => t.AllowedUnits).ToListAsync(ct);
+        Reorder.Apply(items, r.Ids, t => t.Id, (t, i) => t.DisplayOrder = i);
+        await db.SaveChangesAsync(ct);
+        return items.OrderBy(t => t.DisplayOrder).Select(ToDto).ToList();
+    }
+
     /// <summary>Geçmiş randevular bozulmasın diye silinmez, pasifleştirilir.</summary>
     public async Task DeactivateAsync(Guid id, CancellationToken ct)
     {
@@ -131,6 +140,16 @@ public sealed class UnitService(IAppDbContext db, ClinicAccess access)
         var types = await ApplyTreatmentsAsync(u, r.TreatmentTypeIds, ct);
         await db.SaveChangesAsync(ct);
         return ToDto(u, types);
+    }
+
+    public async Task<IReadOnlyList<UnitDto>> ReorderAsync(ReorderRequest r, CancellationToken ct)
+    {
+        access.EnsureAdmin();
+        var units = await db.Units.ToListAsync(ct);
+        Reorder.Apply(units, r.Ids, u => u.Id, (u, i) => u.DisplayOrder = i);
+        await db.SaveChangesAsync(ct);
+        var types = await db.TreatmentTypes.AsNoTracking().Include(t => t.AllowedUnits).ToListAsync(ct);
+        return units.OrderBy(u => u.DisplayOrder).Select(u => ToDto(u, types)).ToList();
     }
 
     public async Task DeactivateAsync(Guid id, CancellationToken ct)

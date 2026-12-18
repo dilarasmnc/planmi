@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { TreatmentType, Unit } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
+import { OrderControls } from '../../components/OrderControls'
+import { useReorder } from '../../components/useReorder'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
 import '../calendar/calendar.css'
@@ -26,6 +28,8 @@ export function UnitsPage() {
   // Aktif ünitesi kalmamış tedaviler randevuya kapanır → uyarı.
   const orphan = active.filter((x) => !activeUnits.some((u) => u.treatmentTypeIds.includes(x.id)))
   const nextOrder = Math.max(-1, ...(units.data ?? []).map((u) => u.displayOrder)) + 1
+  const reorder = useReorder<Unit>('/api/v1/clinic/units', ['units', 'all'], ['units'])
+  const all = units.data ?? []
 
   return (
     <div className="stack">
@@ -39,21 +43,23 @@ export function UnitsPage() {
       {orphan.length > 0 && (
         <div className="alert alert-warning" role="status">{t('units.orphan', { names: orphan.map((x) => loc(x.name)).join(', ') })}</div>
       )}
+      <ErrorAlert error={reorder.error} />
       <div className="card table-wrap">
         <table className="table">
           <thead><tr>
-            <th>{t('units.name')}</th><th>{t('units.treatments')}</th><th className="hide-sm">{t('treatments.order')}</th><th>{t('common.active')}</th>{canEdit && <th />}
+            <th className="order-col">{t('treatments.order')}</th><th>{t('units.name')}</th><th>{t('units.treatments')}</th><th>{t('common.active')}</th>{canEdit && <th />}
           </tr></thead>
           <tbody>
-            {(units.data ?? []).map((u) => {
+            {all.map((u, i) => {
               const count = active.filter((x) => u.treatmentTypeIds.includes(x.id)).length
               return (
                 <tr key={u.id} data-unit={u.name}>
+                  <td className="order-col"><OrderControls index={i} count={all.length} name={u.name} canEdit={canEdit} disabled={reorder.isPending}
+                    onMove={(dir) => reorder.move(all, i, dir)} /></td>
                   <td><strong>{u.name}</strong></td>
                   <td>{count === active.length ? <span className="badge badge-ok">{t('units.allTreatments')}</span>
                     : count === 0 ? <span className="badge badge-off">{t('units.noTreatments')}</span>
                     : <span title={active.filter((x) => u.treatmentTypeIds.includes(x.id)).map((x) => loc(x.name)).join(', ')}>{t('units.someTreatments', { count, total: active.length })}</span>}</td>
-                  <td className="hide-sm">{u.displayOrder}</td>
                   <td><span className={`badge ${u.isActive ? 'badge-ok' : 'badge-off'}`}>{u.isActive ? t('common.active') : t('common.inactive')}</span></td>
                   {canEdit && <td><button className="btn-link" onClick={() => setEditing(u)}>{t('common.edit')}</button></td>}
                 </tr>
@@ -72,7 +78,7 @@ function UnitForm({ item, nextOrder, treatments, onClose }: { item: Unit | null;
   const loc = useLocalized()
   const qc = useQueryClient()
   const [name, setName] = useState(item?.name ?? '')
-  const [order, setOrder] = useState(item?.displayOrder ?? nextOrder)
+  const order = item?.displayOrder ?? nextOrder
   const [isActive, setActive] = useState(item?.isActive ?? true)
   // Yeni ünite: tüm tedaviler seçili gelir.
   const [ids, setIds] = useState<string[]>(() => item ? item.treatmentTypeIds : treatments.map((x) => x.id))
@@ -95,13 +101,9 @@ function UnitForm({ item, nextOrder, treatments, onClose }: { item: Unit | null;
   return (
     <Modal title={item ? t('units.edit') : t('units.new')} onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <div className="grid-2">
-          <div className="field"><label htmlFor="un">{t('units.name')} *</label>
-            <input id="un" value={name} maxLength={100} placeholder={t('units.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
-            <FieldError error={save.error} field="name" /></div>
-          <div className="field"><label htmlFor="uo">{t('treatments.order')}</label>
-            <input id="uo" type="number" value={order} onChange={(e) => setOrder(Number(e.target.value))} /></div>
-        </div>
+        <div className="field"><label htmlFor="un">{t('units.name')} *</label>
+          <input id="un" value={name} maxLength={100} placeholder={t('units.namePlaceholder')} onChange={(e) => setName(e.target.value)} />
+          <FieldError error={save.error} field="name" /></div>
         <fieldset className="fieldset">
           <legend>{t('units.treatmentsLegend')}</legend>
           <p className="hint" style={{ marginTop: 0 }}>{t('units.treatmentsHint')}</p>

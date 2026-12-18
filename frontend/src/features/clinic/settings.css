@@ -35,10 +35,30 @@
 .setup-steps { list-style: none; margin: .5rem 0 0; padding: 0; counter-reset: s; }
 .setup-steps li { display: flex; gap: .75rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--pm-border); }
 .setup-steps li:last-child { border-bottom: 0; }
-.setup-steps .step-no { width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; background: var(--pm-bg); color: var(--pm-cta); flex: none; }
+.setup-steps .step-no { width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; background: var(--pm-secondary); color: #7a3d00; flex: none; }
 .setup-steps li.done .step-no { background: var(--pm-success-bg); color: var(--pm-success); }
 .setup-steps li.done .step-text { color: var(--pm-muted); text-decoration: line-through; }
 .setup-steps .step-text { flex: 1; }
 .sched-h2 { font-size: 1.1rem; margin: 0; }
-.person-edit { align-self: flex-start; margin-top: .6rem; }
+.person-actions { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
 .hours-row .sched-range { justify-self: start; }
+
+/* Kurulum kartı: ikincil renk (#FFD9C2) yalnızca vurgu olarak */
+.setup-card { border-left: 4px solid var(--pm-secondary); }
+
+/* Özet: sayı kutuları + bugünün randevuları (hekim bazında) */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
+.stat-tile { display: flex; flex-direction: column; gap: .2rem; text-decoration: none; color: var(--pm-text); border: 1px solid transparent; }
+.stat-tile:hover { border-color: var(--pm-primary); }
+.stat-label { font-size: .88rem; color: var(--pm-muted); font-weight: 500; }
+.stat-value { font-size: 2.25rem; font-weight: 600; line-height: 1.1; }
+.stat-tile.is-attention { border-left: 4px solid var(--pm-secondary); }
+.today-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: .5rem 1.5rem; margin-top: .5rem; }
+.today-dentist { font-size: .95rem; margin: .5rem 0 .35rem; }
+.today-list { list-style: none; margin: 0; padding: 0; }
+.today-item { display: flex; align-items: center; gap: .75rem; padding: .5rem .6rem; border: 1px solid var(--st, var(--pm-border)); border-left: 4px solid var(--st, var(--pm-primary)); border-radius: 8px; margin-bottom: .35rem; background: var(--st-bg, #FAF9FF); }
+.today-item .badge { background: #fff; }
+.today-item .today-who .hint { color: #4A4A5E; }
+.today-time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .85rem; white-space: nowrap; }
+.today-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.today-who strong, .today-who .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -69,8 +69,47 @@ export const parseHhmm = (s: string) => {
   return h * 60 + m
 }
 
-/** Tarihi kullanıcı dilinde gösterir (gün adıyla). */
-export function formatDay(date: string, lang: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) {
+/**
+ * Tarih biçimi tarayıcı dilinden bağımsızdır: TR "GG.AA.YYYY", EN "DD/MM/YYYY" (gün-ay-yıl sırası her iki dilde aynı).
+ * Ay/gün adları yalnızca seçili arayüz diliyle (tr-TR / en-GB) üretilir.
+ */
+export const dateSep = (lang: string) => (lang.startsWith('en') ? '/' : '.')
+
+/** 'yyyy-MM-dd' → "21.12.2026" (TR) / "21/12/2026" (EN). `year: false` → "21.12". */
+export function formatDate(date: string, lang: string, year = true): string {
+  const [y, m, d] = date.split('-')
+  const sep = dateSep(lang)
+  return year ? `${d}${sep}${m}${sep}${y}` : `${d}${sep}${m}`
+}
+
+/** Gün adı: 'long' → "Pazartesi", 'short' → "Pzt". */
+export function weekdayName(date: string, lang: string, style: 'long' | 'short' = 'long'): string {
   const [y, m, d] = date.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString(lang.startsWith('en') ? 'en-GB' : 'tr-TR', { ...opts, timeZone: 'UTC' })
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString(lang.startsWith('en') ? 'en-GB' : 'tr-TR', { weekday: style, timeZone: 'UTC' })
+}
+
+/** "Pazartesi 21.12.2026" (style 'long') veya "Pzt 21.12.2026" ('short'). */
+export function formatDay(date: string, lang: string, style: 'long' | 'short' = 'long'): string {
+  return `${weekdayName(date, lang, style)} ${formatDate(date, lang)}`
+}
+
+/** Tarayıcının yerel saatindeki bir anı "21.12.2026 14:30" biçiminde gösterir (24 saat). */
+export function formatInstant(iso: string, lang: string): string {
+  const t = new Date(iso)
+  const date = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
+  return `${formatDate(date, lang)} ${pad(t.getHours())}:${pad(t.getMinutes())}`
+}
+
+/** "21.12.2026", "21/12/2026", "21-12-2026", "21122026", "1.2.2027" → 'yyyy-MM-dd'; geçersizse null. */
+export function parseDateText(raw: string): string | null {
+  const s = raw.trim()
+  let d: number, m: number, y: number
+  const sep = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
+  if (sep) { d = Number(sep[1]); m = Number(sep[2]); y = Number(sep[3]) }
+  else if (/^\d{8}$/.test(s)) { d = Number(s.slice(0, 2)); m = Number(s.slice(2, 4)); y = Number(s.slice(4)) }
+  else return null
+  if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1) return null
+  const t = new Date(Date.UTC(y, m - 1, d))
+  if (t.getUTCMonth() !== m - 1) return null
+  return `${y}-${pad(m)}-${pad(d)}`
 }

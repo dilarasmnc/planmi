@@ -31,6 +31,7 @@ backend/src/PlanMi.Functions       yalnızca Timer tetikleyici
 backend/tests/PlanMi.UnitTests     saf iş kuralları
 backend/tests/PlanMi.IntegrationTests  WebApplicationFactory + Testcontainers SQL Server
 frontend/src/{api,i18n,theme,components,features/*}
+e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; CI: e2e.yml)
 ```
 
 ## Mimari kurallar
@@ -59,6 +60,17 @@ frontend/src/{api,i18n,theme,components,features/*}
 - Fontlar: logo Dancing Script, diğer her yer Inter — **self-hosted** (@fontsource, harici CDN yok; onaylı).
 - Mobil uyumlu; hasta randevu akışı en fazla 4–5 adım
   (şikâyet/tedavi → hekim veya "fark etmez" → tarih/saat → bilgiler + e-posta kodu → onay).
+- **Tarih/saat biçimi tarayıcı dilinden bağımsızdır (onaylı):** saat her yerde 24 saat `SS:dd` (`TimeInput`);
+  tarih TR'de `GG.AA.YYYY`, EN'de `DD/MM/YYYY` (`DateInput` = metin alanı + açılır ay takvimi, pazartesiden başlar;
+  gösterim `features/calendar/time.ts` → `formatDate`/`formatDay`/`formatInstant`). `<input type="date|time">` kullanılmaz.
+- Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
+  "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
+- **Sıralama:** kullanıcıya 1'den gösterilir, sayı alanı yok; yukarı/aşağı ok düğmeleri (hekim, ünite, tedavi türü).
+  API: `PUT /clinic/{dentists|units|treatment-types}/order` + tüm öğelerin (pasifler dahil) id listesi; eksik/fazla/
+  tekrarlı/yabancı id → `reorder.mismatch`. Yeni öğe listenin sonuna eklenir.
+- **Randevu durum renkleri** (takvim + özet): sol kenar 4px + 1px çerçeve + arka plan tonu, blokta kısa durum yazısı
+  (onaylı hariç); onay bekliyor amber, onaylı mor, geldi yeşil, gelmedi kırmızı (ad üstü çizili), iptal gri taralı
+  (takvimde "İptalleri göster" ile). Kontrast WCAG AA: metin ≥ 6.8:1, kenar/zemin ≥ 3.8:1.
 - Dil: varsayılan **TR**, tarayıcı dilinden algılanmaz (onaylı); kullanıcı seçimi localStorage'da tutulur.
   Tüm metinler çevrilebilir; `npm run i18n:check` TR/EN anahtar eşitliğini denetler.
 
@@ -198,7 +210,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] 2. aşama: randevu motoru
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 49 entegrasyon (2.4a ve ayar ekranları dahil).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 66 birim + 51 entegrasyon (2.4a, ayar ekranları, sıralama ve özet dahil).
   - [ ] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -221,12 +233,16 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           **Ünite tarafından tedavi eşlemesi:** üniteden tedavi kaldırmak, tedaviyi hiçbir zaman "tüm üniteler"e (boş liste)
           çevirmez; "tüm üniteler" listesinden çıkarılırsa liste diğer aktif ünitelere açılır; tedavinin son ünitesi
           kaldırılamaz (`unit.treatmentNeedsUnit`). **Saat dilimi** ayarlar ekranında görünür ama yalnızca süper admin
-          düzenleme oturumunda değişir (`clinic.timeZoneSuperAdminOnly`). Açılış saatleri yalnızca tanıtım sayfası
+          düzenleme oturumunda değişir (`clinic.timeZoneSuperAdminOnly`; klinik yöneticisine salt okunur — onaylı). Açılış saatleri yalnızca tanıtım sayfası
           içindir; randevu saatleri hekim çalışma planından gelir.
           **Saat biçimi:** her yerde tarayıcı dilinden bağımsız 24 saat (HH:mm); giriş `TimeInput` bileşeniyle
           (`<input type="time">` kullanılmaz; "930" → 09:30).
           **Refresh rate limit:** oturum yenileme giriş limitinden ayrı (`RateLimits__RefreshPerMinute`, varsayılan 120/dk/IP);
           istemci token'ları yalnızca 400/401/403'te siler (429/5xx oturumu kapatmaz).
+    - [x] Özet sayfası (`GET /clinic/dashboard`): kurulum adımları bitince (yönetici) / her zaman (diğer roller)
+          bugünkü randevu, onay bekleyen (başlangıcı gelmemiş Pending), bu haftaki iptal (pazartesi–pazar, klinik saat
+          dilimi) sayıları + bugünün randevuları hekim bazında. Hekim yalnızca kendi randevularını ve sayılarını görür.
+    - [x] E2E testleri repoda (`e2e/`), CI'da `e2e.yml` (main'e push/merge + elle tetikleme).
     - [ ] 2.4c raporlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)

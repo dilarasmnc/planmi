@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api, qs } from '../../api/client'
 import type { AppointmentDetail, Language, Patient, Slot } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
+import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
@@ -199,7 +200,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
         <div className="grid-3">
           <div className="field">
             <label htmlFor="dd">{t('appointment.date')}</label>
-            <input id="dd" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput id="dd" value={date} onChange={setDate} />
           </div>
           <div className="field">
             <label htmlFor="tm">{t('appointment.time')}</label>

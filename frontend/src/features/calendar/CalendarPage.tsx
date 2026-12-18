@@ -9,7 +9,8 @@ import { ErrorAlert, Modal } from '../../components/ui'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
 import { AppointmentForm, type FormPreset } from './AppointmentForm'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
-import { addDays, DAY_NAMES, dayIndex, formatDay, hhmm, mondayOf, parseHhmm, todayIn, utcToZoned, zonedToUtc } from './time'
+import { DateInput } from '../../components/DateInput'
+import { addDays, DAY_NAMES, dayIndex, formatDate, formatDay, weekdayName, hhmm, mondayOf, parseHhmm, todayIn, utcToZoned, zonedToUtc } from './time'
 import './calendar.css'
 
 type View = 'day' | 'week'
@@ -48,6 +49,7 @@ export function CalendarPage() {
   const [form, setForm] = useState<FormPreset | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
+  const [showCancelled, setShowCancelled] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(h) }, [])
 
@@ -62,18 +64,19 @@ export function CalendarPage() {
   const columns: Column[] = view === 'day'
     ? resources.map((r) => ({ key: r.id, label: r.name, date, ...(group === 'dentist' ? { dentistId: r.id } : { unitId: r.id }) }))
     : selectedResource
-      ? days.map((d) => ({ key: d, label: formatDay(d, i18n.language, { weekday: 'short' }), sub: formatDay(d, i18n.language, { day: 'numeric', month: 'short' }),
+      ? days.map((d) => ({ key: d, label: weekdayName(d, i18n.language, 'short'), sub: formatDate(d, i18n.language, false),
           date: d, ...(group === 'dentist' ? { dentistId: selectedResource.id } : { unitId: selectedResource.id }) }))
       : []
 
   const fromIso = zonedToUtc(days[0], 0, tz).toISOString()
   const toIso = zonedToUtc(addDays(days[days.length - 1], 1), 0, tz).toISOString()
   const appointments = useQuery({
-    queryKey: ['appointments', fromIso, toIso, view === 'week' ? `${group}:${selectedResource?.id}` : 'all'],
+    queryKey: ['appointments', fromIso, toIso, view === 'week' ? `${group}:${selectedResource?.id}` : 'all', showCancelled],
     queryFn: () => api<AppointmentItem[]>(`/api/v1/clinic/appointments${qs({
       from: fromIso, to: toIso,
       dentistId: view === 'week' && group === 'dentist' ? selectedResource?.id : undefined,
       unitId: view === 'week' && group === 'unit' ? selectedResource?.id : undefined,
+      includeCancelled: showCancelled ? 'true' : undefined,
     })}`),
     enabled: !!settings && (view === 'day' || !!selectedResource),
   })
@@ -159,8 +162,8 @@ export function CalendarPage() {
         <button className="btn btn-outline btn-sm" onClick={() => setDate(today)}>{t('calendar.today')}</button>
         <button className="btn btn-outline btn-sm" onClick={() => shift(-1)} aria-label={t('common.previous')}>‹</button>
         <button className="btn btn-outline btn-sm" onClick={() => shift(1)} aria-label={t('common.next')}>›</button>
-        <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={t('appointment.date')} />
-        <strong>{view === 'day' ? formatDay(date, i18n.language) : `${formatDay(days[0], i18n.language, { day: 'numeric', month: 'short' })} – ${formatDay(days[6], i18n.language, { day: 'numeric', month: 'short', year: 'numeric' })}`}</strong>
+        <DateInput className="cal-date" value={date} onChange={setDate} aria-label={t('appointment.date')} />
+        <strong>{view === 'day' ? formatDay(date, i18n.language) : `${formatDate(days[0], i18n.language)} – ${formatDate(days[6], i18n.language)}`}</strong>
         <span className="spacer" />
         <div className="seg" role="group" aria-label={t('calendar.view')}>
           <button className={view === 'day' ? 'on' : ''} onClick={() => setView('day')}>{t('calendar.day')}</button>
@@ -244,8 +247,9 @@ export function CalendarPage() {
                           grab.current = (e.clientY - e.currentTarget.getBoundingClientRect().top) / PX_PER_MIN
                         }}
                         onClick={(e) => { e.stopPropagation(); setOpenId(a.id) }}
-                        title={`${hhmm(start.minutes)}–${hhmm(endMin)} ${a.patientName} · ${loc(a.treatmentName)}${a.isOutsideWorkingHours ? ` · ${t('calendar.outsideHours')}` : ''}`}>
+                        title={`${hhmm(start.minutes)}–${hhmm(endMin)} ${a.patientName} · ${loc(a.treatmentName)} · ${t(`appointment.status.${a.status}`)}${a.isOutsideWorkingHours ? ` · ${t('calendar.outsideHours')}` : ''}`}>
                         <span className="appt-time">{hhmm(start.minutes)}–{hhmm(endMin)}</span>
+                        {a.status !== 'Confirmed' && <span className="appt-status">{t(`appointment.statusShort.${a.status}`)}</span>}
                         {a.isOutsideWorkingHours && <span className="appt-flag" aria-label={t('calendar.outsideHours')}>⏱ {t('calendar.outsideHoursShort')}</span>}
                         {a.isEmergency && <span className="appt-flag appt-flag-emg">{t('appointment.emergency')}</span>}
                         <span className="appt-name">{a.patientName}</span>
@@ -262,11 +266,12 @@ export function CalendarPage() {
       )}
 
       <div className="row cal-legend hint">
-        {(['Pending', 'Confirmed', 'Completed', 'NoShow'] as const).map((s) => <span key={s}><i className={`dot status-${s}`} /> {t(`appointment.status.${s}`)}</span>)}
+        {(['Pending', 'Confirmed', 'Completed', 'NoShow', ...(showCancelled ? ['Cancelled' as const] : [])] as const).map((s) => <span key={s}><i className={`dot status-${s}`} /> {t(`appointment.status.${s}`)}</span>)}
         <span><i className="dot dot-outside" /> {t('calendar.outsideHours')}</span>
         <span><i className="dot dot-break" /> {t('calendar.break')}</span>
         <span><i className="dot dot-leave" /> {t('calendar.leave')}</span>
         <span><i className="dot dot-holiday" /> {t('calendar.holiday')}</span>
+        <label className="cal-toggle"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> {t('calendar.showCancelled')}</label>
         {!readOnly && <span>{t('calendar.dragHint')}</span>}
       </div>
 

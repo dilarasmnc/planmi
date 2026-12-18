@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { AppointmentDetail, AppointmentStatus, Series } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
+import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, Modal } from '../../components/ui'
 import { useDateTime } from '../../components/hooks'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
 import type { FormPreset } from './AppointmentForm'
-import { formatDay, hhmm, parseHhmm, utcToZoned, zonedToUtc } from './time'
+import { formatDate, formatDay, hhmm, parseHhmm, utcToZoned, zonedToUtc } from './time'
 
 /**
  * Randevu ayrıntısı: durum işlemleri, taşıma (sürükle-bırakın dokunmatik/klavye alternatifi), notlar,
@@ -151,7 +152,7 @@ export function AppointmentDetailModal({ id, isFrontDesk, onClose, onBookSession
           <div className="card inset">
             <div className="grid-3">
               <div className="field"><label htmlFor="md">{t('appointment.date')}</label>
-                <input id="md" type="date" value={move.date} onChange={(e) => setMove({ ...move, date: e.target.value })} /></div>
+                <DateInput id="md" value={move.date} onChange={(v) => setMove({ ...move, date: v })} /></div>
               <div className="field"><label htmlFor="mt">{t('appointment.time')}</label>
                 <TimeInput id="mt" value={move.time} onChange={(v) => setMove({ ...move, time: v })} /></div>
               <div className="field"><label htmlFor="mdn">{t('appointment.dentist')}</label>
@@ -188,7 +189,7 @@ export function AppointmentDetailModal({ id, isFrontDesk, onClose, onBookSession
                   <span>{t('calendar.session', { no: x.sessionNo, count: s.sessions.length })} · </span>
                   {x.appointmentId
                     ? <span>{fmt(x.appointmentStartUtc)} <span className={`badge status-${x.appointmentStatus}`}>{t(`appointment.status.${x.appointmentStatus}`)}</span></span>
-                    : <span className="muted">{t('series.planned', { date: formatDay(x.plannedDate, i18n.language, { day: 'numeric', month: 'long', year: 'numeric' }) })}{' '}
+                    : <span className="muted">{t('series.planned', { date: formatDate(x.plannedDate, i18n.language) })}{' '}
                       {s.status === 'Active' && !readOnly && (
                         <button className="btn-link" onClick={() => onBookSession({
                           date: x.plannedDate, dentistId: s.dentistId, treatmentTypeId: s.treatmentTypeId,

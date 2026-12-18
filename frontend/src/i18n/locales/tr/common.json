@@ -28,7 +28,12 @@
     "saved": "Kaydedildi.",
     "minutesShort": "dk",
     "select": "Seçin…",
-    "timePlaceholder": "SS:dd"
+    "timePlaceholder": "SS:dd",
+    "datePlaceholder": "GG.AA.YYYY",
+    "openCalendar": "Takvimi aç",
+    "prevMonth": "Önceki ay",
+    "nextMonth": "Sonraki ay",
+    "today": "Bugün"
   },
   "languages": {
     "Tr": "Türkçe",
@@ -150,9 +155,22 @@
   },
   "dashboard": {
     "title": "Özet",
-    "comingSoon": "Takvim, randevular ve raporlar bir sonraki aşamada (randevu motoru) bu ekrana eklenecek.",
     "noTreatmentsTitle": "Tedavi türü seçilmemiş hekim var",
-    "noTreatmentsBody": "Şu hekimlere hiçbir randevu atanamaz, çünkü yapabilecekleri tedavi türleri seçilmemiş: {{names}}. Hekim ayarlarından tedavi türlerini seçin."
+    "noTreatmentsBody": "Şu hekimlere hiçbir randevu atanamaz, çünkü yapabilecekleri tedavi türleri seçilmemiş: {{names}}. Hekim ayarlarından tedavi türlerini seçin.",
+    "today": "Bugünün randevuları",
+    "todayOwn": "Bugünkü randevularınız",
+    "openCalendar": "Takvimi aç",
+    "noAppointments": "Bugün için randevu yok.",
+    "count_one": "{{count}} randevu",
+    "count_other": "{{count}} randevu",
+    "stats": {
+      "today": "Bugünkü randevu",
+      "todayOwn": "Bugünkü randevunuz",
+      "pending": "Onay bekleyen",
+      "pendingOwn": "Onay bekleyen",
+      "weekCancelled": "Bu haftaki iptal",
+      "weekCancelledOwn": "Bu haftaki iptal"
+    }
   },
   "errors": {
     "common": {
@@ -274,6 +292,9 @@
       "patientMismatch": "Seans randevusu serinin hastasına verilmeli.",
       "notMultiSession": "Bu tedavi türü çok seanslı değil.",
       "appointmentAlreadyInSeries": "Bu randevu zaten bir tedavi serisine bağlı."
+    },
+    "reorder": {
+      "mismatch": "Liste başka bir oturumda değişmiş; sayfa yenilendi, tekrar deneyin."
     }
   },
   "warnings": {
@@ -301,7 +322,8 @@
     "outsideHoursTitle": "Mesai dışı randevu",
     "outsideHoursQuestion": "{{name}} randevusu için seçilen saat ({{when}}) hekimin mesaisi veya molası dışında. Yine de kaydetmek istiyor musunuz?",
     "leave": "İzinli",
-    "holiday": "Tatil"
+    "holiday": "Tatil",
+    "showCancelled": "İptalleri göster"
   },
   "appointment": {
     "newTitle": "Yeni randevu",
@@ -370,6 +392,13 @@
       "Rescheduled": "Taşındı",
       "StatusChanged": "Durum değişti",
       "Updated": "Güncellendi"
+    },
+    "statusShort": {
+      "Pending": "Bekliyor",
+      "Confirmed": "Onaylı",
+      "Completed": "Geldi",
+      "NoShow": "Gelmedi",
+      "Cancelled": "İptal"
     }
   },
   "series": {
@@ -570,5 +599,12 @@
     "units": "Üniteleri ve yapılabilen tedavileri belirleyin",
     "schedule": "Hekimlerin çalışma saatlerini girin",
     "go": "Git"
+  },
+  "order": {
+    "position": "Sıra {{n}}",
+    "up": "{{name}} yukarı taşı",
+    "down": "{{name}} aşağı taşı",
+    "upShort": "Yukarı taşı",
+    "downShort": "Aşağı taşı"
   }
 }

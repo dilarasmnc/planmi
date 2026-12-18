@@ -39,6 +39,14 @@ public sealed record AppointmentListItem(
     AppointmentStatus Status, AppointmentSource Source, bool IsEmergency, bool IsOutsideWorkingHours, Guid Version,
     Guid? SeriesId, int? SessionNo, int? SessionCount);
 
+/// <summary>
+/// Özet sayfası: klinik saat dilimindeki bugün. <c>PendingCount</c> = başlangıcı gelmemiş "onay bekliyor" randevular;
+/// <c>WeekCancelledCount</c> = bu hafta (pazartesi–pazar) için planlanmışken iptal edilen randevular.
+/// Hekim yalnızca kendi randevularını görür (sayılar dahil).
+/// </summary>
+public sealed record DashboardDto(DateOnly Today, int TodayCount, int PendingCount, int WeekCancelledCount,
+    IReadOnlyList<AppointmentListItem> TodayAppointments);
+
 public sealed record AppointmentNoteDto(Guid Id, Guid AuthorUserId, string AuthorName, string Body, DateTime CreatedAtUtc);
 
 public sealed record AppointmentHistoryDto(
@@ -86,6 +94,25 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         if (unitId is { } u) q = q.Where(a => a.UnitId == u);
         if (!includeCancelled) q = q.Where(a => a.Status != AppointmentStatus.Cancelled);
         return await q.AsNoTracking().OrderBy(a => a.StartUtc).Select(ListProjection).ToListAsync(ct);
+    }
+
+    public async Task<DashboardDto> DashboardAsync(CancellationToken ct)
+    {
+        var q = (await ScopedAsync(ct)).AsNoTracking();
+        var tz = AvailabilityService.TimeZoneFor(await availability.LoadClinicAsync(ct));
+        var now = clock.UtcNow;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, tz));
+        var dayStart = SlotEngine.LocalToUtc(today, TimeOnly.MinValue, tz);
+        var dayEnd = SlotEngine.LocalToUtc(today.AddDays(1), TimeOnly.MinValue, tz);
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var weekStart = SlotEngine.LocalToUtc(monday, TimeOnly.MinValue, tz);
+        var weekEnd = SlotEngine.LocalToUtc(monday.AddDays(7), TimeOnly.MinValue, tz);
+
+        var todayList = await q.Where(a => a.StartUtc >= dayStart && a.StartUtc < dayEnd && a.Status != AppointmentStatus.Cancelled)
+            .OrderBy(a => a.StartUtc).Select(ListProjection).ToListAsync(ct);
+        var pending = await q.CountAsync(a => a.Status == AppointmentStatus.Pending && a.StartUtc >= now, ct);
+        var cancelled = await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled && a.StartUtc >= weekStart && a.StartUtc < weekEnd, ct);
+        return new DashboardDto(today, todayList.Count, pending, cancelled, todayList);
     }
 
     public async Task<AppointmentDetail> GetAsync(Guid id, CancellationToken ct)

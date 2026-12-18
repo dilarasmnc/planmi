@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PlanMi.Api.Auth;
 using PlanMi.Application.Clinics;
+using PlanMi.Application.Common;
 
 namespace PlanMi.Api.Controllers;
 
@@ -27,6 +28,7 @@ public sealed class ClinicResourcesController(
     public Task<IReadOnlyList<TreatmentTypeDto>> ListTreatments([FromQuery] bool includeInactive = false, CancellationToken ct = default) => treatments.ListAsync(includeInactive, ct);
     [HttpPost("treatment-types")] public Task<TreatmentTypeDto> CreateTreatment(SaveTreatmentTypeRequest r, CancellationToken ct) => treatments.CreateAsync(r, ct);
     [HttpPut("treatment-types/{id:guid}")] public Task<TreatmentTypeDto> UpdateTreatment(Guid id, SaveTreatmentTypeRequest r, CancellationToken ct) => treatments.UpdateAsync(id, r, ct);
+    [HttpPut("treatment-types/order")] public Task<IReadOnlyList<TreatmentTypeDto>> ReorderTreatments(ReorderRequest r, CancellationToken ct) => treatments.ReorderAsync(r, ct);
     [HttpDelete("treatment-types/{id:guid}")]
     public async Task<IActionResult> DeleteTreatment(Guid id, CancellationToken ct) { await treatments.DeactivateAsync(id, ct); return NoContent(); }
 
@@ -35,6 +37,7 @@ public sealed class ClinicResourcesController(
     public Task<IReadOnlyList<UnitDto>> ListUnits([FromQuery] bool includeInactive = false, CancellationToken ct = default) => units.ListAsync(includeInactive, ct);
     [HttpPost("units")] public Task<UnitDto> CreateUnit(SaveUnitRequest r, CancellationToken ct) => units.CreateAsync(r, ct);
     [HttpPut("units/{id:guid}")] public Task<UnitDto> UpdateUnit(Guid id, SaveUnitRequest r, CancellationToken ct) => units.UpdateAsync(id, r, ct);
+    [HttpPut("units/order")] public Task<IReadOnlyList<UnitDto>> ReorderUnits(ReorderRequest r, CancellationToken ct) => units.ReorderAsync(r, ct);
     [HttpDelete("units/{id:guid}")]
     public async Task<IActionResult> DeleteUnit(Guid id, CancellationToken ct) { await units.DeactivateAsync(id, ct); return NoContent(); }
 
@@ -44,6 +47,7 @@ public sealed class ClinicResourcesController(
     [HttpGet("dentists/{id:guid}")] public Task<DentistDto> GetDentist(Guid id, CancellationToken ct) => dentists.GetAsync(id, ct);
     [HttpPost("dentists")] public Task<DentistDto> CreateDentist(SaveDentistRequest r, CancellationToken ct) => dentists.CreateAsync(r, ct);
     [HttpPut("dentists/{id:guid}")] public Task<DentistDto> UpdateDentist(Guid id, SaveDentistRequest r, CancellationToken ct) => dentists.UpdateAsync(id, r, ct);
+    [HttpPut("dentists/order")] public Task<IReadOnlyList<DentistDto>> ReorderDentists(ReorderRequest r, CancellationToken ct) => dentists.ReorderAsync(r, ct);
     [HttpDelete("dentists/{id:guid}")]
     public async Task<IActionResult> DeleteDentist(Guid id, CancellationToken ct) { await dentists.DeactivateAsync(id, ct); return NoContent(); }
 

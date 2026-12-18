@@ -1,28 +1,50 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../api/client'
-import type { DentistSummary } from '../../api/types'
-import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { Link } from 'react-router-dom'
-import { useClinicData } from '../calendar/data'
+import { api } from '../../api/client'
+import type { AppointmentItem, Dentist } from '../../api/types'
+import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { ErrorAlert } from '../../components/ui'
+import { useClinicData, useLocalized } from '../calendar/data'
+import { formatDay, hhmm, utcToZoned } from '../calendar/time'
+import '../calendar/calendar.css'
 import './settings.css'
 
+interface Dashboard {
+  today: string; todayCount: number; pendingCount: number; weekCancelledCount: number; todayAppointments: AppointmentItem[]
+}
+
 export function DashboardPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { user, viewSession } = useAuth()
   const { isClinicAdmin } = useClinicAccess()
+  const isDentist = !viewSession && user?.role === 'Dentist'
   // Tedavi listesi boş olan aktif hekimlere randevu atanamaz → yöneticiye uyarı.
   const { data: dentists } = useQuery({
     queryKey: ['dentists'],
-    queryFn: () => api<DentistSummary[]>('/api/v1/clinic/dentists'),
-    enabled: isClinicAdmin,
+    queryFn: () => api<Dentist[]>('/api/v1/clinic/dentists'),
+    enabled: !!viewSession || user?.role !== 'SuperAdmin',
   })
   const withoutTreatments = (dentists ?? []).filter((d) => d.isActive && d.hasNoTreatmentTypes)
+  const steps = useSetupSteps(isClinicAdmin)
+  const setupPending = isClinicAdmin && (steps === null || steps.some((x) => !x.done))
+  const dash = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api<Dashboard>('/api/v1/clinic/dashboard'),
+    enabled: !setupPending,
+    refetchInterval: 60_000,
+  })
 
   return (
     <div className="stack">
-      <h1>{t('auth.welcome', { name: user?.fullName })}</h1>
-      {withoutTreatments.length > 0 && (
+      <div>
+        <h1 style={{ marginBottom: '.15rem' }}>{t('auth.welcome', { name: user?.fullName })}</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          {dash.data && <>{formatDay(dash.data.today, i18n.language)} · </>}
+          {viewSession?.clinicName ?? user?.clinicName} · {t(`roles.${user?.role}`)}
+        </p>
+      </div>
+      {isClinicAdmin && withoutTreatments.length > 0 && (
         <div className="alert alert-warning" role="status">
           <strong>{t('dashboard.noTreatmentsTitle')}</strong>
           <p style={{ margin: '.25rem 0 0' }}>
@@ -30,31 +52,93 @@ export function DashboardPage() {
           </p>
         </div>
       )}
-      {isClinicAdmin && <SetupSteps />}
-      <div className="card">
-        <p><span className="badge badge-info">{t(`roles.${user?.role}`)}</span>{' '}
-          {viewSession?.clinicName ?? user?.clinicName}</p>
-        <p className="muted" style={{ marginBottom: 0 }}>{t('dashboard.comingSoon')}</p>
-      </div>
+      {setupPending && steps && <SetupSteps steps={steps} />}
+      <ErrorAlert error={dash.error} />
+      {dash.data && <TodayOverview data={dash.data} own={isDentist} dentists={dentists ?? []} />}
     </div>
   )
 }
 
-/** Yeni klinik için kurulum adımları; hepsi tamamlanınca gizlenir. */
-function SetupSteps() {
+function TodayOverview({ data, own, dentists }: { data: Dashboard; own: boolean; dentists: Dentist[] }) {
   const { t } = useTranslation()
+  const loc = useLocalized()
+  const { settings } = useClinicData()
+  const tz = settings?.timeZoneId ?? 'Europe/Istanbul'
+  const cal = `/panel/calendar?date=${data.today}`
+  // Hekim bazında gruplama; sıra hekim listesindeki sırayla aynı.
+  const groups = dentists
+    .map((d) => ({ dentist: d, items: data.todayAppointments.filter((a) => a.dentistId === d.id) }))
+    .filter((g) => g.items.length > 0)
+  const tiles = [
+    { key: 'today', value: data.todayCount, to: cal },
+    { key: 'pending', value: data.pendingCount, to: cal, attention: data.pendingCount > 0 },
+    { key: 'weekCancelled', value: data.weekCancelledCount, to: cal },
+  ]
+
+  return (
+    <>
+      <div className="stat-row">
+        {tiles.map((x) => (
+          <Link key={x.key} to={x.to} className={`card stat-tile${x.attention ? ' is-attention' : ''}`} data-stat={x.key}>
+            <span className="stat-label">{t(`dashboard.stats.${x.key}${own ? 'Own' : ''}`)}</span>
+            <span className="stat-value">{x.value}</span>
+          </Link>
+        ))}
+      </div>
+      <section className="card" aria-labelledby="today-title">
+        <div className="row">
+          <h2 id="today-title" className="sched-h2">{t(own ? 'dashboard.todayOwn' : 'dashboard.today')}</h2>
+          <span className="spacer" />
+          <Link to={cal} className="btn btn-outline btn-sm">{t('dashboard.openCalendar')}</Link>
+        </div>
+        {groups.length === 0 && <p className="muted" style={{ margin: '.5rem 0 0' }}>{t('dashboard.noAppointments')}</p>}
+        <div className="today-groups">
+          {groups.map((g) => (
+            <div key={g.dentist.id} className="today-group" data-dentist={g.dentist.fullName}>
+              {!own && <h3 className="today-dentist">{g.dentist.title ? `${g.dentist.title} ` : ''}{g.dentist.fullName}
+                <span className="hint"> · {t('dashboard.count', { count: g.items.length })}</span></h3>}
+              <ul className="today-list">
+                {g.items.map((a) => {
+                  const s = utcToZoned(a.startUtc, tz)
+                  const e = utcToZoned(a.endUtc, tz)
+                  return (
+                    <li key={a.id} className={`today-item status-${a.status}`}>
+                      <span className="today-time">{hhmm(s.minutes)}–{hhmm(e.minutes)}</span>
+                      <span className="today-who"><strong>{a.patientName}</strong><span className="hint">{loc(a.treatmentName)}</span></span>
+                      <span className={`badge status-${a.status}`}>{t(`appointment.status.${a.status}`)}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  )
+}
+
+interface Step { key: string; to: string; done: boolean }
+
+/** Yeni klinik için kurulum adımları (yalnızca yönetici). Veri yüklenene kadar null. */
+function useSetupSteps(enabled: boolean): Step[] | null {
   const { settings, dentists, units, scheduleByDentist, isLoading } = useClinicData()
+  if (!enabled) return []
   if (isLoading || !settings) return null
   const active = dentists.filter((d) => d.isActive)
-  const steps = [
+  return [
     { key: 'settings', to: '/panel/settings', done: !!settings.phone && !!settings.address },
     { key: 'dentists', to: '/panel/dentists', done: active.length > 0 },
     { key: 'units', to: '/panel/units', done: units.some((u) => u.isActive) },
     { key: 'schedule', to: '/panel/schedule', done: active.some((d) => scheduleByDentist.get(d.id)?.days.some((x) => x.working.length > 0)) },
   ]
-  if (steps.every((x) => x.done)) return null
+}
+
+/** Yeni klinik için kurulum adımları; hepsi tamamlanınca gizlenir, yerine bugünün özeti gelir. */
+function SetupSteps({ steps }: { steps: Step[] }) {
+  const { t } = useTranslation()
   return (
-    <section className="card" aria-labelledby="setup-title">
+    <section className="card setup-card" aria-labelledby="setup-title">
       <h2 id="setup-title" className="sched-h2">{t('setup.title')}</h2>
       <p className="hint" style={{ marginBottom: 0 }}>{t('setup.hint')}</p>
       <ol className="setup-steps">

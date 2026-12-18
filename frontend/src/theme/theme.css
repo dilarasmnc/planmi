@@ -102,3 +102,49 @@ table.table { width: 100%; border-collapse: collapse; }
 .time-input { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .sched-range .time-input { width: 4.6em; text-align: center; }
 .time-input.is-invalid, .field .time-input.is-invalid { border-color: var(--pm-danger) !important; box-shadow: 0 0 0 3px rgba(192,57,43,.15); }
+
+/* Onay kutuları ve radio'lar marka renginde */
+input[type='checkbox'], input[type='radio'] { accent-color: var(--pm-cta); }
+
+/* Tarayıcı dilinden bağımsız tarih alanı (DateInput): TR GG.AA.YYYY, EN DD/MM/YYYY */
+.date-input { position: relative; display: flex; align-items: stretch; width: 100%; }
+.date-input .date-text { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.date-btn {
+  border: 1px solid var(--pm-border); border-left: 0; background: #fff; color: var(--pm-cta);
+  border-radius: 0 10px 10px 0; padding: 0 .6rem; cursor: pointer; display: grid; place-items: center;
+}
+.date-btn:hover:not(:disabled) { background: var(--pm-bg); }
+.date-btn:disabled { color: var(--pm-muted); cursor: default; }
+.date-text.is-invalid { border-color: var(--pm-danger) !important; box-shadow: 0 0 0 3px rgba(192,57,43,.15); }
+.date-pop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; background: #fff; border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius); box-shadow: 0 8px 28px rgba(42,42,56,.16); padding: .6rem; width: 17.5rem;
+}
+.date-pop-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
+.date-pop-head strong { font-size: .92rem; }
+.date-nav { background: none; border: 0; border-radius: 8px; padding: .2rem .6rem; font: inherit; font-size: 1.1rem; color: var(--pm-cta); cursor: pointer; }
+.date-nav:hover:not(:disabled) { background: var(--pm-bg); }
+.date-nav:disabled { color: var(--pm-muted); cursor: default; }
+.date-pop-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.date-pop-wd { font-size: .7rem; color: var(--pm-muted); text-align: center; padding: .15rem 0; text-transform: capitalize; }
+.date-pop-day { border: 0; background: none; border-radius: 8px; padding: .38rem 0; font: inherit; font-size: .85rem; cursor: pointer; color: var(--pm-text); font-variant-numeric: tabular-nums; }
+.date-pop-day:hover:not(:disabled) { background: var(--pm-bg); }
+.date-pop-day.out { color: #9a9aac; }
+.date-pop-day.today { box-shadow: inset 0 0 0 1.5px var(--pm-primary); }
+.date-pop-day.sel { background: var(--pm-cta); color: #fff; }
+.date-pop-day:disabled { color: #c9c9d4; cursor: default; }
+.date-pop-foot { display: flex; justify-content: flex-end; margin-top: .3rem; }
+.date-pop-foot .date-nav { font-size: .85rem; }
+.cal-toolbar .date-input { width: auto; }
+.cal-toolbar .date-text { width: 8.2em; }
+
+/* Sıralama: 1'den başlayan sıra numarası + yukarı/aşağı ok düğmeleri (OrderControls) */
+.order-ctl { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
+.order-no { min-width: 1.6em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pm-muted); }
+.order-btn {
+  width: 28px; height: 28px; display: inline-grid; place-items: center; border: 1px solid var(--pm-border);
+  border-radius: 8px; background: #fff; color: var(--pm-cta); cursor: pointer; padding: 0;
+}
+.order-btn:hover:not(:disabled) { border-color: var(--pm-primary); background: var(--pm-bg); }
+.order-btn:disabled { color: #c9c9d4; cursor: default; }
+th.order-col, td.order-col { width: 1%; }

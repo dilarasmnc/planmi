@@ -180,6 +180,55 @@ public class ClinicResourcesTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Reorder_sets_positions_for_all_items_and_rejects_partial_lists()
+    {
+        var (_, email, pw) = await _api.CreateClinicWithAdmin();
+        var admin = await _api.As(email, pw);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 2", isActive = true, displayOrder = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 3", isActive = false, displayOrder = 2 })).StatusCode);
+        async Task<List<(Guid Id, string Name, int Order)>> Units() =>
+            (await (await admin.GetAsync("/api/v1/clinic/units?includeInactive=true")).ReadAs<JsonElement>()).EnumerateArray()
+            .Select(u => (u.GetProperty("id").GetGuid(), u.GetProperty("name").GetString()!, u.GetProperty("displayOrder").GetInt32())).ToList();
+        var units = await Units();
+        Assert.Equal(["Ünite 1", "Ünite 2", "Ünite 3"], units.Select(u => u.Name));
+
+        // Pasif ünite dahil tüm liste gönderilir; sıra 0'dan yazılır.
+        var res = await admin.PutJson("/api/v1/clinic/units/order", new { ids = new[] { units[2].Id, units[0].Id, units[1].Id } });
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Equal([("Ünite 3", 0), ("Ünite 1", 1), ("Ünite 2", 2)], (await Units()).Select(u => (u.Name, u.Order)));
+
+        // Eksik, tekrarlı veya yabancı id → reorder.mismatch; sıra değişmez.
+        foreach (var ids in new[] { new[] { units[0].Id, units[1].Id }, new[] { units[0].Id, units[0].Id, units[1].Id },
+                     new[] { units[0].Id, units[1].Id, Guid.NewGuid() } })
+            Assert.Equal("reorder.mismatch", await (await admin.PutJson("/api/v1/clinic/units/order", new { ids })).ErrorCode());
+        Assert.Equal(["Ünite 3", "Ünite 1", "Ünite 2"], (await Units()).Select(u => u.Name));
+
+        // Başka kliniğin öğesi görünmez → mismatch; tedavi türleri ve hekimler de aynı uç noktayla sıralanır.
+        var (_, email2, pw2) = await _api.CreateClinicWithAdmin();
+        var other = await _api.As(email2, pw2);
+        var otherUnit = (await (await other.GetAsync("/api/v1/clinic/units")).ReadAs<JsonElement>())[0].GetProperty("id").GetGuid();
+        Assert.Equal("reorder.mismatch", await (await admin.PutJson("/api/v1/clinic/units/order",
+            new { ids = new[] { units[0].Id, units[1].Id, otherUnit } })).ErrorCode());
+
+        var tts = (await (await admin.GetAsync("/api/v1/clinic/treatment-types?includeInactive=true")).ReadAs<JsonElement>())
+            .EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).ToList();
+        tts.Reverse();
+        var reordered = await (await admin.PutJson("/api/v1/clinic/treatment-types/order", new { ids = tts })).ReadAs<JsonElement>();
+        Assert.Equal(tts, reordered.EnumerateArray().Select(x => x.GetProperty("id").GetGuid()));
+
+        var d1 = (await (await admin.PostJson("/api/v1/clinic/dentists", DentistBody("Dt. Bir"))).ReadAs<JsonElement>()).GetProperty("id").GetGuid();
+        var d2 = (await (await admin.PostJson("/api/v1/clinic/dentists", DentistBody("Dt. İki"))).ReadAs<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await admin.PutJson("/api/v1/clinic/dentists/order", new { ids = new[] { d2, d1 } })).StatusCode);
+        var dentists = await (await admin.GetAsync("/api/v1/clinic/dentists")).ReadAs<JsonElement>();
+        Assert.Equal([d2, d1], dentists.EnumerateArray().Select(x => x.GetProperty("id").GetGuid()));
+
+        // Yalnızca yönetici sıralar.
+        var staff = await _api.CreateStaff(admin, "Receptionist");
+        var receptionist = await _api.As(staff.Email, staff.Password);
+        Assert.Equal(HttpStatusCode.Forbidden, (await receptionist.PutJson("/api/v1/clinic/dentists/order", new { ids = new[] { d1, d2 } })).StatusCode);
+    }
+
+    [Fact]
     public async Task Unit_treatment_mapping_from_unit_side_keeps_every_treatment_bookable()
     {
         var (_, email, pw) = await _api.CreateClinicWithAdmin();

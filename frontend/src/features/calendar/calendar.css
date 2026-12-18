@@ -1,6 +1,6 @@
 /* ---- Takvim ---- */
 .cal-toolbar { gap: .5rem; }
-.cal-toolbar input[type='date'], .cal-toolbar select { width: auto; }
+.cal-toolbar select { width: auto; }
 .seg { display: inline-flex; border: 1px solid var(--pm-border); border-radius: 999px; overflow: hidden; }
 .seg button { background: #fff; border: 0; padding: .35rem .8rem; cursor: pointer; font: inherit; font-size: .85rem; color: var(--pm-text); }
 .seg button.on { background: var(--pm-cta); color: #fff; }
@@ -32,36 +32,45 @@
 .cal-line { height: 0; border-top: 1px solid #eceaf6; pointer-events: none; }
 .cal-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--pm-danger); z-index: 2; pointer-events: none; }
 
-.appt { position: absolute; left: 3px; right: 3px; z-index: 1; text-align: left; border: 1px solid transparent; border-left: 4px solid var(--pm-primary);
-  border-radius: 8px; background: #EEEAFD; color: var(--pm-text); padding: .2rem .4rem; overflow: hidden; cursor: pointer; font: inherit; font-size: .78rem; line-height: 1.25;
-  display: flex; flex-direction: column; gap: 1px; }
+/*
+ * Randevu blokları: durum hem sol kenarda (4px, koyu ton) hem 1px çerçevede hem de arka plan tonunda ayırt edilir;
+ * ayrıca bloğun içinde durum yazısı (onaylı hariç) ve title/aria-label'da durum vardır (yalnız renge dayanmaz).
+ * Kontrast (WCAG AA, scratch ölçümü): ad metni ≥ 11:1, alt metin ≥ 6.8:1, kenar/arka plan ≥ 3.8:1, kenar/beyaz ≥ 4.4:1.
+ */
+.appt { position: absolute; left: 3px; right: 3px; z-index: 1; text-align: left; border: 1px solid var(--st, var(--pm-cta)); border-left: 4px solid var(--st, var(--pm-cta));
+  border-radius: 8px; background: var(--st-bg, #E6E1FF); color: var(--pm-text); padding: .2rem .4rem; overflow: hidden; cursor: pointer; font: inherit; font-size: .78rem; line-height: 1.25;
+  display: flex; flex-direction: column; gap: 1px; box-shadow: 0 1px 3px rgba(42, 42, 56, .14); }
+.appt:hover { box-shadow: 0 2px 8px rgba(42, 42, 56, .22); }
 .appt[draggable='true'] { cursor: grab; }
 .appt:focus-visible { outline: 2px solid var(--pm-cta); outline-offset: 1px; }
 .appt-time { font-weight: 600; font-size: .72rem; }
 .appt-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appt-sub { color: var(--pm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appt-flag { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: #FFE2C7; color: #8a4300; }
+.appt-sub { color: #4A4A5E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appt-status { align-self: flex-start; font-size: .66rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: #fff; color: var(--st-ink, var(--pm-cta)); border: 1px solid var(--st); }
+.appt.is-compact .appt-status { order: 2; align-self: auto; font-size: .62rem; line-height: 1.3; }
+.appt-flag { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: var(--pm-secondary); color: #7a3d00; }
 .appt-flag-emg { background: var(--pm-danger-bg); color: var(--pm-danger); }
 
-.status-Pending { border-left-color: #E0A100; background: #FFF6DD; }
-.status-Confirmed { border-left-color: var(--pm-cta); }
-.status-Completed { border-left-color: var(--pm-success); background: var(--pm-success-bg); }
-.status-NoShow { border-left-color: var(--pm-danger); background: #F6EDEC; opacity: .85; }
-.status-Cancelled { border-left-color: #999; background: #eee; }
+/* Durum renkleri: --st = kenar, --st-bg = arka plan tonu, --st-ink = durum yazısı */
+.status-Confirmed { --st: #5B4FD1; --st-bg: #E6E1FF; --st-ink: #4A3FBF; }
+.status-Pending   { --st: #A86B00; --st-bg: #FFEFC2; --st-ink: #7A4E00; }
+.status-Completed { --st: #1E7F4F; --st-bg: #D9F2E3; --st-ink: #17663F; }
+.status-NoShow    { --st: #B03A2E; --st-bg: #FBDEDA; --st-ink: #962F25; }
+.status-Cancelled { --st: #6B6B80; --st-bg: #EEEEF3; --st-ink: #4A4A5E; }
+.appt.status-Cancelled { z-index: 0; background: repeating-linear-gradient(-45deg, #F3F3F7, #F3F3F7 6px, #E6E6EE 6px, #E6E6EE 8px); box-shadow: none; }
+.appt.status-Cancelled .appt-name { text-decoration: line-through; }
+.appt.status-NoShow .appt-name { text-decoration: line-through; text-decoration-thickness: 1px; }
 /* Mesai dışı: kesik turuncu çerçeve + etiket (renk körlüğüne karşı yalnız renge dayanmaz) */
-.appt.is-outside { border: 2px dashed #E07A1F; border-left-width: 4px; }
-.appt.is-emergency { box-shadow: inset 0 0 0 1px var(--pm-danger); }
+.appt.is-outside { border: 2px dashed #C75F00; border-left: 4px solid var(--st, var(--pm-cta)); }
+.appt.is-emergency { box-shadow: inset 0 0 0 1px var(--pm-danger), 0 1px 3px rgba(42, 42, 56, .14); }
 
-.badge.status-Pending, .badge.status-Confirmed, .badge.status-Completed, .badge.status-NoShow, .badge.status-Cancelled { border-left: 0; }
-.badge.status-Confirmed { background: #EEEAFD; color: var(--pm-cta); }
-.badge.status-Pending { color: #8a6200; }
-.badge.status-Completed { color: var(--pm-success); }
-.badge.status-NoShow { color: var(--pm-danger); }
-.badge-outside { background: #FFE2C7; color: #8a4300; }
+.badge.status-Pending, .badge.status-Confirmed, .badge.status-Completed, .badge.status-NoShow, .badge.status-Cancelled { background: var(--st-bg); color: var(--st-ink); }
+.badge-outside { background: var(--pm-secondary); color: #7a3d00; }
 
 .cal-legend { gap: 1rem; font-size: .8rem; }
 .dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -1px; border-left: 4px solid; }
-.dot-outside { border: 2px dashed #E07A1F; }
+.dot[class*='status-'] { background: var(--st-bg); border: 1px solid var(--st); border-left: 4px solid var(--st); }
+.dot-outside { border: 2px dashed #C75F00; }
 .dot-leave { background: #FFE4D1; border: 1px solid #F2B48C; }
 .dot-holiday { background: #DEDBEA; border: 1px solid #A9A4C4; }
 .dot-break { background: repeating-linear-gradient(45deg, #f4f2fb, #f4f2fb 3px, #d9d3f5 3px, #d9d3f5 6px); border: 0; }
@@ -100,8 +109,9 @@
 .field input:focus, .field select:focus, .field textarea:focus, .note-input:focus { border-color: var(--pm-primary); outline: none; box-shadow: 0 0 0 3px rgba(140,124,240,.2); }
 
 /* Kısa randevu (≈45 dk altı): saat + ad tek satırda, işaret sağda */
-.appt.is-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; row-gap: 0; padding-top: .1rem; }
+.appt.is-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; row-gap: 0; padding-top: 1px; padding-bottom: 0; line-height: 1.15; font-size: .74rem; }
 .appt.is-compact .appt-name { order: 1; flex: 1; min-width: 0; }
 .appt.is-compact .appt-flag { order: 2; }
 .appt.is-compact .appt-sub { order: 3; width: 100%; }
 .select-sm { width: auto; border: 1px solid var(--pm-border); border-radius: 8px; padding: .3rem .5rem; font: inherit; font-size: .9rem; background: #fff; color: var(--pm-text); }
+.cal-toggle { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }

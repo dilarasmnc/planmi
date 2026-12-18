@@ -50,6 +50,15 @@ public sealed class DentistService(IAppDbContext db, ClinicAccess access, IFileS
         return ToDto(d);
     }
 
+    public async Task<IReadOnlyList<DentistDto>> ReorderAsync(ReorderRequest r, CancellationToken ct)
+    {
+        access.EnsureAdmin();
+        var list = await db.Dentists.Include(d => d.TreatmentTypes).ToListAsync(ct);
+        Reorder.Apply(list, r.Ids, d => d.Id, (d, i) => d.DisplayOrder = i);
+        await db.SaveChangesAsync(ct);
+        return list.OrderBy(d => d.DisplayOrder).Select(ToDto).ToList();
+    }
+
     public async Task DeactivateAsync(Guid id, CancellationToken ct)
     {
         access.EnsureAdmin();

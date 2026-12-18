@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api, qs } from '../../api/client'
 import type { TimeOff, TimeOffType, WeeklySchedule } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert } from '../../components/ui'
 import { useClinicData } from '../calendar/data'
@@ -278,7 +279,7 @@ function TimeOffSection({ title, hint, dentistId, tz, canEdit, types }: {
   const describe = (x: TimeOff) => {
     const s = utcToZoned(x.startUtc, tz)
     const e = utcToZoned(x.endUtc, tz)
-    const fmt = (d: string) => formatDay(d, i18n.language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    const fmt = (d: string) => formatDay(d, i18n.language, 'short')
     if (s.minutes === 0 && e.minutes === 0) {
       const last = addDays(e.date, -1)
       return last === s.date ? `${fmt(s.date)} · ${t('schedule.allDay')}` : `${fmt(s.date)} – ${fmt(last)}`
@@ -318,15 +319,15 @@ function TimeOffSection({ title, hint, dentistId, tz, canEdit, types }: {
           {form.allDay ? (
             <div className="grid-2">
               <div className="field"><label htmlFor={`s-${title}`}>{t('schedule.startDate')}</label>
-                <input id={`s-${title}`} type="date" value={form.startDate} min={today}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value, endDate: form.endDate < e.target.value ? e.target.value : form.endDate })} /></div>
+                <DateInput id={`s-${title}`} value={form.startDate} min={today}
+                  onChange={(v) => setForm({ ...form, startDate: v, endDate: form.endDate < v ? v : form.endDate })} /></div>
               <div className="field"><label htmlFor={`e-${title}`}>{t('schedule.endDate')}</label>
-                <input id={`e-${title}`} type="date" value={form.endDate} min={form.startDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></div>
+                <DateInput id={`e-${title}`} value={form.endDate} min={form.startDate} onChange={(v) => setForm({ ...form, endDate: v })} /></div>
             </div>
           ) : (
             <div className="grid-3">
               <div className="field"><label htmlFor={`d-${title}`}>{t('appointment.date')}</label>
-                <input id={`d-${title}`} type="date" value={form.startDate} min={today} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></div>
+                <DateInput id={`d-${title}`} value={form.startDate} min={today} onChange={(v) => setForm({ ...form, startDate: v })} /></div>
               <div className="field"><label htmlFor={`st-${title}`}>{t('schedule.from')}</label>
                 <TimeInput id={`st-${title}`} value={form.startTime} onChange={(v) => setForm({ ...form, startTime: v })} /></div>
               <div className="field"><label htmlFor={`et-${title}`}>{t('schedule.to')}</label>

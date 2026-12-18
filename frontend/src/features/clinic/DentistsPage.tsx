@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { Dentist, LocalizedText, StaffItem, TreatmentType } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
+import { OrderControls } from '../../components/OrderControls'
+import { useReorder } from '../../components/useReorder'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
 import '../calendar/calendar.css'
@@ -28,6 +30,8 @@ export function DentistsPage() {
   const treatments = useQuery({ queryKey: ['treatment-types'], queryFn: () => api<TreatmentType[]>('/api/v1/clinic/treatment-types') })
   const [editing, setEditing] = useState<Dentist | 'new' | null>(null)
   const nextOrder = Math.max(-1, ...(list.data ?? []).map((d) => d.displayOrder)) + 1
+  const reorder = useReorder<Dentist>('/api/v1/clinic/dentists', ['dentists', 'all'], ['dentists'])
+  const all = list.data ?? []
 
   return (
     <div className="stack">
@@ -37,10 +41,10 @@ export function DentistsPage() {
         {canEdit && <button className="btn btn-cta" onClick={() => setEditing('new')}>+ {t('dentists.new')}</button>}
       </div>
       <p className="hint" style={{ margin: 0 }}>{t('dentists.hint')}</p>
-      <ErrorAlert error={list.error} />
+      <ErrorAlert error={list.error ?? reorder.error} />
       {list.data && list.data.length === 0 && <div className="card"><p className="muted" style={{ margin: 0 }}>{t('dentists.empty')}</p></div>}
       <div className="person-grid">
-        {(list.data ?? []).map((d) => (
+        {all.map((d, i) => (
           <article key={d.id} className={`card person${d.isActive ? '' : ' is-inactive'}`}>
             <Avatar name={d.fullName} url={d.photoUrl} />
             <div className="person-body">
@@ -54,7 +58,13 @@ export function DentistsPage() {
                 {d.isVisibleOnPage && <span className="badge badge-info">{t('dentists.onPage')}</span>}
                 {d.userId && <span className="badge badge-info">{t('dentists.linked')}</span>}
               </div>
-              {canEdit && <button className="btn btn-outline btn-sm person-edit" onClick={() => setEditing(d)}>{t('common.edit')}</button>}
+              <div className="person-actions">
+                {canEdit && <button className="btn btn-outline btn-sm" onClick={() => setEditing(d)}>{t('common.edit')}</button>}
+                <span className="spacer" />
+                {all.length > 1 && <span className="hint">{t('treatments.order')}</span>}
+                {all.length > 1 && <OrderControls index={i} count={all.length} name={d.fullName} canEdit={canEdit} disabled={reorder.isPending}
+                  onMove={(dir) => reorder.move(all, i, dir)} />}
+              </div>
             </div>
           </article>
         ))}
@@ -165,8 +175,6 @@ function DentistForm({ item, nextOrder, treatments, onClose }: {
           <div className="field"><label htmlFor="ex">{t('dentists.experience')}</label>
             <input id="ex" type="number" min={0} max={70} value={f.experienceYears} onChange={(e) => set('experienceYears', e.target.value)} />
             <FieldError error={save.error} field="experienceYears" /></div>
-          <div className="field"><label htmlFor="do">{t('treatments.order')}</label>
-            <input id="do" type="number" value={f.displayOrder} onChange={(e) => set('displayOrder', Number(e.target.value))} /></div>
         </div>
 
         <Bilingual id="sp" label={t('dentists.specialty')} value={f.specialty} onChange={(v) => set('specialty', v)} placeholder={t('dentists.specialtyPlaceholder')} />

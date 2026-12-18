@@ -409,6 +409,38 @@ public class AppointmentTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Dashboard_shows_today_and_week_counts_and_dentist_sees_only_own()
+    {
+        var c = await Setup();
+        var dentistUser = await _api.CreateStaff(c.Admin, "Dentist");
+        var own = await CreateDentist(c.Admin, "Dt. Kendisi", dentistUser.Id);
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson("/api/v1/clinic/units", new { name = "Ünite 2", isActive = true, displayOrder = 1 })).StatusCode);
+        var dentist = await _api.As(dentistUser.Email, dentistUser.Password);
+        var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz));
+        string T(string hhmm) => $"{today:yyyy-MM-dd}T{hhmm}:00+03:00";
+
+        // Bugün 00:00–01:00 her zaman bugündür ve geçmiştedir (aynı gün geriye dönük kayıt + mesai dışı onayı).
+        var a = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, T("00:00"), allowOutside: true)));
+        var mine = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, own, T("00:00"), allowOutside: true)));
+        var x = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, T("00:30"), allowOutside: true)));
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{IdOf(x)}/status",
+            new { version = VersionOf(x), status = "Cancelled", reason = "Hasta aradı" })).StatusCode);
+
+        var d = await (await c.Admin.GetAsync("/api/v1/clinic/dashboard")).ReadAs<JsonElement>();
+        Assert.Equal(today.ToString("yyyy-MM-dd"), d.GetProperty("today").GetString());
+        Assert.Equal(2, d.GetProperty("todayCount").GetInt32());
+        Assert.Equal(1, d.GetProperty("weekCancelledCount").GetInt32());
+        Assert.Equal(0, d.GetProperty("pendingCount").GetInt32());
+        Assert.Equal(new[] { IdOf(a), IdOf(mine) }.Order(), d.GetProperty("todayAppointments").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).Order());
+
+        var dd = await (await dentist.GetAsync("/api/v1/clinic/dashboard")).ReadAs<JsonElement>();
+        Assert.Equal(1, dd.GetProperty("todayCount").GetInt32());
+        Assert.Equal(0, dd.GetProperty("weekCancelledCount").GetInt32());
+        Assert.Equal([IdOf(mine)], dd.GetProperty("todayAppointments").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
     public async Task New_dentist_gets_all_treatments_and_dentist_with_empty_list_cannot_be_booked()
     {
         var c = await Setup();

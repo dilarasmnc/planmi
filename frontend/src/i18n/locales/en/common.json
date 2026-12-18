@@ -28,7 +28,12 @@
     "saved": "Saved.",
     "minutesShort": "min",
     "select": "Select…",
-    "timePlaceholder": "HH:mm"
+    "timePlaceholder": "HH:mm",
+    "datePlaceholder": "DD/MM/YYYY",
+    "openCalendar": "Open calendar",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today"
   },
   "languages": {
     "Tr": "Türkçe",
@@ -150,9 +155,22 @@
   },
   "dashboard": {
     "title": "Overview",
-    "comingSoon": "Calendar, appointments and reports will be added here in the next stage (booking engine).",
     "noTreatmentsTitle": "A dentist has no treatment types",
-    "noTreatmentsBody": "No appointments can be assigned to these dentists because no treatment types are selected for them: {{names}}. Select treatment types in the dentist settings."
+    "noTreatmentsBody": "No appointments can be assigned to these dentists because no treatment types are selected for them: {{names}}. Select treatment types in the dentist settings.",
+    "today": "Today's appointments",
+    "todayOwn": "Your appointments today",
+    "openCalendar": "Open calendar",
+    "noAppointments": "No appointments today.",
+    "count_one": "{{count}} appointment",
+    "count_other": "{{count}} appointments",
+    "stats": {
+      "today": "Appointments today",
+      "todayOwn": "Your appointments today",
+      "pending": "Awaiting confirmation",
+      "pendingOwn": "Awaiting confirmation",
+      "weekCancelled": "Cancelled this week",
+      "weekCancelledOwn": "Cancelled this week"
+    }
   },
   "errors": {
     "common": {
@@ -274,6 +292,9 @@
       "patientMismatch": "The session appointment must be for the series patient.",
       "notMultiSession": "This treatment type is not multi-session.",
       "appointmentAlreadyInSeries": "This appointment already belongs to a treatment series."
+    },
+    "reorder": {
+      "mismatch": "The list was changed in another session; it has been refreshed, please try again."
     }
   },
   "warnings": {
@@ -301,7 +322,8 @@
     "outsideHoursTitle": "Out-of-hours appointment",
     "outsideHoursQuestion": "The selected time ({{when}}) for {{name}} is outside the dentist's working hours or during a break. Do you want to save it anyway?",
     "leave": "On leave",
-    "holiday": "Holiday"
+    "holiday": "Holiday",
+    "showCancelled": "Show cancelled"
   },
   "appointment": {
     "newTitle": "New appointment",
@@ -370,6 +392,13 @@
       "Rescheduled": "Moved",
       "StatusChanged": "Status changed",
       "Updated": "Updated"
+    },
+    "statusShort": {
+      "Pending": "Pending",
+      "Confirmed": "Confirmed",
+      "Completed": "Attended",
+      "NoShow": "No-show",
+      "Cancelled": "Cancelled"
     }
   },
   "series": {
@@ -570,5 +599,12 @@
     "units": "Set up units and their treatments",
     "schedule": "Enter dentists' working hours",
     "go": "Go"
+  },
+  "order": {
+    "position": "Position {{n}}",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "upShort": "Move up",
+    "downShort": "Move down"
   }
 }

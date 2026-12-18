@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { TreatmentType, Unit } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
+import { OrderControls } from '../../components/OrderControls'
+import { useReorder } from '../../components/useReorder'
 import { ErrorAlert, FieldError, Modal } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
 import '../calendar/calendar.css'
@@ -30,6 +32,9 @@ export function TreatmentTypesPage() {
   const list = useQuery({ queryKey: ['treatment-types', 'all'], queryFn: () => api<TreatmentType[]>('/api/v1/clinic/treatment-types?includeInactive=true') })
   const units = useQuery({ queryKey: ['units'], queryFn: () => api<Unit[]>('/api/v1/clinic/units') })
   const [editing, setEditing] = useState<TreatmentType | 'new' | null>(null)
+  const reorder = useReorder<TreatmentType>('/api/v1/clinic/treatment-types', ['treatment-types', 'all'], ['treatment-types'])
+  const all = list.data ?? []
+  const nextOrder = Math.max(-1, ...all.map((x) => x.displayOrder)) + 1
 
   return (
     <div className="stack">
@@ -38,16 +43,18 @@ export function TreatmentTypesPage() {
         <span className="spacer" />
         {canEdit && <button className="btn btn-cta" onClick={() => setEditing('new')}>+ {t('treatments.new')}</button>}
       </div>
-      <ErrorAlert error={list.error} />
+      <ErrorAlert error={list.error ?? reorder.error} />
       <div className="card table-wrap">
         <table className="table">
           <thead><tr>
-            <th>{t('treatments.name')}</th><th>{t('treatments.duration')}</th><th>{t('treatments.sessions')}</th>
+            <th className="order-col">{t('treatments.order')}</th><th>{t('treatments.name')}</th><th>{t('treatments.duration')}</th><th>{t('treatments.sessions')}</th>
             <th>{t('treatments.flags')}</th><th>{t('common.active')}</th>{canEdit && <th />}
           </tr></thead>
           <tbody>
-            {(list.data ?? []).map((x) => (
-              <tr key={x.id}>
+            {all.map((x, i) => (
+              <tr key={x.id} data-treatment={loc(x.name)}>
+                <td className="order-col"><OrderControls index={i} count={all.length} name={loc(x.name)} canEdit={canEdit} disabled={reorder.isPending}
+                  onMove={(dir) => reorder.move(all, i, dir)} /></td>
                 <td>{loc(x.name)}</td>
                 <td>{x.durationMinutes} {t('common.minutesShort')}</td>
                 <td>{x.isMultiSession ? t('treatments.sessionSummary', { count: x.defaultSessionCount ?? 2, days: x.defaultSessionIntervalDays ?? 7 }) : '—'}</td>
@@ -62,12 +69,12 @@ export function TreatmentTypesPage() {
           </tbody>
         </table>
       </div>
-      {editing && <TreatmentForm item={editing === 'new' ? null : editing} units={(units.data ?? []).filter((u) => u.isActive)} onClose={() => setEditing(null)} />}
+      {editing && <TreatmentForm item={editing === 'new' ? null : editing} nextOrder={nextOrder} units={(units.data ?? []).filter((u) => u.isActive)} onClose={() => setEditing(null)} />}
     </div>
   )
 }
 
-function TreatmentForm({ item, units, onClose }: { item: TreatmentType | null; units: Unit[]; onClose: () => void }) {
+function TreatmentForm({ item, nextOrder, units, onClose }: { item: TreatmentType | null; nextOrder: number; units: Unit[]; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [f, setF] = useState<FormState>(() => item ? {
@@ -76,7 +83,7 @@ function TreatmentForm({ item, units, onClose }: { item: TreatmentType | null; u
     defaultSessionCount: item.defaultSessionCount?.toString() ?? '', defaultSessionIntervalDays: item.defaultSessionIntervalDays?.toString() ?? '',
     isEmergencyType: item.isEmergencyType, isOnlineBookable: item.isOnlineBookable, price: item.price?.toString() ?? '',
     isActive: item.isActive, displayOrder: item.displayOrder, allowedUnitIds: item.allowedUnitIds, addToAllDentists: false,
-  } : empty)
+  } : { ...empty, displayOrder: nextOrder })
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }))
   const num = (s: string) => (s.trim() === '' ? null : Number(s))
 
@@ -116,12 +123,10 @@ function TreatmentForm({ item, units, onClose }: { item: TreatmentType | null; u
           <div className="field"><label htmlFor="den">{t('treatments.descEn')}</label>
             <textarea id="den" rows={2} value={f.descEn} onChange={(e) => set('descEn', e.target.value)} /></div>
         </div>
-        <div className="grid-3">
+        <div className="grid-2">
           <div className="field"><label htmlFor="dur">{t('treatments.duration')}</label>
             <input id="dur" type="number" min={5} max={480} step={5} value={f.durationMinutes} onChange={(e) => set('durationMinutes', Number(e.target.value))} />
             <FieldError error={save.error} field="durationMinutes" /></div>
-          <div className="field"><label htmlFor="ord">{t('treatments.order')}</label>
-            <input id="ord" type="number" value={f.displayOrder} onChange={(e) => set('displayOrder', Number(e.target.value))} /></div>
           <div className="field"><label htmlFor="pr">{t('treatments.price')}</label>
             <input id="pr" type="number" min={0} step="0.01" value={f.price} onChange={(e) => set('price', e.target.value)} />
             <span className="hint">{t('treatments.priceHint')}</span></div>
