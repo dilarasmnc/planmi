@@ -62,3 +62,8 @@
 .today-time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .85rem; white-space: nowrap; }
 .today-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .today-who strong, .today-who .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  .stat-row { gap: .5rem; }
+  .stat-tile { flex-direction: row; justify-content: space-between; align-items: center; padding: .7rem 1rem; }
+  .stat-value { font-size: 1.6rem; }
+}
