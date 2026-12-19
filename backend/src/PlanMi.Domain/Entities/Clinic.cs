@@ -37,6 +37,12 @@ public class Clinic : Entity
     /// <summary>Şikâyet metinleri bu kadar gün sonra otomatik silinir.</summary>
     public int ComplaintRetentionDays { get; set; } = 365;
 
+    /// <summary>
+    /// Devora KVKK şablonu bu kliniğin (düzenlenmemiş) metninde yeni sürüme yükseltildiyse: şablon sürümü ve zamanı.
+    /// Yönetici panelde uyarıyı kapatana kadar dolu kalır.
+    /// </summary>
+    public string? ConsentTemplateUpgradedTo { get; set; }
+    public DateTime? ConsentTemplateUpgradedAtUtc { get; set; }
     public DateTime? SuspendedAtUtc { get; set; }
     public string? SuspendReason { get; set; }
 

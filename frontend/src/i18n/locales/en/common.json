@@ -391,8 +391,8 @@
     "complaintHint": "Visible to clinic staff only; deleted at the end of the retention period.",
     "note": "Note",
     "noteHint": "Notes are visible to clinic staff only and are never shown to the patient.",
-    "kvkkConsent": "The privacy notice was given to the patient / consent obtained.",
-    "kvkkConsentHint": "Required. The person ticking it ({{name}}) and the time are stored in the consent record.",
+    "kvkkConsent": "The patient was informed with the privacy notice.",
+    "kvkkConsentHint": "Required. The staff member ({{name}}) and time are recorded.",
     "saveOutsideHours": "Out of hours, save anyway",
     "status": {
       "Pending": "Pending",
@@ -430,7 +430,11 @@
       "Cancelled": "Cancelled"
     },
     "showNotice": "Show privacy notice",
-    "noticeVersion": "Version in force: v{{version}}"
+    "noticeVersion": "Version in force: v{{version}}",
+    "kvkkTitle": "Privacy (KVKK)",
+    "explicitConsent": "The patient gave explicit consent (optional).",
+    "explicitConsentHint": "The complaint (health data) is recorded only with the patient's explicit consent. Without it, the appointment is still created.",
+    "complaintNeedsConsent": "The complaint field opens once the patient gives explicit consent."
   },
   "series": {
     "title": "Treatment series",
@@ -888,6 +892,10 @@
     "publish": "Publish new version",
     "publishTitle": "Publish a new version?",
     "publishConfirm": "v{{version}} takes effect immediately and future consents are linked to it. A published version cannot be changed.",
-    "superseded": "Superseded by a newer version"
+    "superseded": "Superseded by a newer version",
+    "upgradeTitle": "Your KVKK template was updated, please review it.",
+    "upgradeBody": "Because you had not changed your texts, the new Devora template ({{version}}) was published as a new version on {{date}}. Earlier consents stay linked to their own versions.",
+    "upgradeReview": "Review texts",
+    "upgradeDismiss": "Reviewed, dismiss"
   }
 }

@@ -182,9 +182,11 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - **Personelin hasta girişi:** ad + (telefon veya e-posta) zorunlu; online akışta üçü de zorunlu (3. aşama).
   E-posta yoksa randevu yanıtında `warnings: ["patient.noEmail"]` döner, arayüz
   "Bu hastaya hatırlatma gönderilemez" uyarısını gösterir.
-- **KVKK onayı (personel girişi):** "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu
-  (`kvkkConsentConfirmed`) zorunlu; işaretlenmezse `appointment.consentRequired`. Her randevu için
-  ConsentRecords'a kanal (Online/Staff), işaretleyen kullanıcı, hasta, randevu ve zaman yazılır.
+- **KVKK onayı (personel girişi, online akışla aynı kurallar — onaylı):** "Hastaya aydınlatma metni bildirildi" kutusu
+  (`informationNoticeConfirmed`) zorunlu (rıza değil), işaretlenmezse `appointment.consentRequired`; "Hasta açık rıza verdi"
+  (`explicitConsent`) ayrı ve isteğe bağlı; şikâyet alanı yalnızca açık rıza işaretliyse açılır (API: oluşturma ve sonradan
+  düzenlemede açık rıza yoksa `consent.complaintRequiresConsent`). ConsentRecords'a üç satır (aydınlatma, açık rıza, AI aktarımı
+  = verilmedi), kanal Staff, işaretleyen kullanıcı, hasta, randevu ve zaman. (Eski geliştirme kayıtları düzeltilmedi — onaylı.)
 - **Hekim–tedavi eşlemesi:** hekim yalnızca listesindeki tedavileri yapar. Yeni hekimde liste verilmezse tüm
   aktif tedavi türleri seçili gelir, yönetici istemediklerini kaldırır. Güncellemede liste verilmezse mevcut
   seçim korunur. **Boş liste = hiçbir randevu atanamaz** (`dentist.noTreatments`), panelde uyarı gösterilir
@@ -229,10 +231,13 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
     zaten gönderilmez.
   - **Kayıt:** ConsentRecords'ta onay türü başına **ayrı satır** (`InformationNoticeAcknowledged`, `ExplicitConsent`,
     `AiTransfer`), `Granted` ve gösterilen metin sürümü (`ConsentTextId`); verilmeyen isteğe bağlı onay da `Granted=false`
-    ile yazılır. Personel kutusu aydınlatma + açık rıza satırı yazar (AI personel akışında sorulmaz).
+    ile yazılır. Personel formu da aynı üç satırı yazar (AI personel akışında sorulmaz → `Granted=false`).
 - **Saklama süresi** son randevudan itibaren sayılır (onaylı; 4. aşama işi buna göre).
 - **Şablon güncellemesi:** Devora şablonu yeni sürüme geçince (`ConsentTemplates.TemplateVersion`), metnini hiç düzenlememiş
   klinikler başlangıçta yeni şablondan yeni sürüme yükseltilir (`consentText.templateUpgrade` audit); düzenlenmiş metne dokunulmaz.
+  Yükseltilen kliniğin yöneticisi panelin her sayfasında "KVKK şablonunuz güncellendi, lütfen inceleyin" uyarısını görür
+  (`Clinic.ConsentTemplateUpgradedTo/AtUtc`, `GET /clinic/consent-texts/upgrade-notice`); "İnceledim, kapat" ile kapanır
+  (`POST …/upgrade-notice/dismiss`, yalnızca yönetici, audit `consentText.templateUpgradeNoticeDismissed`).
 - **Kötüye kullanım koruması:** herkese açık formlarda gizli honeypot alanı; IP başına kod gönderme ve randevu
   oluşturma limiti (amaç: formla rastgele adreslere e-posta gönderip e-posta kotasını tüketmeyi engellemek).
 
@@ -259,7 +264,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 87 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -355,12 +360,14 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         değilse 409 `consent.textChanged`; `booking.tooSoon/tooFar`; `booking.slotUnavailable`; hastanın gelecek Pending/Confirmed
         online randevusu ≥3 → 409 `booking.limitReached`. Durum otomatik onay ayarına göre; kaynak Online; geçmiş satırı kullanıcısız;
         ConsentRecords Online kanal + IP; audit `appointment.online.create` (şikâyet metni değil, yalnızca `hasComplaint`).
-        Eşleşen hastanın telefonu ve dili güncellenir (e-posta kodla doğrulandı).
+        Eşleşen hastanın telefonu ve dili güncellenir (e-posta kodla doğrulandı); değişen alanın **eski değeri** audit'e yazılır
+        (`patient.online.update`: `oldPhone`/`oldLanguage`).
         **Yönetim bağlantısı:** `AppointmentAccessTokens` (Manage, hash'li, randevu bitişine kadar geçerli; taşımada uzar), web adresi
         `{PublicWebUrl}/randevu/{token}`; API'ye token **`X-Appointment-Token` başlığıyla** gider (URL/log'a girmez); geçersiz → 404
         `booking.linkInvalid`. Hasta görüntüler, aynı tedavi için slot alır, taşır, iptal eder; değişiklik süresi geçtiyse
         `booking.changeDeadlinePassed`, Pending/Confirmed dışı `booking.notChangeable`. Hastaya dönen özet: şikâyet, not, ünite yok.
-        **E-postalar** (`Emails/BookingEmails`): kod, onaylandı/talep alındı, değiştirildi, iptal; hastanın dilinde, klinik saat diliminde,
+        **E-postalar** (`Emails/BookingEmails`): kod (konu satırında kod **yok**: "Randevu doğrulama kodunuz"; kod yalnızca gövdede),
+        onaylandı/talep alındı, değiştirildi, iptal; hastanın dilinde, klinik saat diliminde,
         şikâyet içermez; onay/değişiklik/iptal şimdilik istekte gönderilir (hata loglanır, randevu geri alınmaz; yeniden deneme 4. aşamada).
         **Rate limit:** `Otp` (IP başına saatte 10) ve `Booking` (saatte 20), `RateLimits__OtpPerHour/BookingPerHour`.
   - [ ] 3.5 hasta randevu ekranları

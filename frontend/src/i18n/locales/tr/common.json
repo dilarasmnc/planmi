@@ -391,8 +391,8 @@
     "complaintHint": "Yalnızca klinik personeli görür; saklama süresi sonunda silinir.",
     "note": "Not",
     "noteHint": "Notlar yalnızca klinik personeline görünür; hastaya asla gösterilmez.",
-    "kvkkConsent": "Hastaya aydınlatma metni bildirildi / onay alındı.",
-    "kvkkConsentHint": "Zorunlu. İşaretleyen ({{name}}) ve zaman KVKK onay kaydına yazılır.",
+    "kvkkConsent": "Hastaya aydınlatma metni bildirildi.",
+    "kvkkConsentHint": "Zorunlu. İşaretleyen ({{name}}) ve zaman KVKK kaydına yazılır.",
     "saveOutsideHours": "Mesai dışı, yine de kaydet",
     "status": {
       "Pending": "Onay bekliyor",
@@ -430,7 +430,11 @@
       "Cancelled": "İptal"
     },
     "showNotice": "Aydınlatma metnini göster",
-    "noticeVersion": "Yürürlükteki sürüm: v{{version}}"
+    "noticeVersion": "Yürürlükteki sürüm: v{{version}}",
+    "kvkkTitle": "KVKK",
+    "explicitConsent": "Hasta açık rıza verdi (isteğe bağlı).",
+    "explicitConsentHint": "Şikâyet (sağlık verisi) yalnızca hastanın açık rızasıyla kaydedilir. Rıza yoksa randevu yine oluşur.",
+    "complaintNeedsConsent": "Şikâyet alanı, hasta açık rıza verirse açılır."
   },
   "series": {
     "title": "Tedavi serisi",
@@ -888,6 +892,10 @@
     "publish": "Yeni sürümü yayınla",
     "publishTitle": "Yeni sürüm yayınlansın mı?",
     "publishConfirm": "v{{version}} hemen yürürlüğe girer ve bundan sonraki onaylar bu sürüme bağlanır. Yayınlanan sürüm değiştirilemez.",
-    "superseded": "Yerini yeni sürüme bıraktı"
+    "superseded": "Yerini yeni sürüme bıraktı",
+    "upgradeTitle": "KVKK şablonunuz güncellendi, lütfen inceleyin.",
+    "upgradeBody": "Metinlerinizi hiç değiştirmediğiniz için Devora şablonunun yeni sürümü ({{version}}) {{date}} tarihinde yeni sürüm olarak yayınlandı. Önceki onaylar eski sürümlerine bağlı kalır.",
+    "upgradeReview": "Metinleri incele",
+    "upgradeDismiss": "İnceledim, kapat"
   }
 }

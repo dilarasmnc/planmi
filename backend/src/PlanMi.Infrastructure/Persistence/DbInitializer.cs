@@ -78,7 +78,7 @@ public static class DbInitializer
     /// (eski şablonun aynısı) klinikler için yeni şablondan yeni sürüm yayınlar. Klinik metni düzenlediyse dokunulmaz.
     /// Eski sürümler değişmez; önceki onaylar kendi sürümlerine bağlı kalır. Her yükseltme audit'e yazılır. İdempotent.
     /// </summary>
-    private static async Task UpgradeConsentTemplatesAsync(AppDbContext db, ILogger log, CancellationToken ct)
+    public static async Task UpgradeConsentTemplatesAsync(AppDbContext db, ILogger log, CancellationToken ct)
     {
         var current = PlanMi.Application.Consent.ConsentTemplates.TemplateVersion;
         var latest = await db.ConsentTexts.IgnoreQueryFilters().AsNoTracking()
@@ -101,6 +101,14 @@ public static class DbInitializer
                 ClinicId = t.ClinicId, Action = "consentText.templateUpgrade", EntityType = nameof(ConsentText), EntityId = next.Id.ToString(),
                 Details = System.Text.Json.JsonSerializer.Serialize(new { kind = t.Kind.ToString(), version = next.Version, from = t.TemplateVersion, to = current }),
             });
+        }
+        // Yöneticiye panelde "KVKK şablonunuz güncellendi, lütfen inceleyin" uyarısı (kapatana kadar).
+        var clinicIds = stale.Select(t => t.ClinicId).Distinct().ToList();
+        var now = DateTime.UtcNow;
+        await foreach (var c in db.Clinics.Where(c => clinicIds.Contains(c.Id)).AsAsyncEnumerable().WithCancellation(ct))
+        {
+            c.ConsentTemplateUpgradedTo = current;
+            c.ConsentTemplateUpgradedAtUtc = now;
         }
         await db.SaveChangesAsync(ct);
         log.LogInformation("KVKK template upgraded to {Version} for {Count} text(s).", current, stale.Count);

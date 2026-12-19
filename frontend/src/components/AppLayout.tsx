@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth, useClinicAccess } from '../auth/AuthContext'
+import { ConsentUpgradeBanner } from '../features/consent/ConsentUpgradeBanner'
 import { LanguageSwitcher } from './ui'
 import './layout.css'
 
@@ -58,6 +59,7 @@ export function AppLayout() {
           {inClinic && isClinicAdmin && <NavLink to="/panel/settings">{t('nav.settings')}</NavLink>}
         </nav>
         <main className="content">
+          {inClinic && isClinicAdmin && <ConsentUpgradeBanner />}
           <Outlet />
         </main>
       </div>

@@ -59,7 +59,7 @@ public class AppointmentTests(PlanMiFactory f)
     {
         patient = new { fullName = patient, phone = "0532 000 00 00", email = "hasta@example.com", language = "Tr" },
         treatmentTypeId = c.Exam, dentistId, unitId, start, isEmergency = emergency, allowOutsideWorkingHours = allowOutside,
-        source = "Phone", complaintText = "Sol alt dişte hassasiyet", kvkkConsentConfirmed = true,
+        source = "Phone", complaintText = "Sol alt dişte hassasiyet", informationNoticeConfirmed = true, explicitConsent = true,
     };
 
     private static async Task<JsonElement> Created(HttpResponseMessage res)
@@ -328,7 +328,7 @@ public class AppointmentTests(PlanMiFactory f)
         // A'nın hastası B'de kullanılamaz ve aramada görünmez.
         var res = await b.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            patientId, treatmentTypeId = b.Exam, dentistId = b.DentistA, start = At("10:00"), kvkkConsentConfirmed = true,
+            patientId, treatmentTypeId = b.Exam, dentistId = b.DentistA, start = At("10:00"), informationNoticeConfirmed = true,
         });
         Assert.Equal("patient.notFound", await res.ErrorCode());
         Assert.Equal(0, (await (await b.Admin.GetAsync("/api/v1/clinic/patients?q=Ayşe")).ReadAs<JsonElement>()).GetArrayLength());
@@ -341,18 +341,18 @@ public class AppointmentTests(PlanMiFactory f)
         var c = await Setup();
         var res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            patient = new { fullName = "Ali" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"), kvkkConsentConfirmed = true,
+            patient = new { fullName = "Ali" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"), informationNoticeConfirmed = true,
         });
         Assert.Equal("patient.contactRequired", await res.ErrorCode());
         res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            patient = new { fullName = "Ali", phone = "abc" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"), kvkkConsentConfirmed = true,
+            patient = new { fullName = "Ali", phone = "abc" }, treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"), informationNoticeConfirmed = true,
         });
         Assert.Equal("validation.phone", await res.ErrorCode());
         res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
             patient = new { fullName = "Ali", phone = "05320000000" }, treatmentTypeId = c.Exam, dentistId = c.DentistA,
-            start = "2020-01-06T09:00:00+03:00", allowOutsideWorkingHours = true, kvkkConsentConfirmed = true,
+            start = "2020-01-06T09:00:00+03:00", allowOutsideWorkingHours = true, informationNoticeConfirmed = true,
         });
         Assert.Equal("appointment.inPast", await res.ErrorCode());
     }
@@ -372,7 +372,7 @@ public class AppointmentTests(PlanMiFactory f)
         var a = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
             patient = new { fullName = "Ali Veli", phone = "05320000000" }, treatmentTypeId = c.Exam, dentistId = c.DentistA,
-            start = At("09:00"), kvkkConsentConfirmed = true,
+            start = At("09:00"), informationNoticeConfirmed = true,
         }));
         Assert.Equal(["patient.noEmail"], a.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()));
         var withEmail = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
@@ -381,19 +381,39 @@ public class AppointmentTests(PlanMiFactory f)
         using var scope = f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
         var id = IdOf(a);
-        // Personel kutusu: aydınlatma + açık rıza ayrı satırlar; AI aktarımı personel akışında sorulmaz.
+        // Personel formu online akışla aynı kurallarla: üç ayrı satır; açık rıza işaretlenmediyse verilmedi, AI personelde sorulmaz.
         var records = await db.ConsentRecords.IgnoreQueryFilters().Where(x => x.AppointmentId == id).OrderBy(x => x.Kind).ToListAsync();
-        Assert.Equal([PlanMi.Domain.Enums.ConsentKind.InformationNoticeAcknowledged, PlanMi.Domain.Enums.ConsentKind.ExplicitConsent],
-            records.Select(r => r.Kind));
+        Assert.Equal([(PlanMi.Domain.Enums.ConsentKind.InformationNoticeAcknowledged, true), (PlanMi.Domain.Enums.ConsentKind.ExplicitConsent, false),
+            (PlanMi.Domain.Enums.ConsentKind.AiTransfer, false)], records.Select(r => (r.Kind, r.Granted)));
         var adminId = (await _api.Login(c.AdminEmail, c.Password)).User.GetProperty("id").GetGuid();
         Assert.All(records, r =>
         {
             Assert.Equal(PlanMi.Domain.Enums.ConsentChannel.Staff, r.Channel);
             Assert.Equal(adminId, r.RecordedByUserId);
-            Assert.True(r.Granted);
             Assert.Equal(a.GetProperty("appointment").GetProperty("patientId").GetGuid(), r.PatientId);
             Assert.True(r.CreatedAtUtc > DateTime.UtcNow.AddMinutes(-5));
         });
+        // Açık rıza işaretliyse verildi olarak yazılır (Booking() şikâyet + açık rızayla gönderir).
+        var withConsentId = IdOf(withEmail);
+        Assert.True((await db.ConsentRecords.IgnoreQueryFilters()
+            .SingleAsync(x => x.AppointmentId == withConsentId && x.Kind == PlanMi.Domain.Enums.ConsentKind.ExplicitConsent)).Granted);
+
+        // Şikâyet yalnızca açık rızayla: oluştururken ve sonradan düzenlerken.
+        var noConsent = await c.Admin.PostJson("/api/v1/clinic/appointments", new
+        {
+            patient = new { fullName = "Ali Veli", phone = "05320000000" }, treatmentTypeId = c.Exam, dentistId = c.DentistA,
+            start = At("11:00"), informationNoticeConfirmed = true, complaintText = "Diş ağrısı",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, noConsent.StatusCode);
+        Assert.Equal("consent.complaintRequiresConsent", await noConsent.ErrorCode());
+        var appt = a.GetProperty("appointment");
+        var edit = await c.Admin.PutJson($"/api/v1/clinic/appointments/{id}", new
+        {
+            version = appt.GetProperty("version").GetGuid(), treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("09:00"),
+            complaintText = "Sonradan eklenen şikâyet",
+        });
+        Assert.Equal("consent.complaintRequiresConsent", await edit.ErrorCode());
+
         // Her satır, kliniğin o an yürürlükteki KVKK metni sürümüne bağlanır.
         var texts = (await (await c.Admin.GetAsync("/api/v1/clinic/consent-texts")).ReadAs<JsonElement>()).GetProperty("current");
         Guid CurrentId(string kind) => texts.EnumerateArray().Single(t => t.GetProperty("kind").GetString() == kind).GetProperty("id").GetGuid();
@@ -562,7 +582,7 @@ public class AppointmentTests(PlanMiFactory f)
         var body = new
         {
             patient = new { fullName = "Seri Hasta", phone = "05320000000", email = "seri@example.com" },
-            treatmentTypeId = canal, dentistId = c.DentistA, start = At("09:00"), kvkkConsentConfirmed = true,
+            treatmentTypeId = canal, dentistId = c.DentistA, start = At("09:00"), informationNoticeConfirmed = true,
         };
         var first = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", body));
 
@@ -580,7 +600,7 @@ public class AppointmentTests(PlanMiFactory f)
 
         // 2. seansa randevu: hasta seriden gelir.
         var s2 = sessions[1].GetProperty("id").GetGuid();
-        var book = new { treatmentTypeId = canal, dentistId = c.DentistA, start = At("10:00", 7), kvkkConsentConfirmed = true, seriesSessionId = s2 };
+        var book = new { treatmentTypeId = canal, dentistId = c.DentistA, start = At("10:00", 7), informationNoticeConfirmed = true, seriesSessionId = s2 };
         var second = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", book));
         var item = second.GetProperty("appointment");
         Assert.Equal(first.GetProperty("appointment").GetProperty("patientId").GetGuid(), item.GetProperty("patientId").GetGuid());
@@ -591,7 +611,7 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.Equal("series.sessionAlreadyBooked", await again.ErrorCode());
         var wrongType = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("11:00", 8), kvkkConsentConfirmed = true,
+            treatmentTypeId = c.Exam, dentistId = c.DentistA, start = At("11:00", 8), informationNoticeConfirmed = true,
             seriesSessionId = sessions[2].GetProperty("id").GetGuid(),
         });
         Assert.Equal("series.treatmentMismatch", await wrongType.ErrorCode());
@@ -649,7 +669,7 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString());
         res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            treatmentTypeId = canal, dentistId = c.DentistA, start = At("14:00"), kvkkConsentConfirmed = true,
+            treatmentTypeId = canal, dentistId = c.DentistA, start = At("14:00"), informationNoticeConfirmed = true,
             seriesSessionId = series.GetProperty("sessions")[0].GetProperty("id").GetGuid(),
         });
         Assert.Equal("series.cancelled", await res.ErrorCode());
@@ -665,13 +685,13 @@ public class AppointmentTests(PlanMiFactory f)
             var first = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", new
             {
                 patient = new { fullName = patient, phone = "05320000000", email = "x@example.com" },
-                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time), kvkkConsentConfirmed = true,
+                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time), informationNoticeConfirmed = true,
             }));
             var series = await Created(await c.Admin.PostJson("/api/v1/clinic/series", new { fromAppointmentId = IdOf(first) }));
             var s2 = series.GetProperty("sessions")[1].GetProperty("id").GetGuid();
             var second = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", new
             {
-                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time, 7), kvkkConsentConfirmed = true, seriesSessionId = s2,
+                treatmentTypeId = canal, dentistId = c.DentistA, start = At(time, 7), informationNoticeConfirmed = true, seriesSessionId = s2,
             }));
             return (series.GetProperty("id").GetGuid(), [IdOf(first), IdOf(second)]);
         }

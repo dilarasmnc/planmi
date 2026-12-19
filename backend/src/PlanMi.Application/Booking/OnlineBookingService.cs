@@ -435,7 +435,7 @@ public sealed class OnlineBookingService(
 
     /// <summary>
     /// Aynı klinikte e-posta + ad (normalize) eşleşirse mevcut hasta; aksi halde yeni hasta. E-posta kodla doğrulandığı için
-    /// eşleşen kayıtta telefon ve dil güncellenir. Anonimleştirilmiş kayıtlar eşleşmez.
+    /// eşleşen kayıtta telefon ve dil güncellenir (eski değerler audit'te). Anonimleştirilmiş kayıtlar eşleşmez.
     /// </summary>
     private async Task<Patient> FindOrCreatePatientAsync(string normalizedEmail, string email, string name, string phone,
         Language language, CancellationToken ct)
@@ -445,6 +445,15 @@ public sealed class OnlineBookingService(
         var match = candidates.FirstOrDefault(x => PatientMatching.SameName(x.FullName, name));
         if (match is not null)
         {
+            // Değişen iletişim/dil bilgisinin eski değeri audit'e yazılır (onaylı).
+            var phoneChanged = match.Phone != phone;
+            var languageChanged = match.PreferredLanguage != language;
+            if (phoneChanged || languageChanged)
+                audit.Add("patient.online.update", nameof(Patient), match.Id.ToString(), new
+                {
+                    oldPhone = phoneChanged ? match.Phone : null,
+                    oldLanguage = languageChanged ? match.PreferredLanguage.ToString() : null,
+                });
             match.Phone = phone;
             match.PreferredLanguage = language;
             return match;

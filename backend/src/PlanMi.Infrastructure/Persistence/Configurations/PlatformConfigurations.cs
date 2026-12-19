@@ -18,6 +18,7 @@ public class ClinicConfiguration : IEntityTypeConfiguration<Clinic>
         b.Property(x => x.City).HasMaxLength(100);
         b.Property(x => x.District).HasMaxLength(100);
         b.Property(x => x.SuspendReason).HasMaxLength(500);
+        b.Property(x => x.ConsentTemplateUpgradedTo).HasMaxLength(20);
     }
 }
 

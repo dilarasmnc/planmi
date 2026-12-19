@@ -118,3 +118,6 @@
 .appt.is-compact .appt-sub { order: 3; width: 100%; }
 .select-sm { width: auto; border: 1px solid var(--pm-border); border-radius: 8px; padding: .3rem .5rem; font: inherit; font-size: .9rem; background: #fff; color: var(--pm-text); }
 .cal-toggle { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.consent-block { border: 1px solid var(--pm-border); border-radius: 12px; padding: .75rem .9rem .9rem; margin: 0 0 1rem; }
+.consent-block legend { font-weight: 600; padding: 0 .3rem; }
+.consent-block .consent { margin-bottom: .6rem; }

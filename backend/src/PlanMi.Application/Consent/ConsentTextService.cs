@@ -19,6 +19,9 @@ public sealed record ConsentTextDto(Guid Id, ConsentTextKind Kind, int Version, 
 public sealed record ConsentTextsOverviewDto(IReadOnlyList<ConsentTextDto> Current, IReadOnlyList<ConsentTextVersionDto> History,
     IReadOnlyList<string> Fields, string TemplateVersion);
 
+/// <summary>Panel uyarısı: Devora şablonu kliniğin metninde yeni sürüme yükseltildi (yönetici kapatana kadar).</summary>
+public sealed record ConsentTemplateUpgradeNoticeDto(string TemplateVersion, DateTime UpgradedAtUtc);
+
 public sealed record ConsentTemplateDto(ConsentTextKind Kind, string TemplateVersion, LocalizedText Body, LocalizedText Rendered);
 
 /// <param name="BasedOnVersion">Düzenlemenin başladığı sürüm; bu arada yeni sürüm yayınlandıysa 409 <c>consentText.stale</c>.</param>
@@ -51,6 +54,27 @@ public sealed class ConsentTextService(IAppDbContext db, ClinicAccess access, IA
         var current = all.GroupBy(x => x.Kind).Select(g => ToDto(g.First(), clinic, names, isCurrent: true)).ToList();
         var history = all.Select(x => new ConsentTextVersionDto(x.Id, x.Kind, x.Version, x.CreatedAtUtc, Name(names, x), x.TemplateVersion is not null)).ToList();
         return new(current, history, ConsentTemplates.Fields, ConsentTemplates.TemplateVersion);
+    }
+
+    /// <summary>Şablon yükseltme uyarısı; yalnızca yöneticiye döner (diğer personele null).</summary>
+    public async Task<ConsentTemplateUpgradeNoticeDto?> GetUpgradeNoticeAsync(CancellationToken ct)
+    {
+        if (!access.IsAdmin) return null;
+        var c = await db.Clinics.AsNoTracking().Where(x => x.Id == access.ClinicId)
+            .Select(x => new { x.ConsentTemplateUpgradedTo, x.ConsentTemplateUpgradedAtUtc }).SingleAsync(ct);
+        return c.ConsentTemplateUpgradedTo is { } v && c.ConsentTemplateUpgradedAtUtc is { } at ? new(v, at) : null;
+    }
+
+    /// <summary>Yönetici uyarıyı inceledi ve kapattı (audit'li).</summary>
+    public async Task DismissUpgradeNoticeAsync(CancellationToken ct)
+    {
+        access.EnsureAdmin();
+        var c = await db.Clinics.SingleAsync(x => x.Id == access.ClinicId, ct);
+        if (c.ConsentTemplateUpgradedTo is null) return;
+        audit.Add("consentText.templateUpgradeNoticeDismissed", nameof(Clinic), c.Id.ToString(), new { templateVersion = c.ConsentTemplateUpgradedTo });
+        c.ConsentTemplateUpgradedTo = null;
+        c.ConsentTemplateUpgradedAtUtc = null;
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<ConsentTextDto> GetVersionAsync(Guid id, CancellationToken ct)

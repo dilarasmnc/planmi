@@ -16,12 +16,14 @@ public sealed record PatientDto(Guid Id, string FullName, string? Phone, string?
 /// Personelin randevu girişi. Zamanlar offset'li ISO 8601 (ör. 2027-01-05T09:00:00+03:00).
 /// <c>AllowOutsideWorkingHours</c>: "mesai dışı, yine de kaydet" onayı; çift randevuyu hiçbir zaman açmaz.
 /// <c>UnitId</c> boşsa uygun ilk ünite atanır.
-/// <c>KvkkConsentConfirmed</c>: "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu — zorunlu.
+/// KVKK (online akışla aynı kurallar): <c>InformationNoticeConfirmed</c> "Hastaya aydınlatma metni bildirildi" — zorunlu
+/// (bilgilendirmedir, rıza değil). <c>ExplicitConsent</c> "Hasta açık rıza verdi" — isteğe bağlı; şikâyet yalnızca açık rızayla girilir.
 /// </summary>
 public sealed record CreateAppointmentRequest(
     Guid? PatientId, PatientInput? Patient, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId,
     DateTimeOffset Start, int? DurationMinutes, bool IsEmergency, bool AllowOutsideWorkingHours,
-    AppointmentSource? Source, string? ComplaintText, string? Note, bool KvkkConsentConfirmed, Guid? SeriesSessionId = null);
+    AppointmentSource? Source, string? ComplaintText, string? Note, bool InformationNoticeConfirmed, Guid? SeriesSessionId = null,
+    bool ExplicitConsent = false);
 
 public sealed record UpdateAppointmentRequest(
     Guid Version, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId, DateTimeOffset Start, int? DurationMinutes,
@@ -163,7 +165,8 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         var note = Validate.Optional(r.Note, "note", 2000);
         var source = r.Source ?? AppointmentSource.Staff;
         if (source == AppointmentSource.Online) throw Bad("source", "validation.invalid"); // online kayıt yalnızca hasta akışından
-        if (!r.KvkkConsentConfirmed) throw Bad("kvkkConsentConfirmed", "appointment.consentRequired");
+        if (!r.InformationNoticeConfirmed) throw Bad("informationNoticeConfirmed", "appointment.consentRequired");
+        if (complaint is not null && !r.ExplicitConsent) throw Bad("complaintText", "consent.complaintRequiresConsent");
         // Seri seansı için hasta seriden gelir; yeni hasta bilgisi kabul edilmez.
         if (r.SeriesSessionId is not null && r.Patient is not null) throw Bad("patient", "series.patientMismatch");
         var newPatient = r.PatientId is null && r.SeriesSessionId is null ? BuildPatient(r.Patient) : null;
@@ -208,9 +211,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             AddHistory(a, AppointmentChange.Created, null, null, outside, null);
             // Personel, kliniğin yürürlükteki metnini hastaya bildirdiğini onaylar: kayıt o sürüme bağlanır.
             var (noticeId, consentId) = await consentTexts.CurrentIdsAsync(tc);
-            // Kutu: "aydınlatma metni bildirildi / onay alındı" → aydınlatma + açık rıza; AI aktarımı personel akışında sorulmaz.
+            // Online akışla aynı: üç ayrı satır (aydınlatma, açık rıza, AI aktarımı — personel akışında AI sorulmaz → verilmedi).
             db.ConsentRecords.AddRange(Consent.ConsentTextService.Records(access.ClinicId, patientId, a.Id, ConsentChannel.Staff,
-                RequireUser(), null, noticeId, consentId, explicitConsent: true, aiTransfer: null));
+                RequireUser(), null, noticeId, consentId, explicitConsent: r.ExplicitConsent, aiTransfer: false));
             AuditBackdated(a, start);
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });
             audit.Add("appointment.create", nameof(Appointment), a.Id.ToString(),
@@ -266,6 +269,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             a.EndUtc = end;
             a.IsEmergency = emergency;
             a.IsOutsideWorkingHours = outside;
+            if (updateComplaint && complaint is not null && complaint != a.ComplaintText
+                && !await db.ConsentRecords.AnyAsync(x => x.AppointmentId == a.Id && x.Kind == ConsentKind.ExplicitConsent && x.Granted, tc))
+                throw Bad("complaintText", "consent.complaintRequiresConsent");
             if (updateComplaint) a.ComplaintText = complaint;
             Touch(a);
 

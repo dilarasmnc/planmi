@@ -54,6 +54,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
   const [complaint, setComplaint] = useState('')
   const [note, setNote] = useState('')
   const [consent, setConsent] = useState(false)
+  const [explicitConsent, setExplicitConsent] = useState(false)
   const [source, setSource] = useState<'Phone' | 'WalkIn' | 'Staff'>('Phone')
 
   const activeTreatments = treatments.filter((x) => x.isActive)
@@ -90,7 +91,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
         start: zonedToUtc(date, parseHhmm(time), tz).toISOString(),
         durationMinutes: duration === '' ? null : duration,
         isEmergency, allowOutsideWorkingHours, source,
-        complaintText: complaint || null, note: note || null, kvkkConsentConfirmed: consent,
+        complaintText: (explicitConsent && complaint.trim()) || null, note: note || null, informationNoticeConfirmed: consent, explicitConsent,
       },
     }),
     onSuccess: (d) => {
@@ -237,22 +238,31 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           </select>
         </div>
 
-        <div className="field">
-          <label htmlFor="cp">{t('appointment.complaint')}</label>
-          <textarea id="cp" rows={2} maxLength={2000} value={complaint} onChange={(e) => setComplaint(e.target.value)} />
-          <span className="hint">{t('appointment.complaintHint')}</span>
-        </div>
+        <fieldset className="consent-block" data-testid="staff-consents">
+          <legend>{t('appointment.kvkkTitle')}</legend>
+          <label className="consent">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required data-testid="staff-notice" />
+            <span>{t('appointment.kvkkConsent')} *<br /><span className="hint">{t('appointment.kvkkConsentHint', { name: user?.fullName })}</span></span>
+          </label>
+          <ConsentNoticeDetails />
+          <label className="consent">
+            <input type="checkbox" checked={explicitConsent} onChange={(e) => setExplicitConsent(e.target.checked)} data-testid="staff-explicit" />
+            <span>{t('appointment.explicitConsent')}<br /><span className="hint">{t('appointment.explicitConsentHint')}</span></span>
+          </label>
+          {explicitConsent ? (
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="cp">{t('appointment.complaint')}</label>
+              <textarea id="cp" rows={2} maxLength={2000} value={complaint} onChange={(e) => setComplaint(e.target.value)} />
+              <span className="hint">{t('appointment.complaintHint')}</span>
+            </div>
+          ) : <p className="hint" style={{ margin: 0 }} data-testid="complaint-locked">{t('appointment.complaintNeedsConsent')}</p>}
+        </fieldset>
         <div className="field">
           <label htmlFor="nt">{t('appointment.note')}</label>
           <textarea id="nt" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           <span className="hint">{t('appointment.noteHint')}</span>
         </div>
 
-        <label className="consent">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-          <span>{t('appointment.kvkkConsent')}<br /><span className="hint">{t('appointment.kvkkConsentHint', { name: user?.fullName })}</span></span>
-        </label>
-        <ConsentNoticeDetails />
 
         {isOutsideHoursError(err) ? (
           <div className="alert alert-warning">

@@ -19,7 +19,7 @@ run('Çalışma planı, izin ve tatil', async () => {
   const monday = nextMonday()
   const book = (dentistId, time, name) => call(admin, 'POST', '/api/v1/clinic/appointments', {
     patient: { fullName: name, phone: '0532 111 22 33', email: 'hasta@example.com' },
-    treatmentTypeId: exam.id, dentistId, start: `${monday}T${time}:00+03:00`, kvkkConsentConfirmed: true, source: 'Phone' })
+    treatmentTypeId: exam.id, dentistId, start: `${monday}T${time}:00+03:00`, informationNoticeConfirmed: true, source: 'Phone' })
   await book(dentists[0].id, '10:00', 'Can Yıldız')
   await book(dentists[0].id, '15:00', 'Elif Demir')
   await book(dentists[1].id, '09:30', 'Mert Aydın')

@@ -182,7 +182,7 @@ public class OnlineBookingTests(PlanMiFactory f)
         Assert.Equal(HttpStatusCode.Created, (await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
             patient = new { fullName = "Telefon Hasta", phone = "0532 000 00 00" }, treatmentTypeId = c.Exam, dentistId = c.DentistA,
-            start = At("10:00"), source = "Phone", kvkkConsentConfirmed = true,
+            start = At("10:00"), source = "Phone", informationNoticeConfirmed = true,
         })).StatusCode);
         var ten = (await Slots()).Where(s => s.GetProperty("startUtc").GetDateTime() == DateTimeOffset.Parse(At("10:00")).UtcDateTime).ToList();
         if (units > 1) Assert.Equal(c.DentistB, Assert.Single(ten).GetProperty("dentistId").GetGuid());
@@ -232,6 +232,10 @@ public class OnlineBookingTests(PlanMiFactory f)
         Assert.Equal(600, sendBody.GetProperty("expiresInSeconds").GetInt32());
         var code = LastCode(email)!;
         Assert.Matches(@"^\d{6}$", code);
+        // Kod konu satırında görünmez (kilit ekranı bildirimi); yalnızca e-postanın içinde.
+        var codeMail = f.Emails.Sent.Last(m => m.Recipient == email);
+        Assert.Equal("Randevu doğrulama kodunuz", codeMail.Subject);
+        Assert.Contains(code, codeMail.TextBody);
         // Kod yalnızca hash'li saklanır.
         Assert.DoesNotContain(WithDb(db => db.EmailVerificationCodes.IgnoreQueryFilters().Where(x => x.NormalizedEmail == email.ToUpperInvariant())
             .Select(x => x.CodeHash).ToList()), h => h.Contains(code));
@@ -432,12 +436,41 @@ public class OnlineBookingTests(PlanMiFactory f)
         // Aynı e-posta, farklı ad: yeni hasta (aile), kendi sınırı.
         Assert.Equal(HttpStatusCode.Created, (await BookAs("Mehmet Işık", "10:30")).StatusCode);
 
+        // Eşleşen hastanın telefonu/dili değişince eski değer audit'e yazılır.
+        var phoneChange = await Book(c, new
+        {
+            treatmentTypeId = c.Exam, start = At("11:00"), code = await Code(c, email),
+            patient = new { fullName = "Ayşe Işık", phone = "0533 999 88 77", email, language = "En" },
+            consents = new
+            {
+                informationNoticeTextId = o.GetProperty("consentTexts").GetProperty("informationNoticeTextId").GetGuid(), informationNoticeAcknowledged = true,
+                explicitConsentTextId = o.GetProperty("consentTexts").GetProperty("explicitConsentTextId").GetGuid(), explicitConsent = false, aiTransfer = false,
+            },
+        });
+        Assert.Equal("booking.limitReached", await ErrorCode(phoneChange)); // limit dolu: işlem geri alınır, audit de yazılmaz
+        var mehmet = await Book(c, new
+        {
+            treatmentTypeId = c.Exam, start = At("11:00"), code = await Code(c, email),
+            patient = new { fullName = "MEHMET IŞIK", phone = "0533 999 88 77", email, language = "En" },
+            consents = new
+            {
+                informationNoticeTextId = o.GetProperty("consentTexts").GetProperty("informationNoticeTextId").GetGuid(), informationNoticeAcknowledged = true,
+                explicitConsentTextId = o.GetProperty("consentTexts").GetProperty("explicitConsentTextId").GetGuid(), explicitConsent = false, aiTransfer = false,
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, mehmet.StatusCode);
+        var updates = WithDb(db => db.AuditLogs.Where(x => x.Action == "patient.online.update" && x.ClinicId == c.ClinicId).Select(x => x.Details).ToList());
+        var upd = JsonDocument.Parse(Assert.Single(updates)!).RootElement;
+        Assert.Equal("0532 111 22 33", upd.GetProperty("oldPhone").GetString());
+        Assert.Equal("Tr", upd.GetProperty("oldLanguage").GetString());
+
         var n = email.ToUpperInvariant();
         var patients = WithDb(db => db.Patients.IgnoreQueryFilters().Where(p => p.NormalizedEmail == n).Select(p => p.FullName).ToList());
         Assert.Equal(2, patients.Count);
         Assert.Contains("Ayşe Işık", patients);
-        var pendingMail = f.Emails.Sent.Last(m => m.Recipient == email);
-        Assert.StartsWith("Randevu talebiniz alındı", pendingMail.Subject);
+        // Onay bekleyen randevu e-postası hastanın dilinde (son randevu EN seçildi).
+        Assert.Contains(f.Emails.Sent, m => m.Recipient == email && m.Subject.StartsWith("Randevu talebiniz alındı"));
+        Assert.StartsWith("Appointment request received", f.Emails.Sent.Last(m => m.Recipient == email).Subject);
     }
 
     [Fact]

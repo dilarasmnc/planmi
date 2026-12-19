@@ -341,6 +341,14 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Property<int>("ComplaintRetentionDays")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ConsentTemplateUpgradedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ConsentTemplateUpgradedTo")
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 

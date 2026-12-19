@@ -195,4 +195,42 @@ public class ConsentTextTests(PlanMiFactory f)
         Assert.Equal(HttpStatusCode.NoContent, (await sa.PostJson($"/api/v1/admin/clinics/{c.Id}/suspend", new { reason = "Test askıya alma" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _api.Anon().GetAsync($"/api/v1/public/clinics/{c.Slug}/consent-texts")).StatusCode);
     }
+    [Fact]
+    public async Task Template_upgrade_shows_notice_to_admin_until_dismissed_and_is_audited()
+    {
+        var c = await Setup();
+        var receptionist = await _api.CreateStaff(c.Admin, "Receptionist");
+        var staff = await _api.As(receptionist.Email, receptionist.Password);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Admin.GetAsync("/api/v1/clinic/consent-texts/upgrade-notice")).StatusCode);
+
+        // Kliniğin metni eski bir şablon sürümündeymiş gibi: başlangıçtaki yükseltme yeni sürüm yayınlar ve uyarı açar.
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
+            foreach (var t in await db.ConsentTexts.IgnoreQueryFilters().Where(x => x.ClinicId == c.Id).ToListAsync()) t.TemplateVersion = "2000.1";
+            db.DisableTenantGuard();
+            await db.SaveChangesAsync();
+            await PlanMi.Infrastructure.Persistence.DbInitializer.UpgradeConsentTemplatesAsync(db,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, default);
+        }
+        var overview = await Overview(c.Admin);
+        Assert.Equal(2, Current(overview, "InformationNotice").GetProperty("version").GetInt32());
+        Assert.Equal(2, Current(overview, "ExplicitConsent").GetProperty("version").GetInt32());
+        var notice = await (await c.Admin.GetAsync("/api/v1/clinic/consent-texts/upgrade-notice")).ReadAs<JsonElement>();
+        Assert.Equal(overview.GetProperty("templateVersion").GetString(), notice.GetProperty("templateVersion").GetString());
+
+        // Yalnızca yöneticiye görünür ve yalnızca yönetici kapatır.
+        Assert.Equal(HttpStatusCode.NoContent, (await staff.GetAsync("/api/v1/clinic/consent-texts/upgrade-notice")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostJson("/api/v1/clinic/consent-texts/upgrade-notice/dismiss", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.GetAsync("/api/v1/clinic/consent-texts/upgrade-notice")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Admin.PostJson("/api/v1/clinic/consent-texts/upgrade-notice/dismiss", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Admin.GetAsync("/api/v1/clinic/consent-texts/upgrade-notice")).StatusCode);
+
+        using var s2 = f.Services.CreateScope();
+        var db2 = s2.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
+        var actions = await db2.AuditLogs.Where(a => a.ClinicId == c.Id).Select(a => a.Action).ToListAsync();
+        Assert.Equal(2, actions.Count(a => a == "consentText.templateUpgrade"));
+        Assert.Contains("consentText.templateUpgradeNoticeDismissed", actions);
+    }
 }

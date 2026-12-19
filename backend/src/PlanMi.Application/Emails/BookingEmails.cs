@@ -15,7 +15,7 @@ public static class BookingEmails
     public static OutgoingMessage VerificationCode(string to, string clinicName, string code, Language lang, int validMinutes)
     {
         var tr = lang == Language.Tr;
-        var subject = tr ? $"Randevu doğrulama kodunuz: {code}" : $"Your appointment verification code: {code}";
+        var subject = tr ? "Randevu doğrulama kodunuz" : "Your appointment verification code"; // kod konu satırında yok (kilit ekranı bildirimi)
         var intro = tr
             ? $"{clinicName} için online randevunuzu tamamlamak üzere doğrulama kodunuz aşağıdadır. Kod {validMinutes} dakika geçerlidir."
             : $"Here is your verification code to complete your online appointment with {clinicName}. The code is valid for {validMinutes} minutes.";
