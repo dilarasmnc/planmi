@@ -541,25 +541,22 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ClinicId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("ConsentTextId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<bool>("ExplicitConsentGiven")
+                    b.Property<bool>("Granted")
                         .HasColumnType("bit");
-
-                    b.Property<Guid?>("ExplicitConsentTextId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<bool>("InformationNoticeGiven")
-                        .HasColumnType("bit");
-
-                    b.Property<Guid?>("InformationNoticeTextId")
-                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("IpAddress")
                         .HasMaxLength(64)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uniqueidentifier");
@@ -569,17 +566,15 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AppointmentId");
-
                     b.HasIndex("ClinicId");
 
-                    b.HasIndex("ExplicitConsentTextId");
-
-                    b.HasIndex("InformationNoticeTextId");
+                    b.HasIndex("ConsentTextId");
 
                     b.HasIndex("PatientId");
 
                     b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("AppointmentId", "Kind");
 
                     b.ToTable("ConsentRecords");
                 });
@@ -1468,13 +1463,9 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.HasOne("PlanMi.Domain.Entities.ConsentText", null)
                         .WithMany()
-                        .HasForeignKey("ExplicitConsentTextId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("PlanMi.Domain.Entities.ConsentText", null)
-                        .WithMany()
-                        .HasForeignKey("InformationNoticeTextId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("ConsentTextId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("PlanMi.Domain.Entities.Patient", null)
                         .WithMany()

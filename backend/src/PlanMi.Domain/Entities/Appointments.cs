@@ -88,9 +88,11 @@ public class AppointmentNote : Entity, IClinicScoped
 }
 
 /// <summary>
-/// KVKK aydınlatma + açık rıza kaydı. Silinmez/değiştirilmez; her randevu girişinde yeni kayıt.
+/// KVKK onay kaydı: her randevu girişinde onay türü başına AYRI satır (aydınlatma okundu / açık rıza / AI aktarımı),
+/// hastanın gördüğü metin sürümüyle. Verilmeyen isteğe bağlı onay da `Granted=false` ile yazılır (ne sorulduğu
+/// kanıtlanır). Silinmez/değiştirilmez.
 /// Personel girişinde: "Hastaya aydınlatma metni bildirildi / onay alındı" kutusu → kanal Staff + işaretleyen kullanıcı.
-/// Online akışta (3. aşama): kanal Online, metin sürümü ve IP.
+/// Online akışta: kanal Online, IP adresi.
 /// </summary>
 public class ConsentRecord : Entity, IClinicScoped
 {
@@ -100,12 +102,10 @@ public class ConsentRecord : Entity, IClinicScoped
     public ConsentChannel Channel { get; set; }
     /// <summary>Personel kanalında kutuyu işaretleyen kullanıcı; online kanalda null.</summary>
     public Guid? RecordedByUserId { get; set; }
-    public bool InformationNoticeGiven { get; set; }
-    public bool ExplicitConsentGiven { get; set; }
-    /// <summary>Kayıt anında yürürlükteki aydınlatma metni sürümü (ConsentTexts).</summary>
-    public Guid? InformationNoticeTextId { get; set; }
-    /// <summary>Kayıt anında yürürlükteki açık rıza metni sürümü (ConsentTexts).</summary>
-    public Guid? ExplicitConsentTextId { get; set; }
+    public ConsentKind Kind { get; set; }
+    public bool Granted { get; set; }
+    /// <summary>Gösterilen metin sürümü (ConsentTexts): aydınlatma → InformationNotice, açık rıza ve AI → ExplicitConsent.</summary>
+    public Guid ConsentTextId { get; set; }
     public string? IpAddress { get; set; }
 }
 

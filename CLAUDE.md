@@ -218,6 +218,21 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - **AI:** geliştirmede sahte sağlayıcı (`Ai__Provider=Fake`); gerçek Groq/Gemini testi Dilara'nın ortamında.
   Anahtarlar yalnızca `.env` (`.env.example`'da değişken adları).
 - **AI içerik asistanı kapsamı:** Hakkımızda, tedavi açıklamaları, SSS, hekim özgeçmişi, SEO başlığı ve açıklaması.
+- **KVKK onayları (online akış, onaylı):**
+  - **Aydınlatma metni:** herkes için zorunlu "Okudum, bilgilendirildim" onayı (bilgilendirmedir, rıza değil).
+  - **Açık rıza (şikâyet/sağlık verisi):** isteğe bağlı. Verilmezse şikâyet alanı ve AI tedavi önerisi kapalı kalır, hasta
+    tedavi türünü elle seçer; randevu yine oluşur.
+  - **AI aktarım onayı:** ayrı, varsayılan işaretsiz kutu: "Şikâyetimin, uygun randevu türünü önermek amacıyla yurt dışındaki
+    bir yapay zekâ hizmetine gönderilmesine onay veriyorum." (açık rıza şablonunda da yer alır). Açık rıza olmadan verilemez.
+    Onay yoksa şikâyet metni **hiçbir dış servise gitmez**. Gönderimden önce `Ai/PersonalDataScrubber` telefon, e-posta,
+    bağlantı, tarih, IBAN, 7+ haneli numara ve hastanın adını yer tutucuya çevirir (birim testli); ad/telefon/e-posta alanları
+    zaten gönderilmez.
+  - **Kayıt:** ConsentRecords'ta onay türü başına **ayrı satır** (`InformationNoticeAcknowledged`, `ExplicitConsent`,
+    `AiTransfer`), `Granted` ve gösterilen metin sürümü (`ConsentTextId`); verilmeyen isteğe bağlı onay da `Granted=false`
+    ile yazılır. Personel kutusu aydınlatma + açık rıza satırı yazar (AI personel akışında sorulmaz).
+- **Saklama süresi** son randevudan itibaren sayılır (onaylı; 4. aşama işi buna göre).
+- **Şablon güncellemesi:** Devora şablonu yeni sürüme geçince (`ConsentTemplates.TemplateVersion`), metnini hiç düzenlememiş
+  klinikler başlangıçta yeni şablondan yeni sürüme yükseltilir (`consentText.templateUpgrade` audit); düzenlenmiş metne dokunulmaz.
 - **Kötüye kullanım koruması:** herkese açık formlarda gizli honeypot alanı; IP başına kod gönderme ve randevu
   oluşturma limiti (amaç: formla rastgele adreslere e-posta gönderip e-posta kotasını tüketmeyi engellemek).
 
@@ -319,10 +334,10 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `{hasta_verisi_saklama_ay}`, `{sikayet_saklama_gun}`) görüntülemede klinik ayarlarından doldurulur: iletişim/saklama
         ayarı değişince metin güncel kalır, yeni sürüm gerekmez; bilinmeyen alan reddedilir (`consentText.unknownField`).
         Biçim: `## ` başlık, `- ` madde, boş satır paragraf (HTML yok). TR zorunlu, boş EN → TR. ConsentRecords
-        `InformationNoticeTextId` + `ExplicitConsentTextId` ile onaylanan sürüme bağlanır. Panel `/panel/kvkk` (kalıcı hukukçu
+        onay türü başına ayrı satırla gösterilen sürüme bağlanır (3. aşama kararları → KVKK onayları). Panel `/panel/kvkk` (kalıcı hukukçu
         uyarısı, sürüm geçmişi); randevu formunda "Aydınlatma metnini göster"; herkese açık `/klinik/{slug}/kvkk` (noindex,
         `#acik-riza`) ve tanıtım sayfası alt bilgisinde "KVKK Aydınlatma Metni" + "Açık Rıza Metni" bağlantıları.
-        Şablon `2026.1` **hukukçu teyidi bekliyor** (Yapılacaklar).
+        Şablon **hukukçu teyidi bekliyor** (Yapılacaklar); güncel şablon `2026.2` (AI aktarım maddesi eklendi).
   - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
   - [ ] 3.5 hasta randevu ekranları
   - [ ] 3.6 AI altyapısı + tedavi önerisi
@@ -337,6 +352,9 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] KVKK saklama süreleri için hukukçu teyidi al.
 - [ ] Hukukçu teyidi: Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;
       Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
+- [ ] Hukukçu teyidi: **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
+      aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
+- [ ] Hukukçu teyidi: şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.

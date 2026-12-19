@@ -208,12 +208,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             AddHistory(a, AppointmentChange.Created, null, null, outside, null);
             // Personel, kliniğin yürürlükteki metnini hastaya bildirdiğini onaylar: kayıt o sürüme bağlanır.
             var (noticeId, consentId) = await consentTexts.CurrentIdsAsync(tc);
-            db.ConsentRecords.Add(new ConsentRecord
-            {
-                PatientId = patientId, AppointmentId = a.Id, Channel = ConsentChannel.Staff, RecordedByUserId = RequireUser(),
-                InformationNoticeGiven = true, ExplicitConsentGiven = true,
-                InformationNoticeTextId = noticeId, ExplicitConsentTextId = consentId,
-            });
+            // Kutu: "aydınlatma metni bildirildi / onay alındı" → aydınlatma + açık rıza; AI aktarımı personel akışında sorulmaz.
+            db.ConsentRecords.AddRange(Consent.ConsentTextService.Records(access.ClinicId, patientId, a.Id, ConsentChannel.Staff,
+                RequireUser(), null, noticeId, consentId, explicitConsent: true, aiTransfer: null));
             AuditBackdated(a, start);
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });
             audit.Add("appointment.create", nameof(Appointment), a.Id.ToString(),

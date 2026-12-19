@@ -26,6 +26,12 @@ public enum ConsentChannel { Online = 1, Staff = 2 }
 /// <summary>KVKK metin türü: aydınlatma metni (bilgilendirme) ve açık rıza metni.</summary>
 public enum ConsentTextKind { InformationNotice = 1, ExplicitConsent = 2 }
 
+/// <summary>
+/// Ayrı ayrı kaydedilen onaylar: aydınlatma metninin okunması (zorunlu bilgilendirme, rıza değil), şikâyet/sağlık
+/// verisi için açık rıza (isteğe bağlı) ve şikâyetin yurt dışındaki AI hizmetine aktarımı için açık rıza (isteğe bağlı).
+/// </summary>
+public enum ConsentKind { InformationNoticeAcknowledged = 1, ExplicitConsent = 2, AiTransfer = 3 }
+
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 
 /// <summary>Tanıtım sayfası bölümleri; yönetici görünürlük ve sırayı belirler.</summary>

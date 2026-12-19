@@ -111,12 +111,32 @@ public sealed class ConsentTextService(IAppDbContext db, ClinicAccess access, IA
         return await GetVersionAsync(t.Id, ct);
     }
 
-    /// <summary>Kayıt anında yürürlükteki sürümler (ConsentRecords bağlantısı için).</summary>
-    public async Task<(Guid? Notice, Guid? Consent)> CurrentIdsAsync(CancellationToken ct)
+    /// <summary>
+    /// Kayıt anında yürürlükteki sürümler (ConsentRecords bağlantısı için). `clinicId` verilirse tenant filtresi atlanır
+    /// (herkese açık online akış). Her klinikte iki metin de vardır (oluşturmada + DbInitializer); yoksa sunucu hatasıdır.
+    /// </summary>
+    public async Task<(Guid Notice, Guid Consent)> CurrentIdsAsync(CancellationToken ct, Guid? clinicId = null)
     {
-        var all = await db.ConsentTexts.AsNoTracking().Select(x => new { x.Kind, x.Version, x.Id }).ToListAsync(ct);
-        Guid? Latest(ConsentTextKind k) => all.Where(x => x.Kind == k).OrderByDescending(x => x.Version).Select(x => (Guid?)x.Id).FirstOrDefault();
+        var q = clinicId is { } cid ? db.ConsentTexts.IgnoreQueryFilters().Where(x => x.ClinicId == cid) : db.ConsentTexts;
+        var all = await q.AsNoTracking().Select(x => new { x.Kind, x.Version, x.Id }).ToListAsync(ct);
+        Guid Latest(ConsentTextKind k) => all.Where(x => x.Kind == k).OrderByDescending(x => x.Version).Select(x => (Guid?)x.Id).FirstOrDefault()
+            ?? throw new InvalidOperationException($"Clinic has no {k} text");
         return (Latest(ConsentTextKind.InformationNotice), Latest(ConsentTextKind.ExplicitConsent));
+    }
+
+    /// <summary>Onay kayıtları: tür başına ayrı satır, gösterilen metin sürümüyle.</summary>
+    public static IEnumerable<ConsentRecord> Records(Guid clinicId, Guid patientId, Guid appointmentId, ConsentChannel channel,
+        Guid? userId, string? ip, Guid noticeId, Guid consentId, bool explicitConsent, bool? aiTransfer)
+    {
+        ConsentRecord R(ConsentKind k, bool granted, Guid textId) => new()
+        {
+            ClinicId = clinicId, PatientId = patientId, AppointmentId = appointmentId, Channel = channel,
+            RecordedByUserId = userId, IpAddress = ip, Kind = k, Granted = granted, ConsentTextId = textId,
+        };
+        yield return R(ConsentKind.InformationNoticeAcknowledged, true, noticeId);
+        yield return R(ConsentKind.ExplicitConsent, explicitConsent, consentId);
+        // AI aktarımı yalnızca sorulduğu akışta (online) kaydedilir.
+        if (aiTransfer is { } ai) yield return R(ConsentKind.AiTransfer, ai, consentId);
     }
 
     /// <summary>

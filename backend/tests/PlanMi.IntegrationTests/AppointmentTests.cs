@@ -381,18 +381,24 @@ public class AppointmentTests(PlanMiFactory f)
         using var scope = f.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
         var id = IdOf(a);
-        var consent = await db.ConsentRecords.IgnoreQueryFilters().SingleAsync(x => x.AppointmentId == id);
+        // Personel kutusu: aydınlatma + açık rıza ayrı satırlar; AI aktarımı personel akışında sorulmaz.
+        var records = await db.ConsentRecords.IgnoreQueryFilters().Where(x => x.AppointmentId == id).OrderBy(x => x.Kind).ToListAsync();
+        Assert.Equal([PlanMi.Domain.Enums.ConsentKind.InformationNoticeAcknowledged, PlanMi.Domain.Enums.ConsentKind.ExplicitConsent],
+            records.Select(r => r.Kind));
         var adminId = (await _api.Login(c.AdminEmail, c.Password)).User.GetProperty("id").GetGuid();
-        Assert.Equal(PlanMi.Domain.Enums.ConsentChannel.Staff, consent.Channel);
-        Assert.Equal(adminId, consent.RecordedByUserId);
-        Assert.True(consent.InformationNoticeGiven && consent.ExplicitConsentGiven);
-        Assert.Equal(a.GetProperty("appointment").GetProperty("patientId").GetGuid(), consent.PatientId);
-        Assert.True(consent.CreatedAtUtc > DateTime.UtcNow.AddMinutes(-5));
-        // Kayıt, kliniğin o an yürürlükteki KVKK metni sürümlerine bağlanır.
+        Assert.All(records, r =>
+        {
+            Assert.Equal(PlanMi.Domain.Enums.ConsentChannel.Staff, r.Channel);
+            Assert.Equal(adminId, r.RecordedByUserId);
+            Assert.True(r.Granted);
+            Assert.Equal(a.GetProperty("appointment").GetProperty("patientId").GetGuid(), r.PatientId);
+            Assert.True(r.CreatedAtUtc > DateTime.UtcNow.AddMinutes(-5));
+        });
+        // Her satır, kliniğin o an yürürlükteki KVKK metni sürümüne bağlanır.
         var texts = (await (await c.Admin.GetAsync("/api/v1/clinic/consent-texts")).ReadAs<JsonElement>()).GetProperty("current");
         Guid CurrentId(string kind) => texts.EnumerateArray().Single(t => t.GetProperty("kind").GetString() == kind).GetProperty("id").GetGuid();
-        Assert.Equal(CurrentId("InformationNotice"), consent.InformationNoticeTextId);
-        Assert.Equal(CurrentId("ExplicitConsent"), consent.ExplicitConsentTextId);
+        Assert.Equal(CurrentId("InformationNotice"), records[0].ConsentTextId);
+        Assert.Equal(CurrentId("ExplicitConsent"), records[1].ConsentTextId);
     }
 
     [Fact]

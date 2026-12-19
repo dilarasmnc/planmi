@@ -14,7 +14,7 @@ namespace PlanMi.Application.Consent;
 /// </summary>
 public static partial class ConsentTemplates
 {
-    public const string TemplateVersion = "2026.1";
+    public const string TemplateVersion = "2026.2";
     public const int MaxBodyLength = 20000;
 
     /// <summary>Metinde kullanılabilen alanlar (panelde ipucu olarak listelenir).</summary>
@@ -101,6 +101,7 @@ public static partial class ConsentTemplates
         ## Aktarım
         Kişisel verileriniz yalnızca yukarıdaki amaçlarla sınırlı olmak üzere;
         - Randevu sistemini sağlayan yazılım hizmet sağlayıcısına (veri işleyen sıfatıyla) ve onun kullandığı barındırma ve e-posta gönderim hizmeti sağlayıcılarına,
+        - Ayrıca açık rıza vermeniz halinde, şikâyet açıklamanız uygun randevu türünü önermek amacıyla ad, telefon ve e-posta gibi kişisel bilgiler çıkarıldıktan sonra yurt dışındaki yapay zekâ hizmet sağlayıcılarına,
         - Talep halinde kanunen yetkili kamu kurum ve kuruluşlarına
 
         aktarılabilir. Hizmet sağlayıcıların sunucuları yurt dışında bulunabilir; bu durumda aktarım KVKK'nın 9. maddesine uygun olarak yapılır.
@@ -149,6 +150,7 @@ public static partial class ConsentTemplates
         ## Transfers
         Your personal data may be transferred, only for the purposes above, to:
         - the software service provider that operates the booking system (as data processor) and the hosting and email delivery providers it uses,
+        - if you give separate explicit consent, AI service providers located abroad, to which your complaint description is sent, after personal details such as name, phone and email have been removed, to suggest a suitable appointment type,
         - authorised public authorities, upon request.
 
         The servers of these providers may be located abroad; in that case the transfer is carried out in accordance with Article 9 of the KVKK.
@@ -170,6 +172,11 @@ public static partial class ConsentTemplates
 
         Açık rıza vermek zorunlu değildir; vermemem randevu almama engel olmaz. Bu durumda şikâyet açıklaması yazmadan randevu alabilirim.
 
+        ## Yapay zekâ ile randevu türü önerisi
+        Bu onay ayrıca ve ayrı bir kutuyla istenir: Şikâyetimin, uygun randevu türünü önermek amacıyla yurt dışındaki bir yapay zekâ hizmetine gönderilmesine onay veriyorum.
+
+        Gönderimden önce açıklamadaki telefon, e-posta ve benzeri kişisel bilgiler otomatik olarak çıkarılır; adım, telefonum ve e-postam gönderilmez. Bu onay da zorunlu değildir; vermezsem şikâyetim hiçbir dış hizmete gönderilmez ve tedavi türünü kendim seçerim. Öneri bir tanı değildir; kesin değerlendirmeyi hekim yapar.
+
         Açık rızamı dilediğim zaman {klinik_eposta} adresine bildirerek geri alabileceğimi biliyorum. Rızamı geri almam, geri alma tarihine kadar yapılan işlemleri etkilemez.
         """;
 
@@ -180,6 +187,11 @@ public static partial class ConsentTemplates
         I give my explicit consent to {klinik_adi} processing the complaint description I choose to write when booking (which may qualify as health data) for the purposes of planning my appointment and carrying out my treatment, and to its transfer for these purposes to the service providers of the booking system (whose servers may be located abroad).
 
         Giving explicit consent is not mandatory; not giving it does not prevent me from booking an appointment. In that case I can book without writing a complaint description.
+
+        ## AI-assisted appointment type suggestion
+        This consent is requested separately, with its own checkbox: I consent to my complaint being sent to an AI service located abroad in order to suggest a suitable appointment type.
+
+        Before sending, phone numbers, email addresses and similar personal details in the description are removed automatically; my name, phone and email are not sent. This consent is not mandatory either; if I do not give it, my complaint is not sent to any external service and I choose the treatment type myself. The suggestion is not a diagnosis; the dentist makes the final assessment.
 
         I know that I can withdraw my consent at any time by notifying {klinik_eposta}. Withdrawal does not affect processing carried out before the date of withdrawal.
         """;
