@@ -112,7 +112,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Cors__AllowedOrigins` | Virgülle ayrılmış izinli frontend adresleri |
 | `App__PublicWebUrl` | E-posta linklerinin işaret edeceği frontend adresi |
 | `Seed__SuperAdminEmail/Password/Name` | Yalnızca DB'de süper admin yoksa kullanılır. **Production'da zorunlu**; geliştirme varsayılanları (`admin@planmi.local` / `ChangeMe!12345`) reddedilir ve uygulama başlamaz. İlk girişten sonra şifre değişkenini silin |
-| `Email__Smtp__Host/Port/UseStartTls/Username/Password`, `Email__FromAddress`, `Email__FromName` | SMTP ayarları |
+| `Email__Smtp__Host/Port/UseStartTls/Username/Password`, `Email__FromAddress`, `Email__FromName` | SMTP ayarları. Kullanıcı adı verilirse şifre zorunludur (eksikse API açılmaz ve hangi değişkenin eksik olduğunu yazar); kullanıcı adı boşsa kimlik doğrulama yapılmaz (Mailpit) |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -260,7 +260,7 @@ node run.js onboarding                       # yalnızca biri
    - `Email__Smtp__Host=smtp-relay.brevo.com`
    - `Email__Smtp__Port=587`
    - `Email__Smtp__UseStartTls=true`
-   - `Email__Smtp__Username=...`, `Email__Smtp__Password=...`
+   - `Email__Smtp__Username=...`, `Email__Smtp__Password=...` (ikisi birlikte; şifre eksikse uygulama başlamaz)
    - `Email__FromAddress=no-reply@<alanadınız>`
 3. Ücretsiz katmanın güncel günlük gönderim limitini Brevo'nun fiyat sayfasından kontrol edin.
 

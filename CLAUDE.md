@@ -10,6 +10,13 @@ genişleyebilir ama onlara özel özellik **eklenmez**.
 - Emin olunmayan kararda varsayım yapma, Dilara'ya sor.
 - Kritik iş kurallarına test yaz: slot hesaplama, çakışma, yetkilendirme/tenant izolasyonu, bildirim tekrarı.
 - Repo: `github.com/dilarasmnc/planmi`. `.env` asla commit edilmez.
+- **Push öncesi tam doğrulama (onaylı):** her push'tan önce yerelde backend testleri (`dotnet test`, birim + entegrasyon),
+  frontend kontrolleri (`tsc -b`, `npm run lint`, `npm test`, `npm run i18n:check`, `npm run build`) ve **tüm** E2E betikleri
+  (`cd e2e && npm test`) çalıştırılır; yalnızca hepsi geçerse push edilir. Bir seçici/metin değişince tüm betiklerde aranır.
+- **Raporda CI durumu commit bazında** yazılır (her commit için iş akışları ayrı ayrı); arada başarısız olan bir commit
+  olduysa açıkça belirtilir.
+- GitHub Actions sürümleri Node 24 çalışma zamanlı güncel ana sürümlerdedir (checkout v7, setup-dotnet v6, setup-node v7,
+  upload-artifact v7, download-artifact v8); yükseltmede sürüm notlarındaki kırıcı değişiklikler kontrol edilir.
 
 ## Teknoloji
 - Backend: ASP.NET Core Web API **.NET 10 (LTS)**, EF Core, SQL Server (dev: Docker, canlı: Azure SQL)
@@ -147,7 +154,8 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   yaklaşınca "sonraki seansınızı planlayın" hatırlatması.
 - Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed; en fazla 3 deneme; DedupKey ile tekrar yok.
 - **E-posta servisi (onaylı):** SMTP (MailKit) + **Brevo ücretsiz katman**; sağlayıcı yalnızca `Email__*` ortam
-  değişkenleriyle değişir (lokalde Mailpit). Onay/değişiklik/iptal e-postaları backend'den anında gider;
+  değişkenleriyle değişir (lokalde Mailpit). `Email__Smtp__Username` verilirse `Email__Smtp__Password` zorunlu; eksikse
+  uygulama veritabanına dokunmadan anlaşılır hatayla durur (`EmailOptionsValidator`); kullanıcı adı boşsa kimlik doğrulama yapılmaz. Onay/değişiklik/iptal e-postaları backend'den anında gider;
   hatırlatmalar Functions ile. E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
   `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
 - **Harita (KVKK, onaylı):** varsayılan olarak **yüklenmez** (karo sunucusu ziyaretçi IP'sini görür); yerinde
@@ -264,7 +272,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 20 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 109 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -374,7 +382,12 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         1 tedavi → 2 hekim veya "Fark etmez" → 3 gün şeridi (14 günlük sayfalar, pencere dışı/geçmiş gün pasif) + sabah/öğleden sonra/
         akşam saatleri ("fark etmez"de saatin altında hekim adı) → 4 bilgiler + KVKK + e-posta kodu → sonuç. `?tedavi=` tedaviyi seçip 2. adımdan
         başlatır (bilinmeyen id uyarıyla 1. adıma). Üstte ilerleme çubuğu; seçim özetinde her satır "Değiştir" ile ilgili adıma döner.
-        **Saatler her zaman klinik saat diliminde** gösterilir ve bu sayfada yazılır; tarih TR `GG.AA.YYYY`, EN `DD/MM/YYYY`, 24 saat.
+        **Saatler her zaman klinik saat diliminde** gösterilir; hastaya teknik ad (`Europe/Istanbul`) **gösterilmez**, yalnızca
+        "Saatler klinik saatine göredir" / "Times are shown in the clinic's local time". Tarih TR `GG.AA.YYYY`, EN `DD/MM/YYYY`, 24 saat.
+        **İptal süresi uyarısı (onaylı):** seçilen saat hastanın değişiklik/iptal süresinin içindeyse (klinik ayarı
+        `PatientChangeDeadlineHours`, `options.changeDeadlineHours`) onaydan önce "Bu randevuya {X} saatten az kaldığı için online iptal veya
+        değişiklik yapamayacaksınız. Gerekirse kliniği arayın." + telefon (`DeadlineNotice`); yeni randevuda özetin altında, taşımada yeni saatin
+        altında (süre `startUtc − changeDeadlineUtc`'den türetilir). Kod alanı `inputmode=numeric` + `autocomplete=one-time-code`.
         **KVKK adımı:** aydınlatma onayı zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet alanı kapalı (kilit notu); metinler sayfada
         açılır ("… metnini oku", yürürlükteki sürüm). AI aktarım kutusu ve tedavi önerisi **gösterilmez** (3.6); istek `aiTransfer=false`.
         Bilgiler (ad/telefon/e-posta) sekme oturumunda (`sessionStorage`) taslak olarak kalır, randevu oluşunca silinir; gizli honeypot alanı.

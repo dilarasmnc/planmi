@@ -2,10 +2,12 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using PlanMi.Api.Auth;
 using PlanMi.Api.Infrastructure;
 using PlanMi.Application;
 using PlanMi.Infrastructure;
+using PlanMi.Infrastructure.Notifications;
 using PlanMi.Infrastructure.Persistence;
 
 DotEnv.LoadIfPresent();
@@ -66,6 +68,10 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
+
+// Yapılandırma hatası (ör. SMTP kullanıcı adı var, şifre yok) veritabanına dokunmadan, anlaşılır mesajla durdurur.
+// ValidateOnStart tek başına app.Run()'da çalışır; migration'dan önce yakalamak için burada açıkça okunur.
+_ = app.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
 
 if (config.GetValue("Database:InitializeOnStartup", true))
     await DbInitializer.InitializeAsync(app.Services);

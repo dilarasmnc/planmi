@@ -55,10 +55,10 @@ jobs:
       RateLimits__OtpPerHour: "1000"
       RateLimits__BookingPerHour: "1000"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -98,13 +98,13 @@ jobs:
         working-directory: e2e
         env: { E2E_SHOTS_DIR: "${{ github.workspace }}/e2e-shots" }
         run: npm test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-screenshots
           path: e2e-shots
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-logs

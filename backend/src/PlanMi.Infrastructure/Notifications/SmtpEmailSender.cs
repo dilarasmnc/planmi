@@ -24,6 +24,28 @@ public sealed class EmailOptions
 }
 
 /// <summary>
+/// Başlangıç doğrulaması: SMTP kullanıcı adı verilmişse şifre de zorunludur (eksikse uygulama anlaşılır bir hatayla
+/// açılmaz). Kullanıcı adı boşsa kimlik doğrulama yapılmaz (Mailpit gibi yerel sunucular).
+/// </summary>
+public sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
+{
+    public ValidateOptionsResult Validate(string? name, EmailOptions o)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(o.Smtp.Host))
+            errors.Add("Email__Smtp__Host ayarlanmamış.");
+        if (o.Smtp.Port is < 1 or > 65535)
+            errors.Add("Email__Smtp__Port 1–65535 arasında olmalı.");
+        if (!string.IsNullOrWhiteSpace(o.Smtp.Username) && string.IsNullOrEmpty(o.Smtp.Password))
+            errors.Add("Email__Smtp__Username verilmiş ama Email__Smtp__Password boş. SMTP kimlik doğrulaması için şifreyi " +
+                       "ortam değişkeni olarak verin; kimlik doğrulama istemeyen sunucularda (ör. Mailpit) kullanıcı adını boş bırakın.");
+        if (string.IsNullOrWhiteSpace(o.FromAddress))
+            errors.Add("Email__FromAddress ayarlanmamış.");
+        return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+}
+
+/// <summary>
 /// SMTP ile e-posta (MailKit). Brevo, Azure Communication Services SMTP, Mailpit veya herhangi bir
 /// SMTP sunucusuyla yalnızca ortam değişkenleri değiştirilerek çalışır.
 /// </summary>
@@ -43,8 +65,13 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> options) : INotificat
         using var client = new SmtpClient();
         await client.ConnectAsync(o.Smtp.Host, o.Smtp.Port,
             o.Smtp.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto, ct);
-        if (!string.IsNullOrEmpty(o.Smtp.Username))
-            await client.AuthenticateAsync(o.Smtp.Username, o.Smtp.Password, ct);
+        if (!string.IsNullOrWhiteSpace(o.Smtp.Username))
+        {
+            // EmailOptionsValidator başlangıçta şifreyi zorunlu kılar; burası yalnızca ek güvence.
+            var password = o.Smtp.Password
+                ?? throw new InvalidOperationException("Email__Smtp__Password ayarlanmamış.");
+            await client.AuthenticateAsync(o.Smtp.Username, password, ct);
+        }
         await client.SendAsync(mime, ct);
         await client.DisconnectAsync(true, ct);
     }

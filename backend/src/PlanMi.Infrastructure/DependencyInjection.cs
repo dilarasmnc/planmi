@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PlanMi.Application.Abstractions;
 using PlanMi.Infrastructure.Auditing;
 using PlanMi.Infrastructure.Notifications;
@@ -24,7 +25,8 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAuditLogger, AuditLogger>();
 
-        services.Configure<EmailOptions>(config.GetSection("Email"));
+        services.AddOptions<EmailOptions>().Bind(config.GetSection("Email")).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddScoped<INotificationSender, SmtpEmailSender>();
 
         services.Configure<StorageOptions>(config.GetSection("Storage"));
