@@ -7,6 +7,7 @@ import { useLocalized } from '../calendar/data'
 import { telHref } from '../public/links'
 import { useUrlLanguage } from '../public/useUrlLanguage'
 import { bookingApi, bookingBase } from './api'
+import { DeadlineNotice } from './DeadlineNotice'
 import { SlotPicker } from './SlotPicker'
 import { formatSlot, formatZoned } from './time'
 import type { BookingOptions, BookingSlot, PatientAppointment } from './types'
@@ -203,7 +204,7 @@ function Reschedule({ a, token, lang, onDone, onClose }: {
               <option value={ANY}>{t('booking.anyDentist')}</option>
             </select>
           </div>
-          <p className="hint bk-tz">{t('booking.timezoneNote', { tz: a.timeZoneId })}</p>
+          <p className="hint bk-tz">{t('booking.timezoneNote')}</p>
           <SlotPicker queryKey={['manage-slots', token, dentist]} timeZone={a.timeZoneId} earliestUtc={o.data.earliestStartUtc}
             latestUtc={o.data.latestStartUtc} selected={slot} onSelect={setSlot} refreshKey={refreshKey}
             dentistName={dentist === ANY ? name : undefined}
@@ -212,6 +213,7 @@ function Reschedule({ a, token, lang, onDone, onClose }: {
           {save.error && <p className="alert alert-error" role="alert" data-testid="mg-error">{manageError(save.error, t)}</p>}
           <div className="bk-sticky-actions">
             {slot && <p className="mg-new" data-testid="mg-new-time">{t('manage.newTime')}: <strong>{formatSlot(slot.startUtc, a.timeZoneId, lang)}</strong>{dentist === ANY && ` · ${name(slot.dentistId)}`}</p>}
+            {slot && <DeadlineNotice startUtc={slot.startUtc} hours={deadlineHours(a)} phone={a.clinicPhone} />}
             <div className="bk-done-actions">
               <button type="button" className="btn btn-cta" disabled={!slot || save.isPending} onClick={() => slot && save.mutate(slot)} data-testid="mg-reschedule-confirm">
                 {t('manage.confirmReschedule')}
@@ -251,4 +253,9 @@ function Cancel({ a, token, onDone, onClose }: { a: PatientAppointment; token: s
       <p className="hint" style={{ marginBottom: 0 }}>{a.clinicPhone && <>{t('manage.callInstead')} <a href={telHref(a.clinicPhone)}>{a.clinicPhone}</a></>}</p>
     </section>
   )
+}
+
+/** Klinik değişiklik süresi (saat): yanıtta ayrı alan yok, başlangıç − son değişiklik zamanından türetilir. */
+function deadlineHours(a: PatientAppointment): number {
+  return Math.round((Date.parse(a.startUtc) - Date.parse(a.changeDeadlineUtc)) / 3_600_000)
 }

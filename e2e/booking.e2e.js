@@ -86,6 +86,9 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   check(await noOverflow(page), `${tag}: yatay taşma yok (adım 3)`)
   const times = await page.locator('[data-testid=bk-time] > span').allTextContents()
   check(times.every((x) => /^\d{2}:\d{2}$/.test(x)), `${tag}: saatler 24 saat SS:dd`)
+  const tzNote = await page.locator('.bk-tz').textContent()
+  check(tzNote === tx(lang, 'Saatler klinik saatine göredir.', "Times are shown in the clinic's local time.") && !/Europe|Istanbul/.test(tzNote),
+    `${tag}: saat dilimi notunda teknik ad yok`)
   // Birkaç gün sonrası: değişiklik süresi (24 saat) dolmamış olsun.
   await page.locator('[data-testid=bk-days] button:not([disabled])').nth(3).click()
   await page.screenshot({ path: out(`${tag}-3-saat`), fullPage: !mobile })
@@ -95,6 +98,7 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   await page.waitForSelector('[data-testid=bk-step-4]:visible')
   check(await page.locator('[data-testid=bk-complaint-locked]').isVisible() && await page.locator('#bk-complaint').count() === 0,
     `${tag}: açık rıza olmadan şikâyet alanı kapalı`)
+  check(await page.locator('[data-testid=bk-deadline-warning]').count() === 0, `${tag}: süre dışındaki saatte iptal süresi uyarısı yok`)
   await page.screenshot({ path: out(`${tag}-4-bilgiler`), fullPage: !mobile })
   const email = `hasta-${tag}-${Date.now()}@example.com`
   await page.fill('#bk-name', lang === 'en' ? 'Jane Smith' : 'Ayşe Işık')
@@ -113,6 +117,8 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   await page.waitForSelector('[data-testid=bk-code-step]')
   check((await page.locator('[data-testid=bk-resend]').textContent()).match(/\d+/), `${tag}: yeniden gönderim için geri sayım`)
   const { code } = await codeFor(email)
+  check(await page.getAttribute('#bk-code', 'autocomplete') === 'one-time-code' && await page.getAttribute('#bk-code', 'inputmode') === 'numeric',
+    `${tag}: kod alanı one-time-code + sayısal klavye`)
   await page.fill('#bk-code', code)
   await page.locator('[data-testid=bk-code-step]').scrollIntoViewIfNeeded()
   await page.screenshot({ path: out(`${tag}-5-kod`), fullPage: !mobile })
@@ -156,9 +162,19 @@ run('Hasta online randevu akışı', async () => {
       const before = await page.locator('[data-testid=mg-when]').textContent()
       await page.click('[data-testid=mg-reschedule]')
       await page.waitForSelector('[data-testid=mg-reschedule-card] [data-testid=bk-time]')
+      check(!/Europe|Istanbul/.test(await page.locator('[data-testid=mg-reschedule-card] .bk-tz').textContent()), `${tag}: taşımada saat dilimi teknik adı yok`)
+      // İlk müsait günün ilk saati her zaman 24 saatlik değişiklik süresinin içindedir → onaydan önce uyarı
+      await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-days] button:not([disabled])').first().click()
+      await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-time]').first().click()
+      await page.waitForSelector('[data-testid=mg-reschedule-card] [data-testid=bk-deadline-warning]')
+      check((await page.locator('[data-testid=bk-deadline-warning]').textContent()).includes(
+        tx(lang, '24 saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız', 'less than 24 hours away')), `${tag}: taşımada iptal süresi uyarısı`)
+      if (mobile) await page.locator('[data-testid=bk-deadline-warning]').scrollIntoViewIfNeeded()
+      await page.screenshot({ path: out(`${tag}-8a-tasima-sure-uyarisi`), fullPage: !mobile })
       await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-days] button:not([disabled])').nth(4).click()
       await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-time]').nth(5).click()
       await page.waitForSelector('[data-testid=mg-new-time]')
+      check(await page.locator('[data-testid=bk-deadline-warning]').count() === 0, `${tag}: süre dışındaki yeni saatte uyarı kalktı`)
       await page.screenshot({ path: out(`${tag}-8-saat-degistir`), fullPage: !mobile })
       await page.click('[data-testid=mg-reschedule-confirm]')
       await page.waitForSelector('[data-testid=mg-done]')
@@ -202,6 +218,11 @@ run('Hasta online randevu akışı', async () => {
   await chosen.click()
   await page.click('[data-testid=bk-send-code]')
   check(await page.locator('.bk-field-error').count() === 4, 'boş formda ad, telefon, e-posta ve aydınlatma onayı uyarısı')
+  // İlk günün saatleri 24 saatlik değişiklik süresinin içinde: onaydan önce uyarı (klinik ayarındaki süreyle)
+  const warn = page.locator('[data-testid=bk-deadline-warning]')
+  check(await warn.isVisible() && (await warn.textContent()).includes('Bu randevuya 24 saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın.'),
+    'yakın saatte iptal/değişiklik süresi uyarısı')
+  check(await warn.locator('a[href^="tel:"]').count() === 1, 'uyarıda klinik telefonu')
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: out('hata-1-eksik-bilgi'), fullPage: true })
 

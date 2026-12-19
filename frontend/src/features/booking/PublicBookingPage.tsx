@@ -10,6 +10,7 @@ import type { PublicConsentTexts } from '../consent/types'
 import { telHref } from '../public/links'
 import { useUrlLanguage } from '../public/useUrlLanguage'
 import { bookingApi, bookingBase } from './api'
+import { DeadlineNotice } from './DeadlineNotice'
 import { SlotPicker } from './SlotPicker'
 import { formatSlot } from './time'
 import type { BookingOptions, BookingSlot, CreateResult } from './types'
@@ -155,7 +156,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
                   {slotNotice && (
                     <p className="alert alert-warning" role="alert" data-testid="bk-slot-taken">{t(slotNotice === 'taken' ? 'booking.slotTaken' : 'booking.slotOutOfWindow')}</p>
                   )}
-                  <p className="hint bk-tz">{t('booking.timezoneNote', { tz: o.timeZoneId })}</p>
+                  <p className="hint bk-tz">{t('booking.timezoneNote')}</p>
                   <SlotPicker queryKey={['booking', o.slug, treatment.id, dentist]} timeZone={o.timeZoneId}
                     earliestUtc={o.earliestStartUtc} latestUtc={o.latestStartUtc} selected={slot} refreshKey={refreshKey}
                     fetchSlots={(from, days) => bookingApi<BookingSlot[]>(`${bookingBase(o.slug)}/slots?treatmentTypeId=${treatment.id}`
@@ -172,6 +173,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
                     <Chosen label={t('booking.dentist')} value={dentistName(slot.dentistId)} onChange={() => go(2)} />
                     <Chosen label={t('booking.when')} value={formatSlot(slot.startUtc, o.timeZoneId, lang)} onChange={() => go(3)} testId="bk-chosen-time" />
                   </div>
+                  <DeadlineNotice startUtc={slot.startUtc} hours={o.changeDeadlineHours} phone={o.phone} />
                   <Details o={o} slot={slot} treatmentId={treatment.id} lang={lang}
                     onDone={setResult} onSlotLost={onSlotLost} onConsentChanged={onConsentChanged} />
                 </StepCard>

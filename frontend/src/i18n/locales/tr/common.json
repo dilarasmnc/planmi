@@ -935,7 +935,7 @@
     "morning": "Sabah",
     "afternoon": "Öğleden sonra",
     "evening": "Akşam",
-    "timezoneNote": "Saatler kliniğin saatine göredir ({{tz}}).",
+    "timezoneNote": "Saatler klinik saatine göredir.",
     "slotTaken": "Seçtiğiniz saat bu arada başka biri tarafından alındı. Lütfen başka bir saat seçin; bilgileriniz ve doğrulama kodunuz korunuyor.",
     "slotOutOfWindow": "Seçtiğiniz saat artık online randevu süresinin dışında. Lütfen başka bir saat seçin.",
     "yourDetails": "Bilgileriniz",
@@ -998,7 +998,9 @@
     "backToPage": "Klinik sayfasına dön",
     "loadError": "Sayfa yüklenemedi",
     "loadErrorText": "Lütfen biraz sonra tekrar deneyin.",
-    "notFoundText": "Bu klinik için online randevu sayfası bulunamadı."
+    "notFoundText": "Bu klinik için online randevu sayfası bulunamadı.",
+    "deadlineWarning_one": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın.",
+    "deadlineWarning_other": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın."
   },
   "manage": {
     "title": "Randevunuz",

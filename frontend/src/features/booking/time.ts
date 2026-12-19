@@ -54,3 +54,11 @@ export function formatZoned(iso: string, tz: string, lang: string): string {
   const z = zoned(iso, tz)
   return `${formatDate(z.date, lang)} ${z.time}`
 }
+
+/**
+ * Seçilen saat, hastanın online değişiklik/iptal süresinin içine mi düşüyor? (başlangıç − süre ≤ şimdi)
+ * Sunucudaki kuralla aynı: `now > start − hours` olduğunda değişiklik reddedilir; sınırda uyarı göstermek güvenli taraftır.
+ */
+export function insideChangeWindow(startUtc: string, deadlineHours: number, nowMs: number = Date.now()): boolean {
+  return Date.parse(startUtc) - deadlineHours * 3_600_000 <= nowMs
+}

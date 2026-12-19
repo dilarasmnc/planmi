@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, formatSlot, formatZoned, weekdayShort, zoned } from './time'
+import { addDays, daysBetween, formatSlot, formatZoned, insideChangeWindow, weekdayShort, zoned } from './time'
 
 describe('booking time (klinik saat dilimi)', () => {
   it('UTC anını klinik saat diliminde gösterir, cihaz saat diliminden bağımsız', () => {
@@ -18,5 +18,17 @@ describe('booking time (klinik saat dilimi)', () => {
     expect(formatSlot('2027-01-05T07:30:00Z', 'Europe/Istanbul', 'tr')).toBe('Salı, 05.01.2027 · 10:30')
     expect(formatSlot('2027-01-05T07:30:00Z', 'Europe/Istanbul', 'en')).toBe('Tuesday, 05/01/2027 · 10:30')
     expect(weekdayShort('2027-01-04', 'tr')).toBe('Pzt')
+  })
+})
+
+describe('insideChangeWindow', () => {
+  const now = Date.parse('2027-01-05T09:00:00Z')
+  it('süre içine düşen saat uyarı verir', () => {
+    expect(insideChangeWindow('2027-01-06T08:45:00Z', 24, now)).toBe(true)   // 23 sa 45 dk kala
+    expect(insideChangeWindow('2027-01-06T09:00:00Z', 24, now)).toBe(true)   // tam sınır
+  })
+  it('süre dışındaki saat uyarı vermez', () => {
+    expect(insideChangeWindow('2027-01-06T09:15:00Z', 24, now)).toBe(false)
+    expect(insideChangeWindow('2027-01-05T09:15:00Z', 0, now)).toBe(false)   // süre 0: her zaman değiştirilebilir
   })
 })

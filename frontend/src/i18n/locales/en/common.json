@@ -935,7 +935,7 @@
     "morning": "Morning",
     "afternoon": "Afternoon",
     "evening": "Evening",
-    "timezoneNote": "Times are in the clinic's local time ({{tz}}).",
+    "timezoneNote": "Times are shown in the clinic's local time.",
     "slotTaken": "Someone else booked the time you chose in the meantime. Please choose another time; your details and verification code are kept.",
     "slotOutOfWindow": "The time you chose is no longer within the online booking period. Please choose another time.",
     "yourDetails": "Your details",
@@ -998,7 +998,9 @@
     "backToPage": "Back to the clinic page",
     "loadError": "The page could not be loaded",
     "loadErrorText": "Please try again a little later.",
-    "notFoundText": "No online booking page was found for this clinic."
+    "notFoundText": "No online booking page was found for this clinic.",
+    "deadlineWarning_one": "Because this appointment is less than {{count}} hour away, you won't be able to cancel or change it online. If needed, call the clinic.",
+    "deadlineWarning_other": "Because this appointment is less than {{count}} hours away, you won't be able to cancel or change it online. If needed, call the clinic."
   },
   "manage": {
     "title": "Your appointment",
