@@ -19,7 +19,9 @@ public static class AuthSetup
 
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddHttpContextAccessor();
-        services.AddScoped<Application.Abstractions.ITenantContext, HttpTenantContext>();
+        services.AddScoped<HttpTenantContext>();
+        services.AddScoped<Application.Abstractions.ITenantContext>(sp => sp.GetRequiredService<HttpTenantContext>());
+        services.AddScoped<Application.Abstractions.IPublicClinicScope>(sp => sp.GetRequiredService<HttpTenantContext>());
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
         {

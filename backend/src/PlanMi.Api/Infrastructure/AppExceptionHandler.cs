@@ -19,6 +19,12 @@ public sealed class AppExceptionHandler(ILogger<AppExceptionHandler> log, IProbl
             pd = new ProblemDetails { Status = app.StatusCode, Title = app.ErrorCode };
             pd.Extensions["errorCode"] = app.ErrorCode;
             if (app is ValidationAppException { Fields: not null } v) pd.Extensions["fields"] = v.Fields;
+            if (app.Extensions is { } extra) foreach (var (k, val) in extra) pd.Extensions[k] = val;
+            if (app is TooManyRequestsAppException tm)
+            {
+                pd.Extensions["retryAfterSeconds"] = tm.RetryAfterSeconds;
+                ctx.Response.Headers.RetryAfter = tm.RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
         }
         else if (ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
         {

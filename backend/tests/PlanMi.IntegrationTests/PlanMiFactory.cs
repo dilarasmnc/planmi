@@ -50,6 +50,8 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("RateLimits:AuthPerMinute", "100000");
         builder.UseSetting("RateLimits:PublicPerMinute", "100000");
         builder.UseSetting("RateLimits:RefreshPerMinute", "100000");
+        builder.UseSetting("RateLimits:OtpPerHour", "100000");
+        builder.UseSetting("RateLimits:BookingPerHour", "100000");
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<INotificationSender>();

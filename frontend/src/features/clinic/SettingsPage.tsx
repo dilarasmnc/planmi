@@ -118,6 +118,18 @@ function SettingsForm({ initial }: { initial: ClinicSettings }) {
             <span className="hint">{t('settings.changeDeadlineHint')}</span>
             <FieldError error={save.error} field="patientChangeDeadlineHours" /></div>
         </div>
+        <div className="grid-2">
+          <div className="field"><label htmlFor="ml">{t('settings.minLead')}</label>
+            <div className="input-suffix"><input id="ml" type="number" min={0} max={168} value={f.onlineBookingMinLeadHours}
+              onChange={(e) => set('onlineBookingMinLeadHours', Number(e.target.value))} /><span>{t('settings.hours')}</span></div>
+            <span className="hint">{t('settings.minLeadHint')}</span>
+            <FieldError error={save.error} field="onlineBookingMinLeadHours" /></div>
+          <div className="field"><label htmlFor="md">{t('settings.maxDays')}</label>
+            <div className="input-suffix"><input id="md" type="number" min={1} max={365} value={f.onlineBookingMaxDaysAhead}
+              onChange={(e) => set('onlineBookingMaxDaysAhead', Number(e.target.value))} /><span>{t('settings.daysAhead')}</span></div>
+            <span className="hint">{t('settings.maxDaysHint')}</span>
+            <FieldError error={save.error} field="onlineBookingMaxDaysAhead" /></div>
+        </div>
         <label className="check-line"><input type="checkbox" checked={f.onlineBookingAutoConfirm} onChange={(e) => set('onlineBookingAutoConfirm', e.target.checked)} />
           <span>{t('settings.autoConfirm')}<span className="hint"> — {t('settings.autoConfirmHint')}</span></span></label>
         <label className="check-line"><input type="checkbox" checked={f.reminder2hEnabled} onChange={(e) => set('reminder2hEnabled', e.target.checked)} />

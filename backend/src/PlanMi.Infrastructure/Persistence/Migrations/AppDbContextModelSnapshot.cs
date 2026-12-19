@@ -104,6 +104,48 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("Appointments");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.AppointmentAccessToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("AppointmentAccessTokens");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.AppointmentNote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -329,6 +371,12 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("OnlineBookingAutoConfirm")
                         .HasColumnType("bit");
+
+                    b.Property<int>("OnlineBookingMaxDaysAhead")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OnlineBookingMinLeadHours")
+                        .HasColumnType("int");
 
                     b.Property<int>("PatientChangeDeadlineHours")
                         .HasColumnType("int");
@@ -687,6 +735,53 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.HasIndex("TreatmentTypeId");
 
                     b.ToTable("DentistTreatmentTypes");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.EmailVerificationCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(320)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("NormalizedEmail", "CreatedAtUtc");
+
+                    b.ToTable("EmailVerificationCodes");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Faq", b =>
@@ -1273,6 +1368,21 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.Navigation("Unit");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.AppointmentAccessToken", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.AppointmentNote", b =>
                 {
                     b.HasOne("PlanMi.Domain.Entities.Appointment", null)
@@ -1636,6 +1746,15 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("TreatmentType");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.EmailVerificationCode", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Faq", b =>

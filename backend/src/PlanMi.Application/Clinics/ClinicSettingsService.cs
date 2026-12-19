@@ -10,12 +10,13 @@ public sealed record ClinicSettingsDto(
     Guid Id, string Name, string Slug, ClinicStatus Status, string TimeZoneId, Language DefaultLanguage,
     string? Phone, string? Email, string? Address, string? City, string? District, double? Latitude, double? Longitude,
     int SlotStepMinutes, bool OnlineBookingAutoConfirm, int PatientChangeDeadlineHours, bool Reminder2hEnabled,
-    int PatientDataRetentionMonths, int ComplaintRetentionDays);
+    int PatientDataRetentionMonths, int ComplaintRetentionDays, int OnlineBookingMinLeadHours, int OnlineBookingMaxDaysAhead);
 
 public sealed record UpdateClinicSettingsRequest(
     string Name, Language DefaultLanguage, string? Phone, string? Email, string? Address, string? City, string? District,
     double? Latitude, double? Longitude, int SlotStepMinutes, bool OnlineBookingAutoConfirm, int PatientChangeDeadlineHours,
-    bool Reminder2hEnabled, int PatientDataRetentionMonths, int ComplaintRetentionDays, string? TimeZoneId = null);
+    bool Reminder2hEnabled, int PatientDataRetentionMonths, int ComplaintRetentionDays, string? TimeZoneId = null,
+    int? OnlineBookingMinLeadHours = null, int? OnlineBookingMaxDaysAhead = null);
 
 public sealed record OpeningHourDto(DayOfWeek DayOfWeek, TimeOnly? Open, TimeOnly? Close, bool IsClosed);
 
@@ -35,6 +36,9 @@ public sealed class ClinicSettingsService(IAppDbContext db, ClinicAccess access,
         // Yasal saklama süreleri: hasta verisi 12–240 ay, şikâyet metni 30–3650 gün.
         if (r.PatientDataRetentionMonths is < 12 or > 240) throw Field("patientDataRetentionMonths", "validation.range");
         if (r.ComplaintRetentionDays is < 30 or > 3650) throw Field("complaintRetentionDays", "validation.range");
+        // Online randevu penceresi: en az X saat önce (0–168), en fazla Y gün sonra (1–365). Verilmezse değişmez.
+        if (r.OnlineBookingMinLeadHours is < 0 or > 168) throw Field("onlineBookingMinLeadHours", "validation.range");
+        if (r.OnlineBookingMaxDaysAhead is < 1 or > 365) throw Field("onlineBookingMaxDaysAhead", "validation.range");
         if (r.Latitude is < -90 or > 90 || r.Longitude is < -180 or > 180) throw Field("latitude", "validation.range");
 
         // Saat dilimi tüm çalışma planlarının anlamını değiştirir: yalnızca süper admin (görüntüleme oturumu, düzenleme modu).
@@ -58,6 +62,8 @@ public sealed class ClinicSettingsService(IAppDbContext db, ClinicAccess access,
         c.Reminder2hEnabled = r.Reminder2hEnabled;
         c.PatientDataRetentionMonths = r.PatientDataRetentionMonths;
         c.ComplaintRetentionDays = r.ComplaintRetentionDays;
+        if (r.OnlineBookingMinLeadHours is { } lead) c.OnlineBookingMinLeadHours = lead;
+        if (r.OnlineBookingMaxDaysAhead is { } days) c.OnlineBookingMaxDaysAhead = days;
         audit.Add("clinic.settings.update", nameof(Clinic), c.Id.ToString(), r);
         await db.SaveChangesAsync(ct);
         return ToDto(c);
@@ -92,5 +98,6 @@ public sealed class ClinicSettingsService(IAppDbContext db, ClinicAccess access,
 
     private static ClinicSettingsDto ToDto(Clinic c) => new(c.Id, c.Name, c.Slug, c.Status, c.TimeZoneId, c.DefaultLanguage,
         c.Phone, c.Email, c.Address, c.City, c.District, c.Latitude, c.Longitude, c.SlotStepMinutes, c.OnlineBookingAutoConfirm,
-        c.PatientChangeDeadlineHours, c.Reminder2hEnabled, c.PatientDataRetentionMonths, c.ComplaintRetentionDays);
+        c.PatientChangeDeadlineHours, c.Reminder2hEnabled, c.PatientDataRetentionMonths, c.ComplaintRetentionDays,
+        c.OnlineBookingMinLeadHours, c.OnlineBookingMaxDaysAhead);
 }

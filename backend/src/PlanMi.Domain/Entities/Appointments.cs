@@ -125,3 +125,32 @@ public class ConsentText : Entity, IClinicScoped
     /// <summary>Yayınlayan kullanıcı; klinik oluşturulurken otomatik ilk sürümde null.</summary>
     public Guid? PublishedByUserId { get; set; }
 }
+
+/// <summary>
+/// Online randevu için e-posta doğrulama kodu: 6 hane, yalnızca hash'i saklanır, 10 dk geçerli, en fazla 5 deneme,
+/// tek kullanımlık (randevu oluşunca tüketilir). E-posta normalize edilmiş hâliyle tutulur.
+/// </summary>
+public class EmailVerificationCode : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public string NormalizedEmail { get; set; } = "";
+    public string CodeHash { get; set; } = "";
+    public DateTime ExpiresAtUtc { get; set; }
+    public int FailedAttempts { get; set; }
+    public DateTime? ConsumedAtUtc { get; set; }
+    public string? IpAddress { get; set; }
+}
+
+/// <summary>
+/// Hastanın randevusunu e-postadaki bağlantıyla yönetmesi için süreli, tek amaçlı erişim belirteci. Yalnızca hash'i
+/// saklanır. Manage: randevuyu görüntüleme/iptal/taşıma (randevu bitene kadar). Survey: 4. aşamada memnuniyet anketi.
+/// </summary>
+public class AppointmentAccessToken : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public Guid AppointmentId { get; set; }
+    public AccessTokenPurpose Purpose { get; set; }
+    public string TokenHash { get; set; } = "";
+    public DateTime ExpiresAtUtc { get; set; }
+    public DateTime? RevokedAtUtc { get; set; }
+}

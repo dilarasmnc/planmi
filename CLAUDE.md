@@ -259,7 +259,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 71 birim + 77 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.3 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 87 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -338,7 +338,31 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         uyarısı, sürüm geçmişi); randevu formunda "Aydınlatma metnini göster"; herkese açık `/klinik/{slug}/kvkk` (noindex,
         `#acik-riza`) ve tanıtım sayfası alt bilgisinde "KVKK Aydınlatma Metni" + "Açık Rıza Metni" bağlantıları.
         Şablon **hukukçu teyidi bekliyor** (Yapılacaklar); güncel şablon `2026.2` (AI aktarım maddesi eklendi).
-  - [ ] 3.4 online randevu API'si (OTP, hasta eşleştirme, limitler, yönetim linki)
+  - [x] 3.4 online randevu API'si (`PublicBookingController`, `Application/Booking/OnlineBookingService`). Anonim, `no-store`.
+        **Herkese açık kapsam:** `IPublicClinicScope.Enter(clinicId)` isteği slug'daki/bağlantıdaki kliniğe bağlar; bu kapsamda
+        gönderilmiş personel token'ı yok sayılır (kullanıcı/rol yok), tenant filtresi ve yazma koruması açık kalır; slot ve çakışma
+        mantığı personel akışıyla aynıdır (`InBookingTransactionAsync`). Yalnızca aktif klinik + yayındaki sayfa, aksi 404.
+        **Seçenekler:** aktif, online alınabilir, acil olmayan ve en az bir online hekimi olan tedaviler; online hekimler (fotoğraf/uzmanlık
+        yalnızca sayfada görünürse); güncel KVKK metin kimlik/sürümleri; pencere. Fiyat yok. **Slotlar:** en fazla 14 gün, pencere içinde;
+        "fark etmez"de saat başına tek seçenek (en erken boş hekim), ünite hastaya gösterilmez.
+        **Klinik ayarları:** `OnlineBookingMinLeadHours` (0–168, varsayılan 2), `OnlineBookingMaxDaysAhead` (1–365, varsayılan 60).
+        **E-posta kodu:** `EmailVerificationCodes` (hash = SHA-256(id:kod), `RandomNumberGenerator`), yeni kod öncekileri geçersiz kılar,
+        429 `otp.resendTooSoon`/`otp.tooManyCodes` (+`retryAfterSeconds`, Retry-After), gönderim hatasında kod iptal + 503
+        `email.sendFailed`. Doğrulama: `otp.invalid` (+`attemptsLeft`), `otp.tooManyAttempts`, `otp.expired`; yanlış deneme hemen
+        kaydedilir; kod yalnızca randevu oluşunca tüketilir (slot dolduysa hasta başka saatle aynı kodu kullanabilir).
+        **Oluşturma kontrolleri:** honeypot → `booking.rejected`; ad/telefon/e-posta zorunlu; KVKK kuralları
+        (`consent.noticeRequired`, `consent.complaintRequiresConsent`, `consent.aiRequiresExplicitConsent`); gösterilen metin güncel
+        değilse 409 `consent.textChanged`; `booking.tooSoon/tooFar`; `booking.slotUnavailable`; hastanın gelecek Pending/Confirmed
+        online randevusu ≥3 → 409 `booking.limitReached`. Durum otomatik onay ayarına göre; kaynak Online; geçmiş satırı kullanıcısız;
+        ConsentRecords Online kanal + IP; audit `appointment.online.create` (şikâyet metni değil, yalnızca `hasComplaint`).
+        Eşleşen hastanın telefonu ve dili güncellenir (e-posta kodla doğrulandı).
+        **Yönetim bağlantısı:** `AppointmentAccessTokens` (Manage, hash'li, randevu bitişine kadar geçerli; taşımada uzar), web adresi
+        `{PublicWebUrl}/randevu/{token}`; API'ye token **`X-Appointment-Token` başlığıyla** gider (URL/log'a girmez); geçersiz → 404
+        `booking.linkInvalid`. Hasta görüntüler, aynı tedavi için slot alır, taşır, iptal eder; değişiklik süresi geçtiyse
+        `booking.changeDeadlinePassed`, Pending/Confirmed dışı `booking.notChangeable`. Hastaya dönen özet: şikâyet, not, ünite yok.
+        **E-postalar** (`Emails/BookingEmails`): kod, onaylandı/talep alındı, değiştirildi, iptal; hastanın dilinde, klinik saat diliminde,
+        şikâyet içermez; onay/değişiklik/iptal şimdilik istekte gönderilir (hata loglanır, randevu geri alınmaz; yeniden deneme 4. aşamada).
+        **Rate limit:** `Otp` (IP başına saatte 10) ve `Booking` (saatte 20), `RateLimits__OtpPerHour/BookingPerHour`.
   - [ ] 3.5 hasta randevu ekranları
   - [ ] 3.6 AI altyapısı + tedavi önerisi
   - [ ] 3.7 AI içerik asistanı

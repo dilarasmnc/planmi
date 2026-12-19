@@ -55,6 +55,9 @@ run('Yeni klinik kurulumu (panel)', async () => {
   await page.fill('#cc', 'İstanbul')
   await page.selectOption('#ss', '15')
   await page.fill('#dh', '12')
+  check(await page.inputValue('#ml') === '2' && await page.inputValue('#md') === '60', 'online randevu penceresi varsayılanı 2 saat / 60 gün')
+  await page.fill('#ml', '4')
+  await page.fill('#md', '30')
   await page.fill('#rp', '6') // geçersiz: en az 12 ay
   await page.click('button:has-text("Ayarları kaydet")')
   await page.waitForSelector('.alert-error, .hint[style*=danger]')
@@ -62,6 +65,8 @@ run('Yeni klinik kurulumu (panel)', async () => {
   await page.fill('#rp', '120')
   await page.click('button:has-text("Ayarları kaydet")')
   await page.waitForSelector('text=Ayarlar kaydedildi.')
+  await page.reload(); await page.waitForSelector('#ml')
+  check(await page.inputValue('#ml') === '4' && await page.inputValue('#md') === '30', 'online randevu penceresi kaydedildi')
   const sat = page.locator('.hours-row[data-day=Saturday]')
   const satClose = sat.locator('.time-input').nth(1)
   await satClose.fill('1330'); await satClose.blur()

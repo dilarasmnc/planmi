@@ -120,6 +120,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Database__MigrateOnStartup` | `true` (varsayılan): açılışta migration uygulanır |
 | `ForwardedHeaders__Enabled` | Reverse proxy arkasında `true` yapılır (gerçek istemci IP'si için) |
 | `RateLimits__AuthPerMinute`, `RateLimits__RefreshPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 120 / 60; oturum yenileme girişten ayrı) |
+| `RateLimits__OtpPerHour`, `RateLimits__BookingPerHour` | IP başına saatlik limit: e-posta kodu gönderme (varsayılan 10) ve online randevu oluşturma/iptal/taşıma (varsayılan 20) |
 | `VITE_API_BASE_URL` | Frontend build'ine gömülen API adresi (gizli bilgi değildir) |
 | `VITE_MAP_TILE_URL` | Klinik sayfası harita karoları (`https://…/{z}/{x}/{y}.png`). Boşsa harita sunulmaz, yalnızca "Yol tarifi al" görünür. OSM'nin kendi sunucusu yalnızca geliştirme içindir |
 | `VITE_MAP_TILE_ATTRIBUTION` | Karo sağlayıcısının istediği atıf metni (haritanın köşesinde görünür) |
@@ -140,6 +141,8 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
 - **Birim testleri (KVKK şablonları):** şablonların yalnızca tanımlı alanları kullanması ve tamamen doldurulması,
   boş değerlerin "—" olması, Türkçe karakterli yanlış alan adlarının (`{klinik_adı}`) yakalanması, boş EN'in TR'ye düşmesi.
+- **Birim testleri (KVKK/online randevu):** AI'a gidecek şikâyet metninden telefon, e-posta, bağlantı, tarih, IBAN, uzun numara ve
+  hasta adının temizlenmesi (kısa tıbbi sayılar korunur); tekrar gelen hasta için ad normalizasyonu (büyük/küçük harf, Türkçe İ/ı, boşluk).
 - **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar),
   harita/yol tarifi bağlantıları, KVKK metni biçim ayrıştırıcısı (başlık/madde/paragraf, HTML yok).
 - **Entegrasyon testleri** (gerçek SQL Server):
@@ -163,6 +166,10 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     bilinmeyen alan, TR zorunlu, 20.000 karakter, eski sürüme dayalı yayın → 409), personelin okuyup yalnızca yöneticinin
     yayınlaması, klinikler arası izolasyon, herkese açık uç nokta (taslak/askıdaki/bilinmeyen klinik 404, iç alan yok),
     randevunun KVKK kaydının yürürlükteki sürüm kimliklerine bağlanması
+  - Online randevu: seçenekler (fiyat/acil tür yok), randevu penceresi ve "fark etmez" slotları, e-posta kodu (hash'li saklama,
+    60 sn yeniden gönderim, saatte 5 kod, 5 deneme, süre, tek kullanım, honeypot), KVKK onay kuralları ve tür başına kayıt,
+    metin değiştiyse 409, tekrar gelen hasta eşleştirmesi ve 3 gelecek randevu sınırı, yönetim bağlantısı (görüntüleme, taşıma,
+    iptal, değişiklik süresi), personel token'ının herkese açık kapsamda yetki taşımaması, klinikler arası izolasyon
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -294,10 +301,16 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 - **Audit log:** Süper adminin tüm değiştirici işlemleri ve klinik paneline her erişimi; ayrıca giriş, şifre değişikliği ve personel değişiklikleri.
 - **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
 - **CORS:** Yalnızca `Cors__AllowedOrigins` içindeki adreslere açıktır.
-- **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek.
+- **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek; e-posta kodu IP başına saatte 10, online randevu işlemleri saatte 20.
 - **KVKK metinleri:** Aydınlatma ve açık rıza metinleri klinik başına sürümlüdür (`ConsentTexts`); yayınlanan sürüm değiştirilemez,
-  hastanın onayladığı sürüm `ConsentRecords`'a kimliğiyle yazılır. Devora şablonu (`2026.1`) **hukukçu teyidi bekliyor**.
+  hastanın onayladığı sürüm `ConsentRecords`'a onay türü başına ayrı satırla yazılır. Devora şablonu (`2026.2`) **hukukçu teyidi bekliyor**.
   Herkese açık: `GET /api/v1/public/clinics/{slug}/consent-texts`, sayfa `/klinik/{slug}/kvkk`; panel: `/panel/kvkk`
   (`GET/POST /api/v1/clinic/consent-texts`, yalnızca yönetici yayınlar).
+- **Online randevu API'si** (anonim, `Cache-Control: no-store`):
+  `GET /api/v1/public/clinics/{slug}/booking/options`, `GET …/booking/slots?treatmentTypeId&dentistId&from&days` (≤14 gün),
+  `POST …/booking/verification-codes` (202; 6 haneli kod e-postayla), `POST …/booking/appointments` (201; kod + KVKK onayları).
+  Yönetim bağlantısı (`/randevu/{token}`): token URL'de değil **`X-Appointment-Token` başlığında** gönderilir (sunucu loglarına girmez):
+  `GET /api/v1/public/appointments/manage`, `GET …/manage/slots`, `POST …/manage/cancel`, `POST …/manage/reschedule`.
+  Kodlar ve bağlantı token'ları yalnızca hash'li saklanır; bağlantı randevu bitince geçersizleşir.
 - **Fontlar:** Yerelden sunulur. Google Fonts kullanılmaz, böylece kullanıcı IP'si üçüncü tarafa gitmez.
 - **Veritabanı:** Tüm metin alanları NVARCHAR'dır (Türkçe karakter desteği).

@@ -16,6 +16,17 @@ public interface ITenantContext
     string? IpAddress { get; }
 }
 
+/// <summary>
+/// Herkese açık (anonim) online randevu istekleri için tenant bağlamı: klinik adresteki slug'dan çözülür, istek boyunca
+/// o kliniğe kapsamlanır. Böylece tenant filtresi ve klinikler arası yazma koruması açık kalır; personel kuralları
+/// (slot, çakışma) aynen kullanılır. Kapsam içinde kullanıcı/rol yoktur: istekle bir personel token'ı gelse bile
+/// personel yetkisi kullanılamaz.
+/// </summary>
+public interface IPublicClinicScope
+{
+    void Enter(Guid clinicId);
+}
+
 public interface IClock
 {
     DateTime UtcNow { get; }

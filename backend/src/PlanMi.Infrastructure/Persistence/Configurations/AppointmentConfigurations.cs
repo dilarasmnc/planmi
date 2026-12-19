@@ -73,6 +73,31 @@ public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord
     }
 }
 
+public class EmailVerificationCodeConfiguration : IEntityTypeConfiguration<EmailVerificationCode>
+{
+    public void Configure(EntityTypeBuilder<EmailVerificationCode> b)
+    {
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.NormalizedEmail).HasMaxLength(320).IsRequired();
+        b.Property(x => x.CodeHash).HasMaxLength(128).IsRequired();
+        b.Property(x => x.IpAddress).HasMaxLength(64);
+        // E-posta başına saatlik sayım tüm klinikler genelinde yapılır (e-posta kotası korunur).
+        b.HasIndex(x => new { x.NormalizedEmail, x.CreatedAtUtc });
+    }
+}
+
+public class AppointmentAccessTokenConfiguration : IEntityTypeConfiguration<AppointmentAccessToken>
+{
+    public void Configure(EntityTypeBuilder<AppointmentAccessToken> b)
+    {
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.HasIndex(x => x.AppointmentId);
+    }
+}
+
 public class ConsentTextConfiguration : IEntityTypeConfiguration<ConsentText>
 {
     public void Configure(EntityTypeBuilder<ConsentText> b)

@@ -31,6 +31,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<AppointmentStatusHistory> AppointmentStatusHistory => Set<AppointmentStatusHistory>();
     public DbSet<AppointmentNote> AppointmentNotes => Set<AppointmentNote>();
     public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
+    public DbSet<EmailVerificationCode> EmailVerificationCodes => Set<EmailVerificationCode>();
+    public DbSet<AppointmentAccessToken> AppointmentAccessTokens => Set<AppointmentAccessToken>();
     public DbSet<ConsentText> ConsentTexts => Set<ConsentText>();
     public DbSet<TreatmentSeries> TreatmentSeries => Set<TreatmentSeries>();
     public DbSet<TreatmentSeriesSession> TreatmentSeriesSessions => Set<TreatmentSeriesSession>();

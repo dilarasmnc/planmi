@@ -32,6 +32,9 @@ public enum ConsentTextKind { InformationNotice = 1, ExplicitConsent = 2 }
 /// </summary>
 public enum ConsentKind { InformationNoticeAcknowledged = 1, ExplicitConsent = 2, AiTransfer = 3 }
 
+/// <summary>Hasta erişim bağlantısının tek amacı.</summary>
+public enum AccessTokenPurpose { Manage = 1, Survey = 2 }
+
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 
 /// <summary>Tanıtım sayfası bölümleri; yönetici görünürlük ve sırayı belirler.</summary>
