@@ -5,15 +5,18 @@
 /** Telefon numarasını tel: bağlantısına çevirir ("0216 555 00 11" → "tel:02165550011"). */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 
-export type BookingTarget = { kind: 'phone'; href: string }
+export type BookingTarget = { kind: 'online'; href: string }
 
 /**
- * "Randevu Al" hedefi. Online randevu akışı (3.5) bitene kadar kliniği arar; 3.5'te
- * `/klinik/{slug}/randevu?tedavi={id}` akışına bağlanacak (tedavi önceden seçili gelir).
- * Telefon yoksa (yalnızca önizlemede mümkün; yayın telefonu zorunlu kılar) düğme gösterilmez.
+ * "Randevu Al" hedefi (3.5): online randevu akışı `/klinik/{slug}/randevu`. Tedavi kartından gelince `?tedavi={id}` ile
+ * tedavi önceden seçili gelir; İngilizce sayfadan `lang=en` taşınır.
  */
-export function bookingTarget(clinic: { phone: string | null }, _treatmentId?: string): BookingTarget | null {
-  return clinic.phone ? { kind: 'phone', href: telHref(clinic.phone) } : null
+export function bookingTarget(clinic: { slug: string }, treatmentId?: string, lang: 'tr' | 'en' = 'tr'): BookingTarget {
+  const p = new URLSearchParams()
+  if (treatmentId) p.set('tedavi', treatmentId)
+  if (lang === 'en') p.set('lang', 'en')
+  const q = p.toString()
+  return { kind: 'online', href: `/klinik/${encodeURIComponent(clinic.slug)}/randevu${q ? `?${q}` : ''}` }
 }
 
 export type Platform = 'ios' | 'android' | 'other'

@@ -144,16 +144,16 @@ run('Herkese açık klinik sayfası', async () => {
   check(await ap.locator('.pp-dentist').count() === 2, 'iki hekim kartı')
   check(await ap.locator('.pp-treatments li').count() >= 3, 'tedaviler listelendi')
   check(await ap.locator('[data-testid=call-cta]').getAttribute('href') === 'tel:02165550011', '"Ara" düğmesi tel: bağlantısı')
-  // "Randevu Al" (şartname md. 20): 3.5'e kadar telefona yönlendirir
+  // "Randevu Al" (şartname md. 20): online randevu akışına gider
   const book = ap.locator('[data-testid=book-cta]')
-  check(await book.isVisible() && await book.textContent() === 'Randevu Al' && await book.getAttribute('href') === 'tel:02165550011',
-    'üst çubukta "Randevu Al" → şimdilik telefon')
-  check((await book.getAttribute('aria-label')).startsWith('Randevu Al: kliniği arayın'), '"Randevu Al" erişilebilir adı telefonla aranacağını söylüyor')
+  check(await book.isVisible() && await book.textContent() === 'Randevu Al' && (await book.getAttribute('href')).endsWith(`/klinik/${c.slug}/randevu`),
+    'üst çubukta "Randevu Al" → online randevu akışı')
   check(!(await ap.locator('[data-testid=book-cta-mobile]').isVisible()), 'masaüstünde alttaki sabit çubuk yok')
   const tCount = await ap.locator('.pp-treatments li').count()
   const tLinks = ap.locator('[data-testid=book-treatment]')
   check(await tLinks.count() === tCount && (await tLinks.first().textContent()) === 'Bu tedavi için randevu al', 'her tedavi kartında "Bu tedavi için randevu al"')
-  check(/^[0-9a-f-]{36}$/.test(await tLinks.first().getAttribute('data-treatment-id')), 'tedavi bağlantısı tedavi kimliğini taşıyor (3.5: önceden seçili)')
+  check(/^[0-9a-f-]{36}$/.test(await tLinks.first().getAttribute('data-treatment-id')) && (await tLinks.first().getAttribute('href')).includes('/randevu?tedavi='),
+    'tedavi bağlantısı akışı tedavi önceden seçili açar')
   // Harita ve gizlilik: varsayılan yüklenmez, yol tarifi her zaman görünür
   check(await ap.locator('[data-testid=directions]').getAttribute('href') === 'https://www.openstreetmap.org/directions?to=40.9839,29.0258#map=17/40.9839/29.0258',
     'masaüstünde "Yol tarifi al" koordinatla OSM yol tarifini açar')

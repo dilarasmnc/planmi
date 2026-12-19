@@ -1,0 +1,293 @@
+// Hasta online randevu akışı (3.5): tanıtım sayfasından "Randevu Al" → işlem → hekim / "fark etmez" → tarih-saat → bilgiler +
+// KVKK + e-posta kodu → sonuç → yönetim bağlantısı (saat değiştir, iptal). Mobil + masaüstü, TR + EN, her adımın ekran görüntüsü.
+// Hata durumları: eksik bilgi / aydınlatma onayı, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod korunur),
+// yeni KVKK sürümü (onaylar sıfırlanır), süresi dolan kod ve hasta başına randevu sınırı (sunucu yanıtı taklit edilerek),
+// tedavi kartından gelince tedavi önceden seçili, açık rıza olmadan şikâyet alanı kapalı.
+const { chromium, devices } = require('playwright')
+const { WEB, MAILPIT, check, shot, call, createClinicViaApi, watchErrors, run } = require('./lib')
+
+const out = (n) => shot('booking', n)
+const L = (tr, en = null) => ({ tr, en })
+const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+async function setup() {
+  const c = await createClinicViaApi('randevu')
+  const t = c.admin
+  const s = await call(t, 'GET', '/api/v1/clinic/settings')
+  await call(t, 'PUT', '/api/v1/clinic/settings', {
+    ...s, phone: '0216 555 00 11', email: 'info@gulumseme.example', address: 'Moda Cd. No: 12', city: 'İstanbul', district: 'Kadıköy',
+    onlineBookingMinLeadHours: 2, onlineBookingMaxDaysAhead: 60,
+  })
+  await call(t, 'PUT', '/api/v1/clinic/page', {
+    tagline: L('Aile diş kliniği', 'Family dental clinic'), about: L('Kliniğimiz 2010’dan beri Moda’da.', 'Our clinic has served Moda since 2010.'),
+    seoTitle: L(''), seoDescription: L(''), showMap: false,
+  })
+  await call(t, 'POST', '/api/v1/clinic/page/publish', { publish: true })
+  const dentists = []
+  for (const [i, [name, spec]] of [['Elif Kaya', L('Ortodonti', 'Orthodontics')], ['Can Demir', L('Endodonti', 'Endodontics')]].entries()) {
+    const d = await call(t, 'POST', '/api/v1/clinic/dentists', {
+      userId: null, fullName: name, title: 'Dt.', specialty: spec, isBookableOnline: true, isVisibleOnPage: true, displayOrder: i, isActive: true, treatmentTypeIds: null,
+    })
+    // Her gün 09:00–18:00 (testin hangi gün çalıştığından bağımsız boş saat olsun).
+    await call(t, 'PUT', `/api/v1/clinic/dentists/${d.id}/schedule`,
+      WEEK.map((dayOfWeek) => ({ dayOfWeek, working: [{ start: '09:00:00', end: '18:00:00' }], breaks: [{ start: '12:30:00', end: '13:30:00' }] })))
+    dentists.push(d.id)
+  }
+  const types = await call(t, 'GET', '/api/v1/clinic/treatment-types')
+  const exam = types.find((x) => x.name.tr === 'Muayene')
+  return { ...c, dentists, exam }
+}
+
+/** Mailpit'ten adrese giden son doğrulama kodunu okur (konu satırında kod yok; yalnızca gövdede). */
+async function codeFor(email, after = 0) {
+  for (let i = 0; i < 40; i++) {
+    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=200`)).json()
+    const msgs = list.messages.filter((m) => m.To.some((x) => x.Address === email) && /doğrulama kodunuz|verification code/i.test(m.Subject))
+    if (msgs.length > after) {
+      const msg = msgs[0]
+      check(!/\d{6}/.test(msg.Subject), `kod e-posta konu satırında yok ("${msg.Subject}")`)
+      const full = await (await fetch(`${MAILPIT}/api/v1/message/${msg.ID}`)).json()
+      return { code: full.Text.match(/\b(\d{6})\b/)[1], count: msgs.length }
+    }
+    await new Promise((r) => setTimeout(r, 400))
+  }
+  throw new Error('Doğrulama kodu gelmedi: ' + email)
+}
+
+const tx = (lang, tr, en) => (lang === 'en' ? en : tr)
+const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+/** Tek bir tam akış: ekran görüntüleri `booking-{tag}-N-adim.png`. Dönüş: yönetim sayfasındaki sayfa. */
+async function fullFlow(browser, c, { tag, lang, mobile }) {
+  const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'], locale: 'en-US' } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: 'en-US' })
+  const page = await ctx.newPage()
+  const seen = watchErrors(page)
+  await page.goto(`${WEB}/klinik/${c.slug}${lang === 'en' ? '?lang=en' : ''}`)
+  await page.waitForSelector('.pp-hero h1')
+  await page.click(mobile ? '[data-testid=book-cta-mobile]' : '[data-testid=book-cta]')
+
+  // 1) İşlem
+  await page.waitForSelector('[data-testid=bk-step-1]')
+  check(new URL(page.url()).pathname === `/klinik/${c.slug}/randevu`, `${tag}: "Randevu Al" akışı açtı`)
+  check(await page.locator('[data-testid=bk-emergency]').isVisible(), `${tag}: acil durum için telefon notu`)
+  check(!(await page.content()).match(/price|fiyat|₺/i), `${tag}: fiyat yok`)
+  check(await noOverflow(page), `${tag}: yatay taşma yok (adım 1)`)
+  await page.screenshot({ path: out(`${tag}-1-islem`), fullPage: !mobile })
+  await page.locator('[data-testid=bk-treatment]', { hasText: tx(lang, 'Muayene', 'Examination') }).click()
+
+  // 2) Hekim
+  await page.waitForSelector('[data-testid=bk-step-2]')
+  check(await page.locator('[data-testid=bk-dentist]').count() === 2, `${tag}: iki hekim + "fark etmez"`)
+  await page.screenshot({ path: out(`${tag}-2-hekim`), fullPage: !mobile })
+  await page.click('[data-testid=bk-dentist-any]')
+
+  // 3) Tarih/saat
+  await page.waitForSelector('[data-testid=bk-time]')
+  check(await noOverflow(page), `${tag}: yatay taşma yok (adım 3)`)
+  const times = await page.locator('[data-testid=bk-time] > span').allTextContents()
+  check(times.every((x) => /^\d{2}:\d{2}$/.test(x)), `${tag}: saatler 24 saat SS:dd`)
+  // Birkaç gün sonrası: değişiklik süresi (24 saat) dolmamış olsun.
+  await page.locator('[data-testid=bk-days] button:not([disabled])').nth(3).click()
+  await page.screenshot({ path: out(`${tag}-3-saat`), fullPage: !mobile })
+  await page.locator('[data-testid=bk-time]').nth(2).click()
+
+  // 4) Bilgiler + KVKK
+  await page.waitForSelector('[data-testid=bk-step-4]:visible')
+  check(await page.locator('[data-testid=bk-complaint-locked]').isVisible() && await page.locator('#bk-complaint').count() === 0,
+    `${tag}: açık rıza olmadan şikâyet alanı kapalı`)
+  await page.screenshot({ path: out(`${tag}-4-bilgiler`), fullPage: !mobile })
+  const email = `hasta-${tag}-${Date.now()}@example.com`
+  await page.fill('#bk-name', lang === 'en' ? 'Jane Smith' : 'Ayşe Işık')
+  await page.fill('#bk-phone', '0532 111 22 33')
+  await page.fill('#bk-email', email)
+  await page.check('[data-testid=bk-notice]')
+  await page.check('[data-testid=bk-explicit]')
+  await page.fill('#bk-complaint', tx(lang, 'Sol alt dişimde soğuğa hassasiyet var', 'My lower left tooth is sensitive to cold'))
+  await page.locator('[data-testid=bk-read-notice] summary').click()
+  await page.waitForSelector('[data-testid=bk-read-notice] .legal-text')
+  await page.screenshot({ path: out(`${tag}-4b-kvkk`), fullPage: !mobile })
+  await page.locator('[data-testid=bk-read-notice] summary').click()
+  await page.click('[data-testid=bk-send-code]')
+
+  // 4c) Kod
+  await page.waitForSelector('[data-testid=bk-code-step]')
+  check((await page.locator('[data-testid=bk-resend]').textContent()).match(/\d+/), `${tag}: yeniden gönderim için geri sayım`)
+  const { code } = await codeFor(email)
+  await page.fill('#bk-code', code)
+  await page.locator('[data-testid=bk-code-step]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: out(`${tag}-5-kod`), fullPage: !mobile })
+  await page.click('[data-testid=bk-confirm]')
+
+  // Sonuç
+  await page.waitForSelector('[data-testid=bk-done]')
+  check(await noOverflow(page), `${tag}: yatay taşma yok (sonuç)`)
+  await page.screenshot({ path: out(`${tag}-6-sonuc`), fullPage: !mobile })
+  check(seen.errors.length === 0, `${tag}: konsol hatası yok ${JSON.stringify(seen.errors)}`)
+  return { ctx, page, email }
+}
+
+run('Hasta online randevu akışı', async () => {
+  const c = await setup()
+  const browser = await chromium.launch()
+
+  // ---------------------------------------------------------------- tam akış: mobil/masaüstü × TR/EN
+  const combos = [
+    { tag: 'mobil-tr', lang: 'tr', mobile: true }, { tag: 'mobil-en', lang: 'en', mobile: true },
+    { tag: 'masaustu-tr', lang: 'tr', mobile: false }, { tag: 'masaustu-en', lang: 'en', mobile: false },
+  ]
+  for (const combo of combos) {
+    const { ctx, page, email } = await fullFlow(browser, c, combo)
+    const { tag, lang, mobile } = combo
+    check(await page.locator('#bk-done-h').textContent() === tx(lang, 'Randevunuz oluşturuldu', 'Your appointment is booked'), `${tag}: otomatik onayda "oluşturuldu"`)
+    // Onay e-postası hastanın dilinde gitti
+    const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=200`)).json()
+    const booked = list.messages.find((m) => m.To.some((x) => x.Address === email) && !/kod|code/i.test(m.Subject))
+    check(booked && booked.Subject.startsWith(tx(lang, 'Randevunuz onaylandı', 'Your appointment is confirmed')), `${tag}: onay e-postası hastanın dilinde`)
+
+    // Yönetim: token adres çubuğundan kaldırılır
+    await page.click('[data-testid=bk-manage]')
+    await page.waitForSelector('[data-testid=mg-card]')
+    check(new URL(page.url()).pathname === '/randevu', `${tag}: yönetim bağlantısının token'ı adres çubuğundan kaldırıldı`)
+    check(await page.locator('[data-testid=mg-status]').textContent() === tx(lang, 'Onaylandı', 'Confirmed'), `${tag}: durum onaylı`)
+    await page.screenshot({ path: out(`${tag}-7-yonetim`), fullPage: !mobile })
+
+    if (tag === 'mobil-tr' || tag === 'masaustu-en') {
+      // Saat değiştir
+      const before = await page.locator('[data-testid=mg-when]').textContent()
+      await page.click('[data-testid=mg-reschedule]')
+      await page.waitForSelector('[data-testid=mg-reschedule-card] [data-testid=bk-time]')
+      await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-days] button:not([disabled])').nth(4).click()
+      await page.locator('[data-testid=mg-reschedule-card] [data-testid=bk-time]').nth(5).click()
+      await page.waitForSelector('[data-testid=mg-new-time]')
+      await page.screenshot({ path: out(`${tag}-8-saat-degistir`), fullPage: !mobile })
+      await page.click('[data-testid=mg-reschedule-confirm]')
+      await page.waitForSelector('[data-testid=mg-done]')
+      check(await page.locator('[data-testid=mg-when]').textContent() !== before, `${tag}: saat değişti`)
+      // İptal
+      await page.click('[data-testid=mg-cancel]')
+      await page.waitForSelector('[data-testid=mg-cancel-card]')
+      await page.fill('#mg-reason', tx(lang, 'Şehir dışındayım', 'I am out of town'))
+      await page.screenshot({ path: out(`${tag}-9-iptal`), fullPage: !mobile })
+      await page.click('[data-testid=mg-cancel-confirm]')
+      await page.waitForSelector('[data-testid=mg-status].mg-cancelled')
+      check(await page.locator('[data-testid=mg-status]').textContent() === tx(lang, 'İptal edildi', 'Cancelled'), `${tag}: iptal edildi`)
+      check(await page.locator('[data-testid=mg-reschedule]').count() === 0, `${tag}: iptalden sonra değişiklik düğmesi yok`)
+      await page.screenshot({ path: out(`${tag}-10-iptal-edildi`), fullPage: !mobile })
+      // Sayfa yenilenince (token yalnızca bu sekmede) randevu yine görünür
+      await page.reload()
+      await page.waitForSelector('[data-testid=mg-card]')
+      check(true, `${tag}: yenilemede yönetim sayfası açık kaldı`)
+    }
+    await ctx.close()
+  }
+
+  // ---------------------------------------------------------------- hata durumları (mobil TR)
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'tr-TR' })
+  const page = await ctx.newPage()
+  const seen = watchErrors(page)
+
+  // Tedavi kartından gelince tedavi önceden seçili (hekim adımından başlar)
+  await page.goto(`${WEB}/klinik/${c.slug}`)
+  await page.waitForSelector('.pp-hero h1')
+  const examLink = page.locator(`[data-testid=book-treatment][data-treatment-id="${c.exam.id}"]`)
+  await examLink.click()
+  await page.waitForSelector('[data-testid=bk-step-2]')
+  check((await page.locator('[data-testid=bk-chosen-treatment]').textContent()).includes('Muayene'), 'tedavi kartından: Muayene önceden seçili, hekim adımı açık')
+
+  // Belirli hekim + saat seç; eksik bilgi ve aydınlatma onayı uyarıları
+  await page.locator('[data-testid=bk-dentist]').first().click()
+  await page.waitForSelector('[data-testid=bk-time]')
+  const chosen = page.locator('[data-testid=bk-time]').nth(4)
+  const chosenStart = await chosen.getAttribute('data-start')
+  await chosen.click()
+  await page.click('[data-testid=bk-send-code]')
+  check(await page.locator('.bk-field-error').count() === 4, 'boş formda ad, telefon, e-posta ve aydınlatma onayı uyarısı')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: out('hata-1-eksik-bilgi'), fullPage: true })
+
+  const email = `hata-${Date.now()}@example.com`
+  await page.fill('#bk-name', 'Mehmet Yılmaz')
+  await page.fill('#bk-phone', '0533 222 33 44')
+  await page.fill('#bk-email', email)
+  await page.check('[data-testid=bk-notice]')
+  await page.click('[data-testid=bk-send-code]')
+  await page.waitForSelector('[data-testid=bk-code-step]')
+  const { code } = await codeFor(email)
+
+  // Yanlış kod → kalan deneme
+  await page.fill('#bk-code', code === '000000' ? '111111' : '000000')
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-code-error]')
+  check((await page.locator('[data-testid=bk-code-error]').textContent()).includes('4 deneme hakkınız kaldı'), 'yanlış kod: "4 deneme hakkınız kaldı"')
+  await page.locator('[data-testid=bk-code-step]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: out('hata-2-yanlis-kod') })
+
+  // Seçilen saat bu arada doldu (personel aynı hekime aynı saati telefonla verdi) → saat adımı, kod korunur
+  await call(c.admin, 'POST', '/api/v1/clinic/appointments', {
+    patient: { fullName: 'Telefon Hasta', phone: '05320000000' }, treatmentTypeId: c.exam.id, dentistId: c.dentists[0],
+    start: chosenStart.endsWith('Z') ? chosenStart : chosenStart + 'Z', source: 'Phone', informationNoticeConfirmed: true,
+  })
+  await page.fill('#bk-code', code)
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-slot-taken]')
+  check(await page.locator('[data-testid=bk-step-3]').isVisible(), 'saat doldu: saat seçimine dönüldü')
+  check(await page.locator(`[data-testid=bk-time][data-start="${chosenStart}"]`).count() === 0, 'dolan saat listeden kalktı')
+  await page.screenshot({ path: out('hata-3-saat-doldu') })
+  await page.locator('[data-testid=bk-time]').nth(6).click()
+  await page.waitForSelector('[data-testid=bk-step-4]:visible')
+  check(await page.inputValue('#bk-code') === code && await page.inputValue('#bk-name') === 'Mehmet Yılmaz', 'yeni saatte bilgiler ve kod korunuyor')
+
+  // Yeni KVKK sürümü yayınlandı → onaylar sıfırlanır, hasta yeniden onaylar
+  const texts = await call(c.admin, 'GET', '/api/v1/clinic/consent-texts')
+  const notice = texts.current.find((x) => x.kind === 'InformationNotice')
+  await call(c.admin, 'POST', '/api/v1/clinic/consent-texts', {
+    kind: 'InformationNotice', body: { tr: notice.body.tr + '\n\nGüncelleme: bekleme salonunda kamera bulunmaktadır.', en: notice.body.en }, basedOnVersion: notice.version,
+  })
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-consent-changed]')
+  check(!(await page.isChecked('[data-testid=bk-notice]')), 'yeni KVKK sürümü: aydınlatma onayı sıfırlandı')
+  check(await page.locator('[data-testid=bk-confirm]').isDisabled(), 'yeniden onay verilmeden randevu onaylanamaz')
+  await page.locator('[data-testid=bk-consent]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: out('hata-4-yeni-kvkk') })
+  await page.locator('[data-testid=bk-read-notice] summary').click()
+  await page.waitForSelector('[data-testid=bk-read-notice] .legal-text')
+  check((await page.locator('[data-testid=bk-read-notice]').textContent()).includes('bekleme salonunda kamera'), 'yeni metin gösteriliyor')
+  await page.check('[data-testid=bk-notice]')
+
+  // Süresi dolan kod ve randevu sınırı: sunucu yanıtı taklit edilir (kurallar entegrasyon testlerinde)
+  await page.route('**/booking/appointments', (r) => r.fulfill({ status: 400, contentType: 'application/problem+json', body: JSON.stringify({ errorCode: 'otp.expired' }) }))
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-code-error]')
+  check((await page.locator('[data-testid=bk-code-error]').textContent()).includes('süresi doldu'), 'süresi dolan kod mesajı')
+  await page.locator('[data-testid=bk-code-step]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: out('hata-5-kod-suresi-doldu') })
+  await page.unroute('**/booking/appointments')
+  await page.route('**/booking/appointments', (r) => r.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ errorCode: 'booking.limitReached' }) }))
+  await page.fill('#bk-code', code)
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-limit]')
+  check((await page.locator('[data-testid=bk-limit]').textContent()).includes('en fazla 3'), 'randevu sınırı mesajı ve telefon')
+  await page.locator('[data-testid=bk-limit]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: out('hata-6-randevu-siniri') })
+  await page.unroute('**/booking/appointments')
+
+  // Klinik onayı bekleyen randevu (otomatik onay kapalı): gerçek kod ile tamamla
+  const s = await call(c.admin, 'GET', '/api/v1/clinic/settings')
+  await call(c.admin, 'PUT', '/api/v1/clinic/settings', { ...s, onlineBookingAutoConfirm: false })
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-done]')
+  check(await page.locator('#bk-done-h').textContent() === 'Randevu talebiniz alındı', 'otomatik onay kapalı: "talebiniz alındı"')
+  await page.screenshot({ path: out('mobil-tr-6b-sonuc-onay-bekliyor'), fullPage: true })
+  check(seen.errors.length === 0, `hata senaryolarında konsol hatası yok ${JSON.stringify(seen.errors)}`)
+
+  // Geçersiz bağlantı
+  await page.goto(`${WEB}/randevu/gecersiz-baglanti`)
+  await page.waitForSelector('[data-testid=mg-invalid]')
+  check(true, 'geçersiz yönetim bağlantısı: açıklayıcı sayfa')
+  await page.screenshot({ path: out('hata-7-gecersiz-baglanti') })
+
+  // Personel takviminde online randevu ve şikâyet (yalnızca açık rızayla gönderilen) görünür
+  const list = await call(c.admin, 'GET', `/api/v1/clinic/appointments?from=${new Date().toISOString().slice(0, 10)}&to=${new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)}`)
+  check(list.some((a) => a.source === 'Online'), 'online randevular personel takviminde')
+  await browser.close()
+})

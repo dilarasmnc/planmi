@@ -156,32 +156,27 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
         </div>
       </footer>
       {/* Mobilde ekranın altında sabit "Randevu Al" (şartname md. 20: sayfanın her yerinde erişilebilir). */}
-      {bookingTarget(page) && (
-        <div className="pp-book-bar">
-          <BookButton page={page} className="pp-book-bottom" testId="book-cta-mobile" />
-        </div>
-      )}
+      <div className="pp-book-bar">
+        <BookButton page={page} className="pp-book-bottom" testId="book-cta-mobile" />
+      </div>
     </div>
   )
 }
 
 /**
- * "Randevu Al". Online akış (3.5) bitene kadar kliniği arar; erişilebilir ad görünen metinle başlar ve
- * telefonla arama yapılacağını söyler. 3.5'te bookingTarget() randevu akışına yönlendirecek.
+ * "Randevu Al" → online randevu akışı (tedavi kartından gelince tedavi önceden seçili). Önizlemede (taslak sayfa) akış
+ * ziyaretçiye açık olmadığından düğme görünür ama devre dışı bırakılmaz; akış sayfası bunu açıklar.
  */
 function BookButton({ page, treatmentId, className, testId, label }: {
   page: PageData; treatmentId?: string; className: string; testId: string; label?: string
 }) {
-  const { t } = useTranslation()
-  const target = bookingTarget(page, treatmentId)
-  if (!target) return null
-  const text = label ?? t('public.book')
+  const { t, i18n } = useTranslation()
+  const target = bookingTarget(page, treatmentId, i18n.language.startsWith('en') ? 'en' : 'tr')
   return (
-    <a className={className} href={target.href} data-testid={testId} data-booking={target.kind}
-      {...(treatmentId && { 'data-treatment-id': treatmentId })}
-      aria-label={t('public.bookByPhoneAria', { label: text, phone: page.phone })}>
-      {text}
-    </a>
+    <Link className={className} to={target.href} data-testid={testId} data-booking={target.kind}
+      {...(treatmentId && { 'data-treatment-id': treatmentId })}>
+      {label ?? t('public.book')}
+    </Link>
   )
 }
 

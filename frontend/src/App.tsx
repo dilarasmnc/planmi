@@ -24,6 +24,8 @@ import { HomePage } from './features/home/HomePage'
 // Herkese açık klinik sayfası ayrı pakette: ziyaretçi panel kodunu, panel kullanıcısı Leaflet'i indirmez.
 const PublicClinicPage = lazy(() => import('./features/public/PublicClinicPage'))
 const PublicConsentPage = lazy(() => import('./features/public/PublicConsentPage'))
+const PublicBookingPage = lazy(() => import('./features/booking/PublicBookingPage'))
+const ManageAppointmentPage = lazy(() => import('./features/booking/ManageAppointmentPage'))
 
 export default function App() {
   return (
@@ -34,6 +36,9 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/klinik/:slug" element={<Suspense fallback={null}><PublicClinicPage /></Suspense>} />
       <Route path="/klinik/:slug/kvkk" element={<Suspense fallback={null}><PublicConsentPage /></Suspense>} />
+      <Route path="/klinik/:slug/randevu" element={<Suspense fallback={null}><PublicBookingPage /></Suspense>} />
+      <Route path="/randevu/:token" element={<Suspense fallback={null}><ManageAppointmentPage /></Suspense>} />
+      <Route path="/randevu" element={<Suspense fallback={null}><ManageAppointmentPage /></Suspense>} />
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />

@@ -9,9 +9,11 @@ describe('telHref / bookingTarget', () => {
     expect(telHref('0216 555 00 11')).toBe('tel:02165550011')
     expect(telHref('+90 (216) 555-00-11')).toBe('tel:+902165550011')
   })
-  it('3.5 bitene kadar Randevu Al telefona gider; telefon yoksa düğme yok', () => {
-    expect(bookingTarget({ phone: '0216 555 00 11' }, 'tid')).toEqual({ kind: 'phone', href: 'tel:02165550011' })
-    expect(bookingTarget({ phone: null })).toBeNull()
+  it('Randevu Al online akışa gider; tedavi kartından tedavi ve EN dili taşınır', () => {
+    expect(bookingTarget({ slug: 'gulus' })).toEqual({ kind: 'online', href: '/klinik/gulus/randevu' })
+    expect(bookingTarget({ slug: 'gulus' }, 'tid-1')).toEqual({ kind: 'online', href: '/klinik/gulus/randevu?tedavi=tid-1' })
+    expect(bookingTarget({ slug: 'gulus' }, 'tid-1', 'en').href).toBe('/klinik/gulus/randevu?tedavi=tid-1&lang=en')
+    expect(bookingTarget({ slug: 'gulus' }, undefined, 'en').href).toBe('/klinik/gulus/randevu?lang=en')
   })
 })
 

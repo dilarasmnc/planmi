@@ -52,6 +52,8 @@ jobs:
       Storage__LocalDisk__PublicBaseUrl: http://localhost:5080/files
       # Testler aynı IP'den çok sayıda giriş yapar; giriş limiti yalnızca burada yükseltilir.
       RateLimits__AuthPerMinute: "1000"
+      RateLimits__OtpPerHour: "1000"
+      RateLimits__BookingPerHour: "1000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

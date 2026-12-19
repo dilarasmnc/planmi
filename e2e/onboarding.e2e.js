@@ -208,7 +208,7 @@ run('Yeni klinik kurulumu (panel)', async () => {
     await pick('#dt', dentist)
     await f.locator('#dd').fill(trDate(monday)); await f.locator('#dd').blur()
     const tm = f.locator('#tm'); await tm.fill(time); await tm.blur()
-    await f.locator('.consent input').check()
+    await f.locator('[data-testid=staff-notice]').check()
     await f.locator('button[type=submit]').click()
     await page.waitForSelector('.modal dl.facts')
     const unit = await page.locator('.modal dl.facts dd').nth(3).textContent()

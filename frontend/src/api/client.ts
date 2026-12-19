@@ -1,6 +1,6 @@
 import type { AuthResult, ViewSessionResult } from './types'
 
-const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const REFRESH_KEY = 'planmi.rt'
 const VIEW_KEY = 'planmi.view'
 
@@ -9,11 +9,14 @@ export class ApiError extends Error {
   status: number
   errorCode: string
   fields?: Record<string, string[]>
-  constructor(status: number, errorCode: string, fields?: Record<string, string[]>) {
+  /** ProblemDetails ek alanları (ör. `attemptsLeft`, `retryAfterSeconds`). */
+  data: Record<string, unknown>
+  constructor(status: number, errorCode: string, fields?: Record<string, string[]>, data: Record<string, unknown> = {}) {
     super(errorCode)
     this.status = status
     this.errorCode = errorCode
     this.fields = fields
+    this.data = data
   }
 }
 
@@ -72,7 +75,7 @@ export function refreshSession(): Promise<boolean> {
       const rt = tokenStore.getRefreshToken()
       if (!rt) return false
       try {
-        const res = await fetch(`${BASE}/api/v1/auth/refresh`, {
+        const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: rt }),
@@ -96,10 +99,10 @@ export function refreshSession(): Promise<boolean> {
   return refreshing
 }
 
-async function toApiError(res: Response): Promise<ApiError> {
+export async function toApiError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json()
-    return new ApiError(res.status, body.errorCode ?? 'common.unexpected', body.fields)
+    return new ApiError(res.status, body.errorCode ?? 'common.unexpected', body.fields, body ?? {})
   } catch {
     return new ApiError(res.status, res.status === 429 ? 'common.tooManyRequests' : 'common.unexpected')
   }
@@ -113,7 +116,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
 
   let res: Response
   try {
-    res = await fetch(`${BASE}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers,
       body: init.json !== undefined ? JSON.stringify(init.json) : init.body,

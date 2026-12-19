@@ -156,8 +156,8 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   konum gizliyse adresle). Karo sağlayıcısı `VITE_MAP_TILE_URL/ATTRIBUTION/PROVIDER_NAME` (boşsa harita yok).
   OSM karo sunucusu yalnızca geliştirmede; E2E karoları yakalayıp yerel görselle yanıtlar.
 - **"Randevu Al" (şartname md. 20, onaylı):** herkese açık sayfanın her yerinde: üst çubukta "Ara"nın yanında, mobilde
-  ekranın altında sabit çubuk, her tedavi kartında "Bu tedavi için randevu al". 3.5'e kadar telefona yönlendirir
-  (`links.ts` → `bookingTarget`); 3.5'te randevu akışına bağlanır, tedavi kartından gelince tedavi önceden seçili.
+  ekranın altında sabit çubuk, her tedavi kartında "Bu tedavi için randevu al". Hepsi online randevu akışına gider
+  (`links.ts` → `bookingTarget` → `/klinik/{slug}/randevu`, dil korunur); tedavi kartından gelince `?tedavi={id}` ile tedavi seçili.
 - Harita kütüphanesi: Leaflet (atıf görünür, işaretçi resimsiz çember). SEO: React 19'un yerleşik `<title>/<meta>/<link>`
   etiketleri (react-helmet-async gerekmez) + JSON-LD `Dentist` (puan/yorum yok) + API site haritası + `robots.txt`.
 
@@ -264,7 +264,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 17 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 102 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 20 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -370,7 +370,24 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         onaylandı/talep alındı, değiştirildi, iptal; hastanın dilinde, klinik saat diliminde,
         şikâyet içermez; onay/değişiklik/iptal şimdilik istekte gönderilir (hata loglanır, randevu geri alınmaz; yeniden deneme 4. aşamada).
         **Rate limit:** `Otp` (IP başına saatte 10) ve `Booking` (saatte 20), `RateLimits__OtpPerHour/BookingPerHour`.
-  - [ ] 3.5 hasta randevu ekranları
+  - [x] 3.5 hasta randevu ekranları (mobil öncelikli, ayrı tembel paket, `features/booking`). **Akış** `/klinik/{slug}/randevu`:
+        1 tedavi → 2 hekim veya "Fark etmez" → 3 gün şeridi (14 günlük sayfalar, pencere dışı/geçmiş gün pasif) + sabah/öğleden sonra/
+        akşam saatleri ("fark etmez"de saatin altında hekim adı) → 4 bilgiler + KVKK + e-posta kodu → sonuç. `?tedavi=` tedaviyi seçip 2. adımdan
+        başlatır (bilinmeyen id uyarıyla 1. adıma). Üstte ilerleme çubuğu; seçim özetinde her satır "Değiştir" ile ilgili adıma döner.
+        **Saatler her zaman klinik saat diliminde** gösterilir ve bu sayfada yazılır; tarih TR `GG.AA.YYYY`, EN `DD/MM/YYYY`, 24 saat.
+        **KVKK adımı:** aydınlatma onayı zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet alanı kapalı (kilit notu); metinler sayfada
+        açılır ("… metnini oku", yürürlükteki sürüm). AI aktarım kutusu ve tedavi önerisi **gösterilmez** (3.6); istek `aiTransfer=false`.
+        Bilgiler (ad/telefon/e-posta) sekme oturumunda (`sessionStorage`) taslak olarak kalır, randevu oluşunca silinir; gizli honeypot alanı.
+        Kod adımı: `autocomplete=one-time-code`, 60 sn yeniden gönderim sayacı, "E-postayı değiştir". 4. adım geri dönüldüğünde de açık kalır
+        (kod ve bilgiler kaybolmaz). **Hata durumları** (anlaşılır metin, `booking.err.*`): kod hatalı (+kalan hak), süresi doldu, çok deneme,
+        çok kod (+bekleme), e-posta gönderilemedi, seçilen saat bu arada doldu / artık pencere dışında (3. adıma döner, saatler yenilenir,
+        bilgiler ve kod korunur), hasta başına randevu sınırı (klinik telefonuyla), yeni KVKK sürümü (onaylar sıfırlanır, yeni metin yüklenir),
+        istek limiti, bağlantı hatası. **Sonuç:** onaylı / "talebiniz alındı" (otomatik onay kapalıysa), özet, "Randevumu yönet".
+        **Yönetim** `/randevu/{token}`: token `sessionStorage`'a alınır ve adres çubuğundan **silinir** (`/randevu`'ya replace; geçmiş/paylaşım/
+        Referer'a girmez, `referrer=no-referrer`); dil `?lang` yoksa randevunun dili. Durum rozeti, son değişiklik zamanı, saat değiştir
+        (mevcut/diğer hekim/fark etmez + aynı gün şeridi) ve iptal (isteğe bağlı gerekçe); süre geçtiyse kilit + klinik telefonu, geçersiz
+        bağlantıda açıklama. Yayında olmayan sayfanın önizlemesinde akış 404 verir (yayında olmayan klinik online randevu almaz).
+        Herkese açık istekler personel oturumu taşımaz (`credentials: 'omit'`, Authorization yok). E2E `booking.e2e.js` (Tasarım ve README).
   - [ ] 3.6 AI altyapısı + tedavi önerisi
   - [ ] 3.7 AI içerik asistanı
   - [ ] 3.8 E2E ve dokümanlar
@@ -386,6 +403,8 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi: **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
 - [ ] Hukukçu teyidi: şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
+- [ ] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** (kişisel veri) de anonimleştirme/saklama
+      süresine dahil edilecek.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.
