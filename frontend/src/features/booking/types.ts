@@ -21,4 +21,9 @@ export interface PatientAppointment {
   startUtc: string; endUtc: string; status: PatientStatus; canChange: boolean; changeDeadlineUtc: string; language: 'Tr' | 'En'
 }
 
-export interface CreateResult { appointment: PatientAppointment; manageToken: string }
+/** Sunucu yanıtı: şikâyette acil belirti var mı (yerel kontrol, AI'dan bağımsız). */
+export interface CreateResult { appointment: PatientAppointment; manageToken: string; emergencySigns?: boolean }
+
+export type AiStatus = 'NotRequested' | 'Suggested' | 'NoMatch' | 'Unavailable'
+/** POST …/booking/complaint-check — AI'dan serbest metin gelmez; yalnızca acil işareti, durum ve listedeki tedavi kimliği. */
+export interface ComplaintCheck { emergency: boolean; aiStatus: AiStatus; suggestedTreatmentTypeId: string | null }

@@ -971,7 +971,8 @@
       "phone": "Lütfen geçerli bir telefon numarası yazın.",
       "email": "Lütfen geçerli bir e-posta adresi yazın.",
       "notice": "Devam etmek için aydınlatma metnini okuduğunuzu onaylayın.",
-      "code": "Lütfen e-postanıza gelen 6 haneli kodu yazın."
+      "code": "Lütfen e-postanıza gelen 6 haneli kodu yazın.",
+      "complaint": "Lütfen şikâyetinizi yazın."
     },
     "err": {
       "generic": "Bir sorun oluştu. Lütfen tekrar deneyin.",
@@ -1000,7 +1001,29 @@
     "loadErrorText": "Lütfen biraz sonra tekrar deneyin.",
     "notFoundText": "Bu klinik için online randevu sayfası bulunamadı.",
     "deadlineWarning_one": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın.",
-    "deadlineWarning_other": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın."
+    "deadlineWarning_other": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın.",
+    "assistTitle": "Şikâyetinizi yazın",
+    "assistIntro": "Yazarsanız acil olabilecek bir durum olup olmadığını kontrol ederiz; isterseniz size uygun randevu türünü de öneririz. Yazmak zorunda değilsiniz, tedaviyi aşağıdan doğrudan seçebilirsiniz.",
+    "assistLocked": "Şikâyetinizi yazmak isterseniz açık rıza kutusunu işaretleyin. Rıza vermeseniz de tedaviyi aşağıdan seçerek randevu alabilirsiniz.",
+    "aiConsent": "Şikâyetimin, uygun randevu türünü önermek amacıyla yurt dışındaki bir yapay zekâ hizmetine gönderilmesine onay veriyorum.",
+    "aiConsentHint": "İşaretlemezseniz şikâyetiniz hiçbir dış servise gönderilmez. Gönderilirse telefon, e-posta, tarih gibi kişisel bilgiler önce metinden çıkarılır.",
+    "aiDisclaimer": "Bu bir tanı değildir, yalnızca uygun randevu türünü seçmenize yardımcı olur. Kesin değerlendirmeyi hekiminiz yapar.",
+    "suggest": "Uygun randevu türünü öner",
+    "checkContinue": "Devam et",
+    "checking": "Kontrol ediliyor…",
+    "suggested": "Önerilen randevu türü",
+    "suggestedBadge": "Önerilen",
+    "useSuggestion": "Bu randevu türüyle devam et",
+    "suggestionOther": "İsterseniz aşağıdan başka bir tedavi de seçebilirsiniz.",
+    "aiNoMatch": "Şikâyetinize uygun bir öneri bulunamadı. Lütfen tedaviyi aşağıdan seçin; emin değilseniz genel muayene randevusu alabilirsiniz.",
+    "aiUnavailable": "Öneri şu anda alınamadı. Lütfen tedaviyi aşağıdan kendiniz seçin.",
+    "complaintNoted": "Teşekkürler. Lütfen aşağıdan tedavi türünü seçin.",
+    "emergencyTitle": "Acil olabilir — lütfen kliniği hemen arayın",
+    "emergencyText": "Yazdığınız belirtiler acil bakım gerektirebilir. Online acil randevu verilmiyor; klinik sizi telefonla yönlendirir.",
+    "emergencyCall": "Acil randevu için ara: {{phone}}",
+    "emergencyContinue": "Acil değilse aşağıdan normal randevu alabilirsiniz.",
+    "chooseTreatment": "Tedaviyi seçin",
+    "aiSentNote": "Randevu türü önerisi için şikâyetiniz, onayınızla, kişisel bilgiler çıkarılarak yapay zekâ hizmetine gönderildi."
   },
   "manage": {
     "title": "Randevunuz",

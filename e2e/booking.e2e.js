@@ -71,6 +71,8 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   check(new URL(page.url()).pathname === `/klinik/${c.slug}/randevu`, `${tag}: "Randevu Al" akışı açtı`)
   check(await page.locator('[data-testid=bk-emergency]').isVisible(), `${tag}: acil durum için telefon notu`)
   check(!(await page.content()).match(/price|fiyat|₺/i), `${tag}: fiyat yok`)
+  check(await page.locator('[data-testid=bk-assist-locked]').isVisible() && await page.locator('[data-testid=bk-ai-consent]').count() === 0
+    && await page.locator('[data-testid=bk-assist-complaint]').count() === 0, `${tag}: açık rıza yokken şikâyet ve AI onayı kapalı`)
   check(await noOverflow(page), `${tag}: yatay taşma yok (adım 1)`)
   await page.screenshot({ path: out(`${tag}-1-islem`), fullPage: !mobile })
   await page.locator('[data-testid=bk-treatment]', { hasText: tx(lang, 'Muayene', 'Examination') }).click()
@@ -130,6 +132,125 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   await page.screenshot({ path: out(`${tag}-6-sonuc`), fullPage: !mobile })
   check(seen.errors.length === 0, `${tag}: konsol hatası yok ${JSON.stringify(seen.errors)}`)
   return { ctx, page, email }
+}
+
+const DISCLAIMER = {
+  tr: 'Bu bir tanı değildir, yalnızca uygun randevu türünü seçmenize yardımcı olur. Kesin değerlendirmeyi hekiminiz yapar.',
+  en: 'This is not a diagnosis; it only helps you choose a suitable appointment type. Your dentist makes the final assessment.',
+}
+const AI_CONSENT = {
+  tr: 'Şikâyetimin, uygun randevu türünü önermek amacıyla yurt dışındaki bir yapay zekâ hizmetine gönderilmesine onay veriyorum.',
+  en: 'I consent to my complaint being sent to an artificial intelligence service abroad to suggest a suitable appointment type.',
+}
+
+/** 3.6: adım 1'de şikâyet + AI önerisi (sahte sağlayıcı), acil uyarısı (AI onayı olmadan da), AI kesintisinde elle seçim. */
+async function aiScenarios(browser, c, { tag, lang, mobile }) {
+  const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'], locale: 'en-US' } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: 'en-US' })
+  const page = await ctx.newPage()
+  const seen = watchErrors(page)
+  const sent = []
+  page.on('request', (r) => { if (r.url().includes('/complaint-check')) sent.push(JSON.parse(r.postData())) })
+  const open = async () => {
+    await page.goto(`${WEB}/klinik/${c.slug}/randevu${lang === 'en' ? '?lang=en' : ''}`)
+    await page.waitForSelector('[data-testid=bk-step-1]')
+  }
+  const shot = (n) => page.screenshot({ path: out(`${tag}-ai-${n}`), fullPage: !mobile })
+
+  // 1) Öneri: açık rıza → şikâyet → AI onayı (varsayılan işaretsiz) → öner
+  await open()
+  await page.check('[data-testid=bk-assist-explicit]')
+  check(!(await page.isChecked('[data-testid=bk-ai-consent]')), `${tag}: AI onay kutusu varsayılan işaretsiz`)
+  check((await page.locator('label:has([data-testid=bk-ai-consent])').textContent()).includes(AI_CONSENT[lang]), `${tag}: AI onay metni birebir`)
+  check((await page.locator('[data-testid=bk-ai-disclaimer]').textContent()) === DISCLAIMER[lang], `${tag}: uyarı metni birebir ve görünür`)
+  await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Dolgum düştü, soğuk suya hassasiyet var. Tel: 0532 111 22 33',
+    'My filling fell out and the tooth is sensitive to cold. Phone: 0532 111 22 33'))
+  await page.check('[data-testid=bk-ai-consent]')
+  await shot('1-sikayet')
+  await page.click('[data-testid=bk-assist-submit]')
+  await page.waitForSelector('[data-testid=bk-suggestion]')
+  check((await page.locator('.bk-suggestion-name').textContent()) === tx(lang, 'Dolgu', 'Filling'), `${tag}: öneri kliniğin listesinden (Dolgu)`)
+  check((await page.locator('[data-testid=bk-suggestion] .bk-disclaimer').textContent()) === DISCLAIMER[lang], `${tag}: öneride uyarı metni`)
+  check((await page.locator('[data-testid=bk-treatment][data-suggested]').textContent()).includes(tx(lang, 'Dolgu', 'Filling')), `${tag}: önerilen kart vurgulu`)
+  check(await page.locator('[data-testid=bk-treatment]').count() > 1, `${tag}: elle seçim için tüm tedaviler listede`)
+  check(await page.locator('[data-testid=bk-emergency-alert]').count() === 0, `${tag}: rutin şikâyette acil uyarısı yok`)
+  check(sent.at(-1).aiTransfer === true && sent.at(-1).explicitConsent === true, `${tag}: istek AI onayıyla gitti`)
+  if (mobile) await page.locator('[data-testid=bk-suggestion]').scrollIntoViewIfNeeded()
+  await shot('2-oneri')
+  await page.click('[data-testid=bk-use-suggestion]')
+  await page.waitForSelector('[data-testid=bk-step-2]')
+  check((await page.locator('[data-testid=bk-chosen-treatment]').textContent()).includes(tx(lang, 'Dolgu', 'Filling')), `${tag}: öneriyle devam → Dolgu seçili`)
+  // Adım 4: açık rıza ve şikâyet taşınır, AI gönderimi belirtilir
+  await page.click('[data-testid=bk-dentist-any]')
+  await page.locator('[data-testid=bk-days] button:not([disabled])').nth(3).click()
+  await page.locator('[data-testid=bk-time]').first().click()
+  await page.waitForSelector('[data-testid=bk-step-4]:visible')
+  check(await page.isChecked('[data-testid=bk-explicit]') && (await page.inputValue('#bk-complaint')).startsWith(tx(lang, 'Dolgum düştü', 'My filling')),
+    `${tag}: adım 4'te açık rıza ve şikâyet korunuyor`)
+  check(await page.locator('[data-testid=bk-ai-sent]').isVisible(), `${tag}: adım 4'te AI gönderimi bildiriliyor`)
+
+  // 2) Acil: AI onayı YOK, "Devam et" → sunucuda acil kontrolü, telefon
+  await open()
+  await page.check('[data-testid=bk-assist-explicit]')
+  await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Dün düştüm, ön dişim kırıldı ve diş etim kanıyor', 'I fell yesterday, my front tooth broke and my gum is bleeding'))
+  await page.click('[data-testid=bk-assist-submit]')
+  await page.waitForSelector('[data-testid=bk-emergency-alert]')
+  check(sent.at(-1).aiTransfer === false, `${tag}: AI onayı yokken istek aiTransfer=false`)
+  check(await page.locator('[data-testid=bk-emergency-call]').getAttribute('href') === 'tel:02165550011', `${tag}: acil uyarısında klinik telefonu`)
+  check((await page.locator('[data-testid=bk-ai-status]').getAttribute('data-status')) === 'NotRequested', `${tag}: AI onayı yok → öneri istenmedi`)
+  check(await page.locator('[data-testid=bk-suggestion]').count() === 0, `${tag}: AI onayı yokken öneri yok`)
+  if (mobile) await page.locator('[data-testid=bk-emergency-alert]').scrollIntoViewIfNeeded()
+  await shot('3-acil-onaysiz')
+
+  // 3) AI kesintisi (sunucu "Unavailable" döner): elle seçim + acil uyarısı korunur
+  await open()
+  await page.route('**/booking/complaint-check', (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ emergency: true, aiStatus: 'Unavailable', suggestedTreatmentTypeId: null }) }))
+  await page.check('[data-testid=bk-assist-explicit]')
+  await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Yanağım çok şişti', 'My cheek is very swollen'))
+  await page.check('[data-testid=bk-ai-consent]')
+  await page.click('[data-testid=bk-assist-submit]')
+  await page.waitForSelector('[data-testid=bk-ai-status][data-status=Unavailable]')
+  check(await page.locator('[data-testid=bk-emergency-alert]').isVisible(), `${tag}: AI hatasında da acil uyarısı`)
+  check(await page.locator('[data-testid=bk-treatment]').count() > 1, `${tag}: AI hatasında elle seçim listesi açık`)
+  if (mobile) await page.locator('[data-testid=bk-emergency-alert]').scrollIntoViewIfNeeded()
+  await shot('4-servis-hatasi')
+  await page.unroute('**/booking/complaint-check')
+
+  check(seen.errors.length === 0, `${tag}: AI senaryolarında konsol hatası yok ${JSON.stringify(seen.errors)}`)
+  await ctx.close()
+}
+
+/** Butona basmadan doğrudan tedavi seçilirse de acil kontrolü çalışır; acil şikâyetle tamamlanan randevunun sonucunda uyarı. */
+async function emergencyBooking(browser, c) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'tr-TR' })
+  const page = await ctx.newPage()
+  await page.goto(`${WEB}/klinik/${c.slug}/randevu`)
+  await page.waitForSelector('[data-testid=bk-step-1]')
+  await page.check('[data-testid=bk-assist-explicit]')
+  await page.fill('[data-testid=bk-assist-complaint]', 'Dayanılmaz ağrı var, ağrıdan uyuyamıyorum')
+  const exam = page.locator('[data-testid=bk-treatment]', { hasText: 'Muayene' })
+  await exam.click()
+  await page.waitForSelector('[data-testid=bk-emergency-alert]')
+  check(await page.locator('[data-testid=bk-step-1]').isVisible(), 'kontrol edilmemiş acil şikâyette tedavi seçimi önce uyarı gösterir')
+  await exam.click()   // uyarıyı gördükten sonra yine de normal randevu
+  await page.waitForSelector('[data-testid=bk-step-2]')
+  await page.click('[data-testid=bk-dentist-any]')
+  await page.locator('[data-testid=bk-days] button:not([disabled])').nth(5).click()
+  await page.locator('[data-testid=bk-time]').nth(3).click()
+  await page.waitForSelector('[data-testid=bk-step-4]:visible')
+  const email = `acil-${Date.now()}@example.com`
+  await page.fill('#bk-name', 'Zeynep Acar')
+  await page.fill('#bk-phone', '0532 999 88 77')
+  await page.fill('#bk-email', email)
+  await page.check('[data-testid=bk-notice]')
+  await page.click('[data-testid=bk-send-code]')
+  await page.waitForSelector('[data-testid=bk-code-step]')
+  await page.fill('#bk-code', (await codeFor(email)).code)
+  await page.click('[data-testid=bk-confirm]')
+  await page.waitForSelector('[data-testid=bk-done]')
+  check(await page.locator('[data-testid=bk-done-emergency]').isVisible(), 'acil belirtili şikâyetle oluşan randevunun sonucunda uyarı + telefon')
+  await page.screenshot({ path: out('mobil-tr-ai-5-sonuc-acil'), fullPage: true })
+  await ctx.close()
 }
 
 run('Hasta online randevu akışı', async () => {
@@ -196,6 +317,13 @@ run('Hasta online randevu akışı', async () => {
     }
     await ctx.close()
   }
+
+  // ---------------------------------------------------------------- 3.6 şikâyet + AI önerisi
+  for (const combo of [{ tag: 'mobil-tr', lang: 'tr', mobile: true }, { tag: 'mobil-en', lang: 'en', mobile: true },
+    { tag: 'masaustu-tr', lang: 'tr', mobile: false }, { tag: 'masaustu-en', lang: 'en', mobile: false }]) {
+    await aiScenarios(browser, c, combo)
+  }
+  await emergencyBooking(browser, c)
 
   // ---------------------------------------------------------------- hata durumları (mobil TR)
   const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'tr-TR' })

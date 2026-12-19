@@ -19,6 +19,7 @@ builder.Services.AddApplication(config);
 builder.Services.AddInfrastructure(config);
 builder.Services.AddPlanMiAuth(config);
 builder.Services.AddPlanMiRateLimiting(config);
+builder.Services.AddSingleton<PlanMi.Application.Ai.IAiQuota, AiQuota>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
@@ -69,9 +70,10 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
-// Yapılandırma hatası (ör. SMTP kullanıcı adı var, şifre yok) veritabanına dokunmadan, anlaşılır mesajla durdurur.
+// Yapılandırma hatası (ör. SMTP kullanıcı adı var, şifre yok; AI sağlayıcısı seçili ama anahtarı yok) veritabanına dokunmadan, anlaşılır mesajla durdurur.
 // ValidateOnStart tek başına app.Run()'da çalışır; migration'dan önce yakalamak için burada açıkça okunur.
 _ = app.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
+_ = app.Services.GetRequiredService<IOptions<PlanMi.Infrastructure.Ai.AiOptions>>().Value;
 
 if (config.GetValue("Database:InitializeOnStartup", true))
     await DbInitializer.InitializeAsync(app.Services);

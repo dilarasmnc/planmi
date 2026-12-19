@@ -4,16 +4,16 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { LegalText } from '../../components/LegalText'
 import { useLocalized } from '../calendar/data'
-import type { PublicConsentTexts } from '../consent/types'
 import { telHref } from '../public/links'
 import { useUrlLanguage } from '../public/useUrlLanguage'
 import { bookingApi, bookingBase } from './api'
+import { ComplaintAssist, EmergencyAlert, SuggestionNote, type AssistState } from './ComplaintAssist'
+import { ConsentText } from './ConsentText'
 import { DeadlineNotice } from './DeadlineNotice'
 import { SlotPicker } from './SlotPicker'
 import { formatSlot } from './time'
-import type { BookingOptions, BookingSlot, CreateResult } from './types'
+import type { BookingOptions, BookingSlot, ComplaintCheck, CreateResult } from './types'
 import '../public/public-page.css'
 import './booking.css'
 
@@ -23,7 +23,8 @@ const ANY = 'any'
 /**
  * Hasta online randevu akışı (/klinik/:slug/randevu, mobil öncelikli): 1 tedavi → 2 hekim veya "fark etmez" →
  * 3 tarih/saat → 4 bilgiler + KVKK + e-posta kodu → sonuç. `?tedavi={id}` ile tedavi önceden seçili gelir (hekim adımından
- * başlar). Saatler klinik saat diliminde. AI tedavi önerisi ve AI aktarım onayı 3.6'da eklenecek (şimdilik gösterilmez).
+ * başlar). Saatler klinik saat diliminde. Adım 1'de isteğe bağlı şikâyet (açık rızayla): sunucuda acil belirti kontrolü
+ * (her zaman) + ayrı onayla AI tedavi önerisi (3.6). Açık rıza ve şikâyet adım 4'teki KVKK bloğuyla aynı durumu paylaşır.
  */
 export default function PublicBookingPage() {
   const { slug = '' } = useParams()
@@ -70,6 +71,12 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
   const [refreshKey, setRefreshKey] = useState(0)
   const [result, setResult] = useState<CreateResult | null>(null)
   const [reached4, setReached4] = useState(false)
+  // Adım 1 ve 4 ortak: açık rıza + şikâyet. AI aktarımı yalnızca gerçekten öneri istendiyse (onayla) kaydedilir.
+  const [assist, setAssist] = useState<AssistState>({ explicit: false, complaint: '', aiConsent: false })
+  const [aiUsed, setAiUsed] = useState(false)
+  const [check, setCheck] = useState<{ text: string; ai: boolean; r: ComplaintCheck } | null>(null)
+  const [assistError, setAssistError] = useState<string | null>(null)
+  const [assistConsentChanged, setAssistConsentChanged] = useState(false)
 
   const treatment = o.treatments.find((x) => x.id === treatmentId) ?? null
   const dentists = useMemo(() => o.dentists.filter((d) => treatment?.dentistIds.includes(d.id)), [o.dentists, treatment])
@@ -87,6 +94,45 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
   }
   // Yeni KVKK sürümü: seçenekleri (metin kimlikleri) yenile; onay kutuları adım 4'te sıfırlanır.
   const onConsentChanged = () => void qc.invalidateQueries({ queryKey: ['booking-options', o.slug] })
+
+  const complaintText = assist.explicit ? assist.complaint.trim() : ''
+  const checked = !!check && check.text === complaintText && check.ai === assist.aiConsent
+  const checkComplaint = useMutation({
+    mutationFn: () => bookingApi<ComplaintCheck>(`${bookingBase(o.slug)}/complaint-check`, {
+      method: 'POST',
+      json: {
+        complaintText, explicitConsent: assist.explicit, aiTransfer: assist.aiConsent,
+        explicitConsentTextId: o.consentTexts.explicitConsentTextId, website: null,
+      },
+    }),
+    onMutate: () => setAssistError(null),
+    onSuccess: (r) => {
+      setCheck({ text: complaintText, ai: assist.aiConsent, r })
+      if (assist.aiConsent && r.aiStatus !== 'NotRequested') setAiUsed(true)
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.errorCode === 'consent.textChanged') {
+        setAssist((a) => ({ ...a, explicit: false, aiConsent: false })); setAssistConsentChanged(true); onConsentChanged()
+      } else setAssistError(t(e instanceof ApiError && e.errorCode === 'common.tooManyRequests' ? 'booking.err.rateLimited'
+        : e instanceof ApiError && e.errorCode === 'common.network' ? 'booking.err.network' : 'booking.err.generic'))
+    },
+  })
+  const runCheck = () => {
+    if (!complaintText) { setAssistError(t('booking.v.complaint')); return }
+    checkComplaint.mutate()
+  }
+  const chooseTreatment = async (id: string) => {
+    // Şikâyet yazılıp henüz kontrol edilmediyse önce acil kontrolü (AI onayı olmasa da). Acilse uyarı görünür ve adımda kalınır;
+    // hasta uyarıyı gördükten sonra aynı tedaviyi yeniden seçerek devam edebilir.
+    if (complaintText && !checked) {
+      try {
+        const r = await checkComplaint.mutateAsync()
+        if (r.emergency) return
+      } catch { /* kontrol yapılamadıysa akış durmaz; acil telefon notu her zaman görünür */ }
+    }
+    setTreatmentId(id); setDentist(ANY); setSlot(null); go(2)
+  }
+  const suggested = check?.r.suggestedTreatmentTypeId ? o.treatments.find((x) => x.id === check.r.suggestedTreatmentTypeId) ?? null : null
 
   return (
     <div className="pp bk" lang={lang}>
@@ -113,19 +159,30 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
               {step === 1 && (
                 <StepCard title={t('booking.step1')} testId="bk-step-1">
                   {unknownPreselect && <p className="alert alert-warning" data-testid="bk-unknown-treatment">{t('booking.treatmentNotOnline', { phone: o.phone ?? '' })}</p>}
+                  {o.treatments.length > 0 && (
+                    <ComplaintAssist slug={o.slug} s={assist} checking={checkComplaint.isPending} error={assistError}
+                      consentChanged={assistConsentChanged}
+                      onChange={(a) => { setAssist(a); setAssistConsentChanged(false) }} onCheck={runCheck} />
+                  )}
+                  {checked && check.r.emergency && <EmergencyAlert phone={o.phone} />}
+                  {checked && complaintText && <SuggestionNote check={check.r} suggestedName={suggested ? loc(suggested.name) : null}
+                    onUse={() => suggested && chooseTreatment(suggested.id)} />}
                   {o.treatments.length === 0 ? (
                     <p className="bk-empty">{t('booking.noTreatments')} {o.phone && <a href={telHref(o.phone)}>{o.phone}</a>}</p>
                   ) : (
-                    <div className="bk-options" role="radiogroup" aria-label={t('booking.step1')}>
+                    <>
+                    <h3 className="bk-sub" id="bk-choose-h">{t('booking.chooseTreatment')}</h3>
+                    <div className="bk-options" role="radiogroup" aria-labelledby="bk-choose-h">
                       {o.treatments.map((x) => (
-                        <OptionCard key={x.id} on={treatmentId === x.id} testId="bk-treatment"
-                          onClick={() => { setTreatmentId(x.id); setDentist(ANY); setSlot(null); go(2) }}>
+                        <OptionCard key={x.id} on={treatmentId === x.id} testId="bk-treatment" suggested={checked && suggested?.id === x.id}
+                          onClick={() => void chooseTreatment(x.id)}>
                           <strong>{loc(x.name)}</strong>
                           {loc(x.description) && <span className="bk-desc">{loc(x.description)}</span>}
                           <span className="bk-meta">{t('booking.duration', { min: x.durationMinutes })}{x.isMultiSession && ` · ${t('public.multiSession')}`}</span>
                         </OptionCard>
                       ))}
                     </div>
+                    </>
                   )}
                   <Emergency phone={o.phone} />
                 </StepCard>
@@ -174,8 +231,8 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
                     <Chosen label={t('booking.when')} value={formatSlot(slot.startUtc, o.timeZoneId, lang)} onChange={() => go(3)} testId="bk-chosen-time" />
                   </div>
                   <DeadlineNotice startUtc={slot.startUtc} hours={o.changeDeadlineHours} phone={o.phone} />
-                  <Details o={o} slot={slot} treatmentId={treatment.id} lang={lang}
-                    onDone={setResult} onSlotLost={onSlotLost} onConsentChanged={onConsentChanged} />
+                  <Details o={o} slot={slot} treatmentId={treatment.id} lang={lang} assist={assist} aiUsed={aiUsed}
+                    onAssist={(a) => setAssist(a)} onDone={setResult} onSlotLost={onSlotLost} onConsentChanged={onConsentChanged} />
                 </StepCard>
               )}
             </>
@@ -216,8 +273,15 @@ function StepCard({ title, testId, hidden, children }: { title: string; testId: 
   return <section className="bk-card" data-testid={testId} aria-labelledby={`${testId}-h`} hidden={hidden}><h2 id={`${testId}-h`}>{title}</h2>{children}</section>
 }
 
-function OptionCard({ on, onClick, testId, children }: { on: boolean; onClick: () => void; testId: string; children: ReactNode }) {
-  return <button type="button" role="radio" aria-checked={on} className="bk-option" onClick={onClick} data-testid={testId}>{children}<span className="bk-chevron" aria-hidden>›</span></button>
+function OptionCard({ on, onClick, testId, suggested, children }: { on: boolean; onClick: () => void; testId: string; suggested?: boolean; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <button type="button" role="radio" aria-checked={on} className={`bk-option${suggested ? ' bk-option-suggested' : ''}`} onClick={onClick}
+      data-testid={testId} data-suggested={suggested || undefined}>
+      {suggested && <span className="bk-badge">{t('booking.suggestedBadge')}</span>}
+      {children}<span className="bk-chevron" aria-hidden>›</span>
+    </button>
+  )
 }
 
 function Chosen({ label, value, onChange, testId }: { label: string; value: string; onChange: () => void; testId?: string }) {
@@ -242,15 +306,17 @@ function Emergency({ phone }: { phone: string | null }) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phoneOk = (p: string) => p.replace(/\D/g, '').length >= 10
 
-function Details({ o, slot, treatmentId, lang, onDone, onSlotLost, onConsentChanged }: {
+function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone, onSlotLost, onConsentChanged }: {
   o: BookingOptions; slot: BookingSlot; treatmentId: string; lang: 'tr' | 'en'
+  assist: AssistState; aiUsed: boolean; onAssist: (a: AssistState) => void
   onDone: (r: CreateResult) => void; onSlotLost: (k: 'taken' | 'window') => void; onConsentChanged: () => void
 }) {
   const { t } = useTranslation()
   const [f, setF] = useState<PatientForm>(() => loadDraft())
   const [notice, setNotice] = useState(false)
-  const [explicit, setExplicit] = useState(false)
-  const [complaint, setComplaint] = useState('')
+  const { explicit, complaint } = assist
+  const setExplicit = (v: boolean) => onAssist({ ...assist, explicit: v, aiConsent: v && assist.aiConsent })
+  const setComplaint = (v: string) => onAssist({ ...assist, complaint: v })
   const [touched, setTouched] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -303,7 +369,7 @@ function Details({ o, slot, treatmentId, lang, onDone, onSlotLost, onConsentChan
         patient: { fullName: f.fullName.trim(), phone: f.phone.trim(), email: f.email.trim(), language: lang === 'en' ? 'En' : 'Tr' },
         consents: {
           informationNoticeTextId: o.consentTexts.informationNoticeTextId, informationNoticeAcknowledged: notice,
-          explicitConsentTextId: o.consentTexts.explicitConsentTextId, explicitConsent: explicit, aiTransfer: false,
+          explicitConsentTextId: o.consentTexts.explicitConsentTextId, explicitConsent: explicit, aiTransfer: aiUsed && explicit,
         },
       },
     }),
@@ -366,7 +432,7 @@ function Details({ o, slot, treatmentId, lang, onDone, onSlotLost, onConsentChan
         </div>
 
         <ConsentBlock slug={o.slug} lang={lang} notice={notice} explicit={explicit} complaint={complaint} changed={consentChanged}
-          noticeError={touched && !!errors.notice}
+          noticeError={touched && !!errors.notice} aiSent={aiUsed && explicit}
           onNotice={(v) => { setNotice(v); setConsentChanged(false) }} onExplicit={setExplicit} onComplaint={setComplaint} />
 
         {send.error && !(send.error instanceof ApiError && send.error.errorCode === 'otp.resendTooSoon') && (
@@ -464,8 +530,8 @@ function CreateError({ e, phone }: { e: unknown; phone: string | null }) {
 }
 
 /** Aydınlatma (zorunlu, "okudum, bilgilendirildim") + açık rıza (isteğe bağlı; yoksa şikâyet alanı kapalı). */
-function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, noticeError, onNotice, onExplicit, onComplaint }: {
-  slug: string; lang: 'tr' | 'en'; notice: boolean; explicit: boolean; complaint: string; changed: boolean; noticeError: boolean
+function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, noticeError, aiSent, onNotice, onExplicit, onComplaint }: {
+  slug: string; lang: 'tr' | 'en'; notice: boolean; explicit: boolean; complaint: string; changed: boolean; noticeError: boolean; aiSent: boolean
   onNotice: (v: boolean) => void; onExplicit: (v: boolean) => void; onComplaint: (v: string) => void
 }) {
   const { t } = useTranslation()
@@ -492,32 +558,11 @@ function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, notice
           <textarea id="bk-complaint" rows={3} maxLength={2000} value={complaint} onChange={(e) => onComplaint(e.target.value)}
             placeholder={t('booking.complaintPlaceholder')} data-testid="bk-complaint" />
           <span className="hint">{t('booking.complaintHint')}</span>
+          {aiSent && <span className="hint" data-testid="bk-ai-sent">{t('booking.aiSentNote')}</span>}
         </div>
       ) : <p className="hint bk-locked" data-testid="bk-complaint-locked">{t('booking.complaintLocked')}</p>}
       <p className="hint">{t('booking.kvkkMore')} <Link to={kvkkHref} target="_blank" rel="noopener">{t('booking.kvkkPage')}</Link></p>
     </fieldset>
-  )
-}
-
-/** Metin, açılınca kliniğin yürürlükteki sürümünden yüklenir (yeni sürüm yayınlandıysa yeniden çekilir). */
-function ConsentText({ slug, kind, label, testId, changed }: { slug: string; kind: 'InformationNotice' | 'ExplicitConsent'; label: string; testId: string; changed: boolean }) {
-  const { t } = useTranslation()
-  const loc = useLocalized()
-  const [open, setOpen] = useState(false)
-  const q = useQuery({
-    queryKey: ['public-consent', slug, false, changed],
-    queryFn: () => bookingApi<PublicConsentTexts>(`/api/v1/public/clinics/${encodeURIComponent(slug)}/consent-texts`),
-    enabled: open,
-  })
-  const text = q.data?.texts.find((x) => x.kind === kind)
-  return (
-    <details className="bk-text" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId}>
-      <summary>{label}</summary>
-      <div className="bk-text-body">
-        {q.isPending && open && <p className="muted">{t('common.loading')}</p>}
-        {text && <><p className="hint">{t('appointment.noticeVersion', { version: text.version })}</p><LegalText text={loc(text.body)} headingLevel={4} /></>}
-      </div>
-    </details>
   )
 }
 
@@ -535,6 +580,7 @@ function Done({ o, r, lang }: { o: BookingOptions; r: CreateResult; lang: 'tr' |
       <div className={`bk-done-icon ${pending ? 'pending' : ''}`} aria-hidden>{pending ? '⏳' : '✓'}</div>
       <h1 id="bk-done-h" ref={heading} tabIndex={-1}>{t(pending ? 'booking.donePendingTitle' : 'booking.doneTitle')}</h1>
       <p className="bk-done-lead">{t(pending ? 'booking.donePendingText' : 'booking.doneText')}</p>
+      {r.emergencySigns && <EmergencyAlert phone={o.phone} testId="bk-done-emergency" booked />}
       <dl className="bk-facts">
         <dt>{t('booking.clinic')}</dt><dd>{a.clinicName}</dd>
         <dt>{t('booking.treatment')}</dt><dd>{loc(a.treatment)}</dd>

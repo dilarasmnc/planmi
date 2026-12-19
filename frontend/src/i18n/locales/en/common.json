@@ -971,7 +971,8 @@
       "phone": "Please enter a valid phone number.",
       "email": "Please enter a valid email address.",
       "notice": "To continue, confirm that you have read the privacy notice.",
-      "code": "Please enter the 6-digit code from your email."
+      "code": "Please enter the 6-digit code from your email.",
+      "complaint": "Please describe your complaint."
     },
     "err": {
       "generic": "Something went wrong. Please try again.",
@@ -1000,7 +1001,29 @@
     "loadErrorText": "Please try again a little later.",
     "notFoundText": "No online booking page was found for this clinic.",
     "deadlineWarning_one": "Because this appointment is less than {{count}} hour away, you won't be able to cancel or change it online. If needed, call the clinic.",
-    "deadlineWarning_other": "Because this appointment is less than {{count}} hours away, you won't be able to cancel or change it online. If needed, call the clinic."
+    "deadlineWarning_other": "Because this appointment is less than {{count}} hours away, you won't be able to cancel or change it online. If needed, call the clinic.",
+    "assistTitle": "Describe your complaint",
+    "assistIntro": "If you describe it, we check for signs that may be urgent and, if you wish, suggest a suitable appointment type. This is optional — you can pick a treatment directly below.",
+    "assistLocked": "To describe your complaint, tick the explicit consent box. Without consent you can still book by choosing a treatment below.",
+    "aiConsent": "I consent to my complaint being sent to an artificial intelligence service abroad to suggest a suitable appointment type.",
+    "aiConsentHint": "If you leave this unticked, your complaint is not sent to any external service. If sent, personal details such as phone numbers, emails and dates are removed first.",
+    "aiDisclaimer": "This is not a diagnosis; it only helps you choose a suitable appointment type. Your dentist makes the final assessment.",
+    "suggest": "Suggest an appointment type",
+    "checkContinue": "Continue",
+    "checking": "Checking…",
+    "suggested": "Suggested appointment type",
+    "suggestedBadge": "Suggested",
+    "useSuggestion": "Continue with this appointment type",
+    "suggestionOther": "You can also choose a different treatment below.",
+    "aiNoMatch": "We couldn't find a suitable suggestion. Please choose a treatment below; if unsure, book a general examination.",
+    "aiUnavailable": "A suggestion isn't available right now. Please choose a treatment below.",
+    "complaintNoted": "Thank you. Please choose a treatment below.",
+    "emergencyTitle": "This may be urgent — please call the clinic now",
+    "emergencyText": "The symptoms you described may need urgent care. Urgent appointments aren't available online; the clinic will advise you by phone.",
+    "emergencyCall": "Call for an urgent appointment: {{phone}}",
+    "emergencyContinue": "If it isn't urgent, you can still book a regular appointment below.",
+    "chooseTreatment": "Choose a treatment",
+    "aiSentNote": "With your consent, your complaint was sent to the AI service, with personal details removed, to suggest an appointment type."
   },
   "manage": {
     "title": "Your appointment",

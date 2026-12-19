@@ -24,6 +24,11 @@ public sealed class PublicBookingController(OnlineBookingService booking) : Cont
         [FromQuery] DateOnly from, [FromQuery] int days = 7, CancellationToken ct = default) =>
         NoStore(booking.GetSlotsAsync(slug, treatmentTypeId, dentistId, from, days, ct));
 
+    /// <summary>Adım 1: şikâyette acil belirti (her zaman, yerel) + isteğe bağlı AI tedavi önerisi (yalnızca AI aktarım onayıyla).</summary>
+    [HttpPost("clinics/{slug}/booking/complaint-check")]
+    public async Task<ActionResult<ComplaintCheckResult>> CheckComplaint(string slug, ComplaintCheckRequest request, CancellationToken ct) =>
+        Ok(await booking.CheckComplaintAsync(slug, request, ct));
+
     [HttpPost("clinics/{slug}/booking/verification-codes")]
     [EnableRateLimiting(RateLimitPolicies.Otp)]
     public async Task<ActionResult<SendCodeResult>> SendCode(string slug, SendCodeRequest request, CancellationToken ct) =>

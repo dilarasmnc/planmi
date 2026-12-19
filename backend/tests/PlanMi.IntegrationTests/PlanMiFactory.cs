@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PlanMi.Application.Abstractions;
+using PlanMi.Application.Ai;
+using PlanMi.Infrastructure.Ai;
 using Testcontainers.MsSql;
 
 namespace PlanMi.IntegrationTests;
@@ -21,6 +23,8 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
 
     private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
     public CapturingSender Emails { get; } = new();
+    /// <summary>Dış servise gitmeyen AI: istekleri kaydeder, istenirse hata verir (kesinti senaryosu).</summary>
+    public RecordingAi Ai { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -52,14 +56,37 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("RateLimits:RefreshPerMinute", "100000");
         builder.UseSetting("RateLimits:OtpPerHour", "100000");
         builder.UseSetting("RateLimits:BookingPerHour", "100000");
+        builder.UseSetting("RateLimits:AiPerHour", "100000");
+        builder.UseSetting("Ai:Provider", "Fake");
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<INotificationSender>();
             s.AddSingleton<INotificationSender>(Emails);
+            s.RemoveAll<IAiProvider>();
+            s.AddSingleton<IAiProvider>(Ai);
         });
     }
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+}
+
+public sealed class RecordingAi : IAiProvider
+{
+    private readonly FakeAiProvider _inner = new();
+    public ConcurrentQueue<AiRequest> Requests { get; } = new();
+    /// <summary>Doluysa sonraki çağrılar bu yanıtı döndürür (ör. yönlendirmeye "uyan" model taklidi).</summary>
+    public string? ScriptedResponse { get; set; }
+    public bool Fail { get; set; }
+    public string Name => "Recording";
+
+    public Task<string> CompleteJsonAsync(AiRequest request, CancellationToken ct)
+    {
+        Requests.Enqueue(request);
+        if (Fail) throw new AiUnavailableException("test outage");
+        return ScriptedResponse is { } r ? Task.FromResult(r) : _inner.CompleteJsonAsync(request, ct);
+    }
+
+    public void Reset() { Requests.Clear(); ScriptedResponse = null; Fail = false; }
 }
 
 public sealed class CapturingSender : INotificationSender

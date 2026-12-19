@@ -57,7 +57,7 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   ProblemDetails + `errorCode` döner, frontend `errorCode`'u çevirir. Ayrıntılar loglanır, kullanıcıya gösterilmez.
 - **Yapılandırma:** Tüm ayarlar ortam değişkeni (`.env.example`); Azure'a özel sabit yok. .NET'te `__` ayırıcı.
 - **DB taşınabilirliği:** EF migration; SQL Server'a özel özellik (JSON sütun, temporal tablo vb.) yok. Guid PK.
-- **Rate limit:** auth, public, AI ve OTP uç noktalarında ASP.NET RateLimiter.
+- **Rate limit:** auth, public ve OTP uç noktalarında ASP.NET RateLimiter; dış AI çağrıları ayrıca `IAiQuota` ile sınırlı.
 - **API:** `/api/v1` sürümlü REST; ileride mobil uygulama da aynı API'yi kullanır (cookie'ye bağımlı akış yok).
 - **Taşınabilirlik:** Docker/docker-compose; dış servisler arayüz arkasında (`INotificationSender`, `IFileStorage`,
   `IAiProvider`); iş mantığı `PlanMi.Jobs`'ta. README'de "Başka bir sağlayıcıya taşıma" bölümü güncel tutulur.
@@ -272,7 +272,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 109 birim + 88 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.4 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 185 birim + 94 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.6 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -389,7 +389,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         değişiklik yapamayacaksınız. Gerekirse kliniği arayın." + telefon (`DeadlineNotice`); yeni randevuda özetin altında, taşımada yeni saatin
         altında (süre `startUtc − changeDeadlineUtc`'den türetilir). Kod alanı `inputmode=numeric` + `autocomplete=one-time-code`.
         **KVKK adımı:** aydınlatma onayı zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet alanı kapalı (kilit notu); metinler sayfada
-        açılır ("… metnini oku", yürürlükteki sürüm). AI aktarım kutusu ve tedavi önerisi **gösterilmez** (3.6); istek `aiTransfer=false`.
+        açılır ("… metnini oku", yürürlükteki sürüm). Açık rıza + şikâyet 1. adımdaki yardım paneliyle ortaktır (3.6); AI aktarım kutusu yalnızca 1. adımda.
         Bilgiler (ad/telefon/e-posta) sekme oturumunda (`sessionStorage`) taslak olarak kalır, randevu oluşunca silinir; gizli honeypot alanı.
         Kod adımı: `autocomplete=one-time-code`, 60 sn yeniden gönderim sayacı, "E-postayı değiştir". 4. adım geri dönüldüğünde de açık kalır
         (kod ve bilgiler kaybolmaz). **Hata durumları** (anlaşılır metin, `booking.err.*`): kod hatalı (+kalan hak), süresi doldu, çok deneme,
@@ -401,7 +401,35 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         (mevcut/diğer hekim/fark etmez + aynı gün şeridi) ve iptal (isteğe bağlı gerekçe); süre geçtiyse kilit + klinik telefonu, geçersiz
         bağlantıda açıklama. Yayında olmayan sayfanın önizlemesinde akış 404 verir (yayında olmayan klinik online randevu almaz).
         Herkese açık istekler personel oturumu taşımaz (`credentials: 'omit'`, Authorization yok). E2E `booking.e2e.js` (Tasarım ve README).
-  - [ ] 3.6 AI altyapısı + tedavi önerisi
+  - [x] 3.6 AI altyapısı + tedavi önerisi. **Sağlayıcı** `Ai__Provider` = `None` (varsayılan, AI kapalı) | `Fake` (yalnızca
+        Development/Testing; başka ortamda API açılmaz) | `Groq` | `Gemini`. Groq seçilip `Ai__Gemini__ApiKey` de verilirse Groq hatasında
+        otomatik Gemini (`FallbackAiProvider`). `AiOptionsValidator` eksik anahtar/model, bilinmeyen sağlayıcı, `Ai__TimeoutSeconds`
+        (2–60, varsayılan 10) hatasında API'yi veritabanına dokunmadan durdurur. Sağlayıcılar `temperature 0` + JSON modu; Gemini anahtarı
+        URL'de değil `x-goog-api-key` başlığında; ağ/zaman aşımı/HTTP hatası → `AiUnavailableException`, yanıt gövdesi loglanmaz.
+        **Uç nokta** `POST /public/clinics/{slug}/booking/complaint-check` (Public limit): honeypot, açık rıza zorunlu
+        (`consent.complaintRequiresConsent`), şikâyet ≤2000, metin sürümü güncel değilse 409 `consent.textChanged`. Yanıt yalnızca
+        `{emergency, aiStatus (NotRequested|Suggested|NoMatch|Unavailable), suggestedTreatmentTypeId}`; metin geri dönmez, saklanmaz.
+        **Acil belirti kontrolü AI'dan bağımsız (onaylı):** `Ai/EmergencyDetector` sunucuda TR/EN anahtar kelime (şişlik, kanama,
+        ateş, travma/darbe/kaza, diş kırıldı/çatladı/düştü, dayanılmaz/şiddetli ağrı, nefes/yutkunma/ağız açamama, apse/irin) arar;
+        Türkçe karakter ve ek farkları normalize edilir ("dolgum düştü", "my filling fell out" acil değildir). AI onayı yoksa,
+        AI hata verirse veya kota dolduysa da çalışır; AI'ın `emergency=true`'su yalnızca ek uyarıdır (tek güvence değil).
+        Randevu oluşturma yanıtı da `emergencySigns` döner (sonuç ekranında uyarı). Arayüzde acil uyarısı + "Kliniği ara" (tel:).
+        **AI çıktısı doğrulanır (`Ai/TreatmentSuggester`):** tedaviler AI'a `T1..Tn` anahtarlarıyla gider (kimlik/fiyat yok); yanıt tek
+        JSON nesnesi `{"treatment": "Tk"|null, "emergency": bool}` olmalı (```json çiti kabul), başka her şey → `NoMatch`; listede
+        olmayan anahtar → öneri yok. Şikâyet `PersonalDataScrubber`'dan geçer, `<complaint>` içinde gider (`<`/`>` etkisizleştirilir),
+        sistem prompt'u içerideki talimatları yok saymasını söyler; yönlendirme girişimi en fazla listedeki başka bir tedaviyi seçtirebilir
+        (testli). 12 sn üst sınır. **Kota:** `IAiQuota` IP başına saatte `RateLimits__AiPerHour` (varsayılan 20) dış AI çağrısı; kota
+        dolunca acil kontrolü yine çalışır, durum `Unavailable`. Her AI çağrısı audit `ai.treatmentSuggestion` (açık rıza metni sürümü +
+        durum, şikâyet metni yok). **Arayüz (1. adım):** "Şikâyetinizi yazın" paneli: açık rıza kutusu (4. adımla ortak) → şikâyet alanı →
+        AI aktarım kutusu (varsayılan işaretsiz, birebir metin) + "Bu bir tanı değildir…" uyarısı → "Uygun randevu türünü öner"
+        (AI işaretsizse "Devam et": yalnızca acil kontrolü). Öneri kartı ("Önerilen" rozeti, "Bu tedaviyle devam et") veya
+        "eşleşme yok / öneri alınamadı" notu; liste her zaman açık, hasta elle seçebilir. Şikâyet kontrol edilmeden tedavi kartına
+        tıklanırsa kontrol otomatik yapılır; acilse adımda kalınır (tekrar tıklayınca devam). Randevu isteğinde `aiTransfer` yalnızca
+        öneri gerçekten istendiyse true; 4. adımda "Şikâyetiniz öneri için AI hizmetine gönderildi" notu.
+        **Bilinen sınırlar:** 1. adımda hastanın adı henüz bilinmediği için şikâyete yazılan ad temizlenmez (telefon/e-posta/tarih/numara
+        temizlenir); anahtar kelime kontrolü bilinçli olarak tutucudur (ör. "fırçalarken kanıyor", "ateşim yok" de uyarı gösterir).
+        Testler: `EmergencyDetectorTests`, `TreatmentSuggesterTests`, `AiProviderTests` (HTTP sözleşmesi, yedek, doğrulayıcı) + entegrasyon
+        (rıza, AI'a gitmeme, temizlenmiş metin, yönlendirme girişimi, kesinti, `emergencySigns`); E2E `booking.e2e.js` AI senaryoları.
   - [ ] 3.7 AI içerik asistanı
   - [ ] 3.8 E2E ve dokümanlar
 

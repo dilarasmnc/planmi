@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PlanMi.Application.Abstractions;
+using PlanMi.Application.Ai;
 using PlanMi.Application.Appointments;
 using PlanMi.Application.Common;
 using PlanMi.Application.Consent;
@@ -45,7 +46,16 @@ public sealed record CreateOnlineAppointmentRequest(Guid TreatmentTypeId, Guid? 
 public sealed record PatientAppointmentDto(string ClinicSlug, string ClinicName, string? ClinicPhone, string? ClinicAddress,
     string TimeZoneId, Guid TreatmentTypeId, LocalizedText Treatment, Guid DentistId, string DentistName,
     DateTime StartUtc, DateTime EndUtc, AppointmentStatus Status, bool CanChange, DateTime ChangeDeadlineUtc, Language Language);
-public sealed record OnlineAppointmentResult(PatientAppointmentDto Appointment, string ManageToken);
+/// <param name="EmergencySigns">Şikâyette acil belirti var (yerel anahtar kelime kontrolü): sonuç ekranında klinik telefonuyla uyarı.</param>
+public sealed record OnlineAppointmentResult(PatientAppointmentDto Appointment, string ManageToken, bool EmergencySigns = false);
+
+/// <summary>
+/// Adım 1 şikâyet kontrolü. Şikâyet yalnızca açık rızayla gönderilebilir; AI'a yalnızca ayrı AI aktarım onayıyla gider.
+/// Acil belirti kontrolü her durumda sunucuda (AI'dan bağımsız) yapılır.
+/// </summary>
+public sealed record ComplaintCheckRequest(string ComplaintText, Guid ExplicitConsentTextId, bool ExplicitConsent, bool AiTransfer, string? Website);
+/// <summary>AI'dan gelen serbest metin YOK: yalnızca acil işareti, durum ve kliniğin listesindeki tedavi kimliği.</summary>
+public sealed record ComplaintCheckResult(bool Emergency, AiSuggestionStatus AiStatus, Guid? SuggestedTreatmentTypeId);
 
 public sealed record PatientCancelRequest(string? Reason);
 public sealed record PatientRescheduleRequest(DateTimeOffset Start, Guid? DentistId);
@@ -60,7 +70,7 @@ public sealed record PatientRescheduleRequest(DateTimeOffset Start, Guid? Dentis
 public sealed class OnlineBookingService(
     IAppDbContext db, IPublicClinicScope scope, ITenantContext tenant, AvailabilityService availability,
     AppointmentService appointments, IAuditLogger audit, IClock clock, INotificationSender sender,
-    IOptions<AppOptions> app, ILogger<OnlineBookingService> log)
+    IOptions<AppOptions> app, ILogger<OnlineBookingService> log, TreatmentSuggester suggester, IAiQuota aiQuota)
 {
     public const int CodeLength = 6, CodeValidMinutes = 10, MaxCodeAttempts = 5, ResendSeconds = 60, MaxCodesPerHour = 5;
     public const int MaxFutureOnlineAppointments = 3, MaxSlotDays = 14, MaxComplaintLength = 2000;
@@ -102,6 +112,46 @@ public sealed class OnlineBookingService(
         return (dentistId is null ? slots.GroupBy(s => s.StartUtc).Select(g => g.First()) : slots)
             .Select(s => new BookingSlotDto(s.StartUtc, s.EndUtc, s.DentistId)).ToList();
     }
+
+    // ------------------------------------------------------------------ şikâyet: acil kontrolü + AI tedavi önerisi
+
+    public async Task<ComplaintCheckResult> CheckComplaintAsync(string slug, ComplaintCheckRequest r, CancellationToken ct)
+    {
+        var c = await EnterAsync(slug, ct);
+        if (!string.IsNullOrEmpty(r.Website))
+        {
+            log.LogWarning("Booking honeypot triggered (complaint check) for clinic {ClinicId}", c.Id);
+            throw new ValidationAppException("booking.rejected");
+        }
+        // Şikâyet sağlık verisidir: açık rıza olmadan sunucu da işlemez. AI aktarımı açık rıza olmadan verilemez.
+        if (!r.ExplicitConsent) throw Bad("complaintText", "consent.complaintRequiresConsent");
+        var complaint = Validate.Required(r.ComplaintText, "complaintText", MaxComplaintLength);
+        var texts = await CurrentTextsAsync(c.Id, ct);
+        if (r.ExplicitConsentTextId != texts.ExplicitConsentTextId) throw new ConflictAppException("consent.textChanged");
+
+        var useAi = r.AiTransfer && aiQuota.TryAcquire(tenant.IpAddress);
+        var candidates = useAi ? await SuggestionCandidatesAsync(ct) : [];
+        var result = await suggester.SuggestAsync(complaint, candidates, useAi, ct);
+        var status = r.AiTransfer && !useAi ? AiSuggestionStatus.Unavailable : result.Status;
+        if (useAi)
+        {
+            // Yurt dışına aktarımın kanıtı (şikâyet metni yazılmaz): hangi açık rıza metni sürümüyle, ne zaman, sonuç.
+            audit.Add("ai.treatmentSuggestion", nameof(ConsentText), texts.ExplicitConsentTextId.ToString(), new
+            {
+                explicitConsentVersion = texts.ExplicitConsentVersion, status = status.ToString(), result.Emergency,
+            }, c.Id);
+            await db.SaveChangesAsync(ct);
+        }
+        return new(result.Emergency, status, result.TreatmentTypeId);
+    }
+
+    /// <summary>AI'a sunulan seçenekler: options ile aynı küme (aktif, online, acil olmayan, en az bir online hekimi olan).</summary>
+    private async Task<List<SuggestionCandidate>> SuggestionCandidatesAsync(CancellationToken ct) =>
+        (await BookableTreatments()
+            .Where(t => db.Dentists.Any(d => d.IsActive && d.IsBookableOnline && d.TreatmentTypes.Any(x => x.TreatmentTypeId == t.Id)))
+            .OrderBy(t => t.DisplayOrder).ThenBy(t => t.Name.Tr)
+            .Select(t => new { t.Id, t.Name }).ToListAsync(ct))
+        .Select(t => new SuggestionCandidate(t.Id, t.Name.Tr ?? "", string.IsNullOrWhiteSpace(t.Name.En) ? t.Name.Tr ?? "" : t.Name.En)).ToList();
 
     // ------------------------------------------------------------------ e-posta kodu
 
@@ -237,7 +287,7 @@ public sealed class OnlineBookingService(
 
         var dto = await ToPatientDtoAsync(id, c, ct);
         await TrySendAsync(BookingEmails.Booked(email, name, dto, ManageLink(rawToken)), "booked", id, ct);
-        return new OnlineAppointmentResult(dto, rawToken);
+        return new OnlineAppointmentResult(dto, rawToken, complaint is not null && EmergencyDetector.IsEmergency(complaint));
     }
 
     // ------------------------------------------------------------------ yönetim bağlantısı (e-postadaki link)
