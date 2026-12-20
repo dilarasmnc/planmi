@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<IAuditLogger, AuditLogger>();
+        services.AddScoped<Demo.DemoSeeder>();
 
         services.AddOptions<EmailOptions>().Bind(config.GetSection("Email")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();

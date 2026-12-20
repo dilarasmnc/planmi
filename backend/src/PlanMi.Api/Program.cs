@@ -75,9 +75,34 @@ app.MapHealthChecks("/health");
 _ = app.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<PlanMi.Infrastructure.Ai.AiOptions>>().Value;
 
+// Demo kliniği: `dotnet run --project backend/src/PlanMi.Api -- seed-demo`. Yalnızca Development; sunucu başlatılmaz.
+if (args.Contains("seed-demo"))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.Error.WriteLine($"seed-demo yalnızca Development ortamında çalışır (şu an: {app.Environment.EnvironmentName}). Hiçbir şey değiştirilmedi.");
+        return 1;
+    }
+    await DbInitializer.InitializeAsync(app.Services);
+    using var scope = app.Services.CreateScope();
+    var r = await scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Demo.DemoSeeder>().RunAsync();
+    Console.WriteLine($"""
+
+    Demo kliniği {(r.Replaced ? "sıfırlanıp yeniden kuruldu" : "kuruldu")}: {r.Appointments} randevu, {r.Patients} hasta.
+      Tanıtım sayfası : {config["App:PublicWebUrl"] ?? "http://localhost:5173"}/klinik/{PlanMi.Infrastructure.Demo.DemoContent.Slug}
+      Panel           : {config["App:PublicWebUrl"] ?? "http://localhost:5173"}/login
+      Yönetici        : {PlanMi.Infrastructure.Demo.DemoContent.AdminEmail}
+      Hekim           : {PlanMi.Infrastructure.Demo.DemoContent.DentistEmail}
+      Sekreter        : {PlanMi.Infrastructure.Demo.DemoContent.ReceptionistEmail}
+      Şifre (hepsi)   : {PlanMi.Infrastructure.Demo.DemoContent.Password}
+    """);
+    return 0;
+}
+
 if (config.GetValue("Database:InitializeOnStartup", true))
     await DbInitializer.InitializeAsync(app.Services);
 
 app.Run();
+return 0;
 
 public partial class Program; // entegrasyon testleri için
