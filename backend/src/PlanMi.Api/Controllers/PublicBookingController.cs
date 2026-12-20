@@ -39,7 +39,7 @@ public sealed class PublicBookingController(OnlineBookingService booking) : Cont
     public async Task<ActionResult<OnlineAppointmentResult>> Create(string slug, CreateOnlineAppointmentRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await NoStore(booking.CreateAsync(slug, request, ct)));
 
-    // --- e-postadaki yönetim bağlantısı (/randevu/{token}). Belirteç adreste değil başlıkta gelir: API istek
+    // --- e-postadaki yönetim bağlantısı (/randevu#t={token}; parça sunucuya gitmez). Belirteç adreste değil başlıkta gelir: API istek
     // loglarına ve ara katman kayıtlarına yazılmaz.
 
     public const string TokenHeader = "X-Appointment-Token";

@@ -48,7 +48,7 @@ public class PublicPageTests(PlanMiFactory f)
         // Yönetmelik + KVKK: fiyat, hesap bağlantısı, iç ayarlar, notlar herkese açık yanıtta yok.
         foreach (var forbidden in new[] { "price", "userId", "isBookableOnline", "isVisibleOnPage", "isActive", "retention", "autoConfirm", "note", "complaint" })
             Assert.DoesNotContain($"\"{forbidden}", raw, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("4500", raw);
+        Assert.DoesNotMatch(@":\s*4500(\.0+)?\b", raw); // sayı değeri olarak (Guid içinde "4500" geçebilir)
 
         var p = JsonDocument.Parse(raw).RootElement;
         Assert.False(p.GetProperty("isPreview").GetBoolean());

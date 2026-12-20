@@ -36,7 +36,7 @@ public sealed class PasswordResetService(
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Password reset/invitation email could not be sent to user {UserId}", user.Id);
+            log.LogError("Password reset/invitation email could not be sent to user {UserId}: {Error}", user.Id, SafeLog.Describe(ex));
             return false;
         }
     }

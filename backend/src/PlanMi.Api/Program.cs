@@ -13,6 +13,7 @@ using PlanMi.Infrastructure.Persistence;
 DotEnv.LoadIfPresent();
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false); // sunucu yazılımı/sürümü yanıtlarda görünmez
 
 // Tüm ayarlar ortam değişkenlerinden de okunur (ör. ConnectionStrings__Default, Jwt__SigningKey).
 builder.Services.AddApplication(config);
@@ -25,8 +26,15 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(o => o.InvalidModelStateResponseFactory = ctx =>
     {
-        var pd = new ValidationProblemDetails(ctx.ModelState) { Status = 400, Title = "validation.invalidRequest" };
+        // Ayrıştırıcı mesajları iç tip adlarını ve konum bilgisini içerir ("…PlanMi.Application.Auth.LoginRequest. Path: $.email
+        // | LineNumber…"): yanıta yalnızca alan adı + genel kod gider, ayrıntı istemciye gösterilmez.
+        var pd = new ProblemDetails { Status = 400, Title = "validation.invalidRequest" };
         pd.Extensions["errorCode"] = "validation.invalidRequest";
+        pd.Extensions["fields"] = ctx.ModelState.Where(e => e.Value?.Errors.Count > 0)
+            .Select(e => e.Key.TrimStart('$', '.'))
+            .Where(k => k.Length > 0 && k.Length <= 64 && !k.Contains(' '))
+            .Distinct()
+            .ToDictionary(k => k, _ => new[] { "validation.invalid" });
         return new BadRequestObjectResult(pd);
     });
 builder.Services.AddProblemDetails();
@@ -50,6 +58,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 
 if (config.GetValue("ForwardedHeaders:Enabled", false)) app.UseForwardedHeaders();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+if (!app.Environment.IsDevelopment()) app.UseHsts(); // yalnızca HTTPS isteklerinde gönderilir
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 

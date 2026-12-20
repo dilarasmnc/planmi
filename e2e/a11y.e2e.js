@@ -7,6 +7,7 @@ const { WEB, MAILPIT, check, shot, call, upload, createClinicViaApi, watchErrors
 
 const out = (n) => shot('a11y', n)
 const AXE = path.join(path.dirname(require.resolve('axe-core')), 'axe.min.js')
+const AXE_SOURCE = require('node:fs').readFileSync(AXE, 'utf8')
 const L = (tr, en) => ({ tr, en: en ?? null })
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const REPORT_ONLY = process.env.A11Y_REPORT === '1'
@@ -19,7 +20,8 @@ const report = (findings) => {
 }
 
 async function scan(page, name, findings) {
-  await page.addScriptTag({ path: AXE })
+  // Betik etiketi değil, DevTools değerlendirmesi: sayfanın CSP'si (script-src 'self') açık kalır, denetim aracı yine çalışır.
+  if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(AXE_SOURCE)
   const res = await page.evaluate(() => window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
     resultTypes: ['violations'],
@@ -179,7 +181,11 @@ run('Erişilebilirlik (hasta tarafı)', async () => {
     const seen = watchErrors(page)
     const invisible = new Set()
     const steps = []
-    const focusAfter = async (label) => steps.push(`${label}: ${JSON.stringify(await focusInfo(page))}`)
+    const focusAfter = async (label) => {
+      // Odak taşıma render sonrası yapılır: kısa süre beklenir, sonra ölçülür (hâlâ body ise null kalır ve denetim düşer).
+      await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 2000 }).catch(() => {})
+      steps.push(`${label}: ${JSON.stringify(await focusInfo(page))}`)
+    }
     await page.goto(`${WEB}/klinik/${c.slug}`)
     await page.waitForSelector('.pp-hero h1')
     await page.keyboard.press('Tab')

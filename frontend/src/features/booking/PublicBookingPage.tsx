@@ -333,6 +333,8 @@ function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone,
   const [codeError, setCodeError] = useState<ApiError | null>(null)
   const [consentChanged, setConsentChanged] = useState(false)
   const codeInput = useRef<HTMLInputElement>(null)
+  // "Kod gönder" düğmesi kod adımı açılınca kaybolur: odak sayfa başına düşmesin diye kod alanına taşınır (render sonrası, yarışsız).
+  useEffect(() => { if (sentTo) codeInput.current?.focus() }, [sentTo])
 
   // Hasta bilgileri yalnızca bu sekmede (sessionStorage) korunur: saat dolup geri dönülünce yeniden yazmak gerekmez.
   useEffect(() => { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...f, website: '' })) }, [f])
@@ -360,7 +362,6 @@ function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone,
     }),
     onSuccess: (r) => {
       setSentTo(f.email.trim().toLowerCase()); setCode(''); setCodeError(null); setCooldown(r?.resendAfterSeconds ?? 60)
-      requestAnimationFrame(() => codeInput.current?.focus())
     },
     onError: (e) => {
       if (e instanceof ApiError && e.errorCode === 'otp.resendTooSoon') {
@@ -599,7 +600,7 @@ function Done({ o, r, lang }: { o: BookingOptions; r: CreateResult; lang: 'tr' |
       </dl>
       <p className="hint">{t('booking.doneEmail')}</p>
       <div className="bk-done-actions">
-        <Link className="btn btn-cta" to={`/randevu/${r.manageToken}${lang === 'en' ? '?lang=en' : ''}`} data-testid="bk-manage">{t('booking.manage')}</Link>
+        <Link className="btn btn-cta" to={`/randevu${lang === 'en' ? '?lang=en' : ''}#t=${encodeURIComponent(r.manageToken)}`} data-testid="bk-manage">{t('booking.manage')}</Link>
         <Link className="btn btn-outline" to={`/klinik/${o.slug}${lang === 'en' ? '?lang=en' : ''}`}>{t('booking.backToPage')}</Link>
       </div>
     </section>

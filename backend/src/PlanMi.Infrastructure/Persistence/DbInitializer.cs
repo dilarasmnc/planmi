@@ -54,7 +54,7 @@ public static class DbInitializer
         user.PasswordHash = hasher.HashPassword(user, seed.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
-        log.LogInformation("Initial super admin created: {Email}", user.Email);
+        log.LogInformation("Initial super admin created (user {UserId}).", user.Id); // e-posta log'a yazılmaz
     }
 
     /// <summary>

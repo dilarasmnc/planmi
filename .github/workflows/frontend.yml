@@ -28,6 +28,8 @@ jobs:
           VITE_MAP_TILE_URL: ${{ vars.MAP_TILE_URL }}
           VITE_MAP_TILE_ATTRIBUTION: ${{ vars.MAP_TILE_ATTRIBUTION }}
           VITE_MAP_PROVIDER_NAME: ${{ vars.MAP_PROVIDER_NAME }}
+          # CSP'ye eklenecek ek görsel kökenleri (ör. Azure Blob), boşlukla ayrılmış. Bkz. .env.example.
+          VITE_CSP_IMG_SOURCES: ${{ vars.CSP_IMG_SOURCES }}
       - uses: actions/upload-artifact@v7
         with: { name: web-dist, path: frontend/dist }
 

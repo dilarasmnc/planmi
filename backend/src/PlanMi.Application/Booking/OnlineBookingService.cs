@@ -198,7 +198,7 @@ public sealed class OnlineBookingService(
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Verification code email failed for clinic {ClinicId}", c.Id);
+            log.LogError("Verification code email failed for clinic {ClinicId}: {Error}", c.Id, SafeLog.Describe(ex));
             entry.ExpiresAtUtc = now; // gönderilemeyen kod kullanılamaz; hasta yeniden isteyebilir
             await db.SaveChangesAsync(CancellationToken.None);
             throw new ServiceUnavailableAppException("email.sendFailed");
@@ -541,7 +541,8 @@ public sealed class OnlineBookingService(
         return p.Email is null ? null : (p.Email, p.FullName);
     }
 
-    private string ManageLink(string token) => $"{app.Value.PublicWebUrl.TrimEnd('/')}/randevu/{Uri.EscapeDataString(token)}";
+    // Belirteç adresin parça (#) kısmında: tarayıcı bunu sunucuya hiç göndermez (barındırma/proxy erişim loglarına ve Referer'a girmez).
+    private string ManageLink(string token) => $"{app.Value.PublicWebUrl.TrimEnd('/')}/randevu#t={Uri.EscapeDataString(token)}";
 
     /// <summary>
     /// Onay/değişiklik/iptal e-postası işlemden sonra hemen gider (CLAUDE.md). Gönderilemezse randevu geçerli kalır, hata loglanır;
@@ -550,7 +551,7 @@ public sealed class OnlineBookingService(
     private async Task TrySendAsync(OutgoingMessage message, string kind, Guid appointmentId, CancellationToken ct)
     {
         try { await sender.SendAsync(message, ct); }
-        catch (Exception ex) { log.LogError(ex, "Booking email ({Kind}) failed for appointment {AppointmentId}", kind, appointmentId); }
+        catch (Exception ex) { log.LogError("Booking email ({Kind}) failed for appointment {AppointmentId}: {Error}", kind, appointmentId, SafeLog.Describe(ex)); }
     }
 
     private static ValidationAppException Bad(string field, string code) =>

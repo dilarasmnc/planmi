@@ -19,7 +19,7 @@ const TOKEN_KEY = 'planmi.manage.token'
 const ANY = 'any'
 
 /**
- * Hastanın randevu yönetimi (e-postadaki bağlantı /randevu/{token}). Token adres çubuğundan hemen kaldırılır ve yalnızca bu
+ * Hastanın randevu yönetimi (e-postadaki bağlantı /randevu#t={token}). Token adres çubuğundan hemen kaldırılır ve yalnızca bu
  * sekmede saklanır (paylaşılan ekran görüntüsü / tarayıcı geçmişi / Referer ile sızmaması için); API'ye başlıkla gider.
  * Görüntüleme her zaman; değişiklik ve iptal kliniğin süresi dolana kadar. Dil: adres `?lang` → yoksa randevu dili.
  */
@@ -29,13 +29,15 @@ export default function ManageAppointmentPage() {
   const [params] = useSearchParams()
   const { t, i18n } = useTranslation()
   const { lang, setLang } = useUrlLanguage()
-  const [token] = useState(() => urlToken ?? sessionStorage.getItem(TOKEN_KEY) ?? '')
+  // E-postadaki bağlantı /randevu#t={token} (parça sunucuya gitmez); eski biçim /randevu/{token} de çalışır.
+  const [linkToken] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('t') ?? urlToken ?? null)
+  const [token] = useState(() => linkToken ?? sessionStorage.getItem(TOKEN_KEY) ?? '')
 
   useEffect(() => {
-    if (!urlToken) return
-    sessionStorage.setItem(TOKEN_KEY, urlToken)
-    navigate({ pathname: '/randevu', search: params.toString() }, { replace: true })
-  }, [urlToken, navigate, params])
+    if (!linkToken) return
+    sessionStorage.setItem(TOKEN_KEY, linkToken)
+    navigate({ pathname: '/randevu', search: params.toString(), hash: '' }, { replace: true })
+  }, [linkToken, navigate, params])
 
   const q = useQuery({
     queryKey: ['manage', token],

@@ -287,7 +287,9 @@ public class OnlineBookingTests(PlanMiFactory f)
         // Onay e-postası: hastanın dilinde, yönetim bağlantısı, şikâyet yok.
         var mail = f.Emails.Sent.Skip(sentBefore).Last(m => m.Recipient == email);
         Assert.StartsWith("Randevunuz onaylandı", mail.Subject);
-        Assert.Contains($"http://web.test/randevu/{token}", mail.TextBody);
+        // Belirteç adres yolunda değil parçada (#): sunucu erişim loglarına girmez.
+        Assert.Contains($"http://web.test/randevu#t={token}", mail.TextBody);
+        Assert.DoesNotContain("/randevu/", mail.TextBody);
         Assert.Contains($"{Day:dd.MM.yyyy} 10:00–10:30", mail.TextBody);
         Assert.DoesNotContain("ağrı", mail.TextBody);
     }
