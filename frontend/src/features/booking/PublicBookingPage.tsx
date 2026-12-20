@@ -15,6 +15,7 @@ import { SlotPicker } from './SlotPicker'
 import { formatSlot } from './time'
 import type { BookingOptions, BookingSlot, ComplaintCheck, CreateResult } from './types'
 import '../public/public-page.css'
+import { SkipLink } from '../../components/SkipLink'
 import './booking.css'
 
 type Step = 1 | 2 | 3 | 4
@@ -84,7 +85,14 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
   const backHref = `/klinik/${o.slug}${lang === 'en' ? '?lang=en' : ''}`
   const unknownPreselect = !!preselect && !preselected
 
-  const go = (s: Step) => { setStep(s); requestAnimationFrame(() => window.scrollTo({ top: 0 })) }
+  // Adım değişince odak yeni adımın başlığına taşınır (klavye/ekran okuyucu kullanıcısı sayfanın başına düşmez).
+  const go = (s: Step) => {
+    setStep(s)
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 })
+      document.getElementById(`bk-step-${s}-h`)?.focus({ preventScroll: true })
+    })
+  }
 
   // Seçilen saat bu arada dolduysa / pencere dışına çıktıysa: saat adımına dön, slotları yenile. Bilgiler ve kod korunur.
   const onSlotLost = (kind: 'taken' | 'window') => {
@@ -138,6 +146,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
     <div className="pp bk" lang={lang}>
       <title>{`${t('booking.title')} · ${o.name}`}</title>
       <meta name="robots" content="noindex" />
+      <SkipLink />
       <header className="pp-header">
         <div className="pp-wrap pp-header-row">
           <Link className="pp-brand" to={backHref} data-testid="bk-back-page"><span>{o.name}</span></Link>
@@ -150,7 +159,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
         </div>
       </header>
 
-      <main className="bk-main">
+      <main className="bk-main" id="main-content" tabIndex={-1}>
         <div className="pp-wrap bk-wrap">
           {result ? <Done o={o} r={result} lang={lang} /> : (
             <>
@@ -270,7 +279,7 @@ function Progress({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 }
 
 function StepCard({ title, testId, hidden, children }: { title: string; testId: string; hidden?: boolean; children: ReactNode }) {
-  return <section className="bk-card" data-testid={testId} aria-labelledby={`${testId}-h`} hidden={hidden}><h2 id={`${testId}-h`}>{title}</h2>{children}</section>
+  return <section className="bk-card" data-testid={testId} aria-labelledby={`${testId}-h`} hidden={hidden}><h2 id={`${testId}-h`} tabIndex={-1}>{title}</h2>{children}</section>
 }
 
 function OptionCard({ on, onClick, testId, suggested, children }: { on: boolean; onClick: () => void; testId: string; suggested?: boolean; children: ReactNode }) {

@@ -12,6 +12,7 @@ import { SlotPicker } from './SlotPicker'
 import { formatSlot, formatZoned } from './time'
 import type { BookingOptions, BookingSlot, PatientAppointment } from './types'
 import '../public/public-page.css'
+import { SkipLink } from '../../components/SkipLink'
 import './booking.css'
 
 const TOKEN_KEY = 'planmi.manage.token'
@@ -92,6 +93,7 @@ function Manage({ a, token, lang, onLang }: { a: PatientAppointment; token: stri
       <title>{`${t('manage.title')} · ${a.clinicName}`}</title>
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
+      <SkipLink />
       <header className="pp-header">
         <div className="pp-wrap pp-header-row">
           <Link className="pp-brand" to={backHref}><span>{a.clinicName}</span></Link>
@@ -103,7 +105,7 @@ function Manage({ a, token, lang, onLang }: { a: PatientAppointment; token: stri
           </div>
         </div>
       </header>
-      <main className="bk-main">
+      <main className="bk-main" id="main-content" tabIndex={-1}>
         <div className="pp-wrap bk-wrap">
           <h1 className="bk-title">{t('manage.title')}</h1>
           {done && <p className="alert alert-success" role="status" data-testid="mg-done">{t(done === 'rescheduled' ? 'manage.rescheduled' : 'manage.cancelled')}</p>}

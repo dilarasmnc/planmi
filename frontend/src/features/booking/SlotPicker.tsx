@@ -84,11 +84,12 @@ export function SlotPicker({ queryKey, fetchSlots, timeZone, earliestUtc, latest
           const [, m, dd] = d.split('-')
           return (
             <button key={d} type="button" role="option" aria-selected={day === d} disabled={!slots.data || n === 0}
-              className="bk-day" onClick={() => setDay(d)} data-date={d}
-              aria-label={`${formatDate(d, lang)} · ${n > 0 ? t('booking.freeCount', { count: n }) : t('booking.noFree')}`}>
+              className="bk-day" onClick={() => setDay(d)} data-date={d}>
+              {/* Erişilebilir ad görünen metni içerir (WCAG 2.5.3); tam tarih ve boş saat sayısı ekran okuyucuya ayrıca okunur. */}
               <span className="bk-day-wd">{weekdayShort(d, lang)}</span>
               <span className="bk-day-num">{dd}</span>
               <span className="bk-day-mo">{lang.startsWith('en') ? `/${m}` : `.${m}`}</span>
+              <span className="sr-only"> · {formatDate(d, lang)} · {n > 0 ? t('booking.freeCount', { count: n }) : t('booking.noFree')}</span>
             </button>
           )
         })}

@@ -8,6 +8,7 @@ import { LegalText } from '../../components/LegalText'
 import { formatInstant } from '../calendar/time'
 import type { ConsentOverview, PublicConsentTexts } from '../consent/types'
 import { useUrlLanguage } from './useUrlLanguage'
+import { SkipLink } from '../../components/SkipLink'
 import './public-page.css'
 
 /**
@@ -63,6 +64,7 @@ export default function PublicConsentPage() {
       <title>{`${t('public.kvkkTitle')}${name ? ` · ${name}` : ''}`}</title>
       <meta name="robots" content="noindex, follow" />
       {preview && <div className="pp-preview" role="status">{t('public.kvkkPreview')}</div>}
+      <SkipLink />
       <header className="pp-header">
         <div className="pp-wrap pp-header-row">
           <Link className="pp-brand" to={back} data-testid="kvkk-back">← <span>{name || t('public.backToClinic')}</span></Link>
@@ -74,7 +76,7 @@ export default function PublicConsentPage() {
           </div>
         </div>
       </header>
-      <main className="pp-wrap pp-legal-main">
+      <main className="pp-wrap pp-legal-main" id="main-content" tabIndex={-1}>
         {[notice, consent].filter((x) => !!x).map((x) => {
           const id = x.kind === 'InformationNotice' ? 'aydinlatma' : 'acik-riza'
           const enMissing = lang === 'en' && !x.body.en

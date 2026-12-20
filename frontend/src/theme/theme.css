@@ -92,6 +92,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .stack > * + * { margin-top: 1rem; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 1rem; }
 .muted { color: var(--pm-muted); }
+.skip-link { position: absolute; left: .75rem; top: -100px; z-index: 1000; background: var(--pm-cta); color: #fff; padding: .55rem 1rem;
+  border-radius: 10px; font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: .75rem; }
+main[tabindex='-1']:focus { outline: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* --- Modal --- */

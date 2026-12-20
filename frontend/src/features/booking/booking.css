@@ -58,7 +58,7 @@
 .bk-days-nav .btn { min-width: 44px; min-height: 40px; font-size: 1.2rem; line-height: 1; }
 .bk-range { font-size: .9rem; color: var(--pm-muted); font-weight: 500; }
 .bk-days { display: flex; gap: .45rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .15rem .1rem .5rem; scrollbar-width: thin; }
-.bk-day { flex: 0 0 auto; width: 58px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 0;
+.bk-day { position: relative; flex: 0 0 auto; width: 58px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 0;
   border: 1.5px solid var(--pm-border); border-radius: 12px; background: #fff; padding: .4rem 0; cursor: pointer; font: inherit; color: var(--pm-text); }
 .bk-day-wd { font-size: .72rem; color: var(--pm-muted); text-transform: uppercase; }
 .bk-day-num { font-size: 1.2rem; font-weight: 700; line-height: 1.2; }

@@ -78,6 +78,7 @@ main#top { flex: 1; }
 .pp-hours th, .pp-hours td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--pm-border); font-weight: 500; }
 .pp-hours td { text-align: right; }
 .pp-hours tr.is-today { background: #ECE8FF; }
+.pp-hours tr.is-today .muted { color: #55556B; } /* mor zemin üstünde 4.5:1 kontrast */
 .pp-hours tr.is-today th, .pp-hours tr.is-today td { font-weight: 700; }
 
 .pp-contact { display: grid; gap: 1.5rem; }

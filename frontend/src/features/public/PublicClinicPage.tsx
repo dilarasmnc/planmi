@@ -9,6 +9,7 @@ import { bookingTarget, detectPlatform, directionsUrl, telHref } from './links'
 import { mapTiles } from './mapConfig'
 import { useUrlLanguage } from './useUrlLanguage'
 import { SECTION_ANCHORS, type PublicClinicPage as PageData } from './types'
+import { SkipLink } from '../../components/SkipLink'
 import './public-page.css'
 
 // Leaflet yalnızca ziyaretçi haritayı açmak isterse indirilir.
@@ -79,6 +80,7 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
           <strong>{t('public.preview')}</strong> {t(page.isPublished ? 'public.previewLive' : 'public.previewDraft')}
         </div>
       )}
+      <SkipLink targetId="top" />
       <header className="pp-header">
         <div className="pp-wrap pp-header-row">
           <a className="pp-brand" href="#top">
@@ -108,7 +110,7 @@ function ClinicView({ page, lang, onLang }: { page: PageData; lang: 'tr' | 'en';
         )}
       </header>
 
-      <main id="top">
+      <main id="top" tabIndex={-1}>
         <section className={`pp-hero${page.coverUrl ? ' has-cover' : ''}`}
           style={page.coverUrl ? { backgroundImage: `url("${encodeURI(page.coverUrl)}")` } : undefined}>
           <div className="pp-wrap pp-hero-inner">

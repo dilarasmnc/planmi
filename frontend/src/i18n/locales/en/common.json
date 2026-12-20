@@ -4,6 +4,7 @@
     "tagline": "Easy online booking for dental clinics"
   },
   "common": {
+    "skipToContent": "Skip to content",
     "save": "Save",
     "cancel": "Cancel",
     "close": "Close",

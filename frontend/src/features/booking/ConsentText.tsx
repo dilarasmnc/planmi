@@ -20,7 +20,8 @@ export function ConsentText({ slug, kind, label, testId, changed }: { slug: stri
   return (
     <details className="bk-text" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid={testId}>
       <summary>{label}</summary>
-      <div className="bk-text-body">
+      {/* Kaydırılabilir metin klavyeyle de kaydırılabilsin (odaklanabilir bölge). */}
+      <div className="bk-text-body" tabIndex={0} role="region" aria-label={label}>
         {q.isPending && open && <p className="muted">{t('common.loading')}</p>}
         {text && <><p className="hint">{t('appointment.noticeVersion', { version: text.version })}</p><LegalText text={loc(text.body)} headingLevel={4} /></>}
       </div>
