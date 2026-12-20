@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AiDraftPanel, type DraftLang } from '../content/AiDraftPanel'
+import { ContentWarnings } from '../content/ContentWarnings'
+import { useContentCheck } from '../content/useContentCheck'
 import { api } from '../../api/client'
 import type { LocalizedText } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
@@ -200,6 +203,15 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF((s) => ({ ...s, [k]: v })); setSaved(false) }
   const save = usePageMutation(() => put('', f))
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(undefined, { onSuccess: () => setSaved(true) }) }
+  // Yasak ifade denetimi elle yazılan metne de uygulanır; yalnızca uyarır (onaylı)
+  const w = useContentCheck({
+    'tagline.tr': f.tagline.tr, 'tagline.en': f.tagline.en, 'about.tr': f.about.tr, 'about.en': f.about.en,
+    'seoTitle.tr': f.seoTitle.tr, 'seoTitle.en': f.seoTitle.en, 'seoDescription.tr': f.seoDescription.tr, 'seoDescription.en': f.seoDescription.en,
+  })
+  const warn = (k: string) => ({ tr: w(`${k}.tr`), en: w(`${k}.en`) })
+  // "Uygula": taslak yalnızca forma aktarılır; sayfa "Kaydet" ile değişir
+  const applyTo = (k: 'tagline' | 'about' | 'seoTitle' | 'seoDescription') => (lang: DraftLang, d: { text: string }) =>
+    set(k, { ...f[k], [lang]: d.text })
   return (
     <form className="card" id="edit-texts" tabIndex={-1} onSubmit={submit} noValidate aria-labelledby="texts-title">
       <h2 id="texts-title" className="sched-h2">{t('page.texts')}</h2>
@@ -207,8 +219,12 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
       <fieldset disabled={!canEdit} className="plain-fieldset">
         <Bilingual id="tagline" label={t('page.tagline')} value={f.tagline} onChange={(v) => set('tagline', v)} />
         <FieldError error={save.error} field="tagline.tr" />
+        <ContentWarnings byLang={warn('tagline')} testId="warn-tagline" />
+        {canEdit && <AiDraftPanel target="Tagline" label={t('page.tagline')} testId="ai-tagline" onApply={applyTo('tagline')} />}
         <Bilingual id="about" label={t('page.about')} value={f.about} rows={7} onChange={(v) => set('about', v)} hint={t('page.aboutHint')} />
         <FieldError error={save.error} field="about.tr" />
+        <ContentWarnings byLang={warn('about')} testId="warn-about" />
+        {canEdit && <AiDraftPanel target="About" label={t('page.about')} testId="ai-about" onApply={applyTo('about')} />}
         <h3 className="sub-h">{t('page.seo')}</h3>
         <p className="hint" style={{ marginTop: 0 }}>{t('page.seoHint')}</p>
         <div className="grid-2">
@@ -225,6 +241,13 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
             </div>
           ))}
         </div>
+        <ContentWarnings byLang={{ tr: [...w('seoTitle.tr'), ...w('seoDescription.tr')], en: [...w('seoTitle.en'), ...w('seoDescription.en')] }} testId="warn-seo" />
+        {canEdit && (
+          <>
+            <AiDraftPanel target="SeoTitle" label={t('page.seoTitle')} testId="ai-seo-title" onApply={applyTo('seoTitle')} />
+            <AiDraftPanel target="SeoDescription" label={t('page.seoDescription')} testId="ai-seo-desc" onApply={applyTo('seoDescription')} />
+          </>
+        )}
         <label className="consent">
           <input type="checkbox" checked={f.showMap && page.hasLocation} disabled={!page.hasLocation} onChange={(e) => set('showMap', e.target.checked)} />
           <span>{t('page.showMap')}{!page.hasLocation && <span className="hint"> — {t('page.noLocation')}</span>}</span>
@@ -428,12 +451,16 @@ function FaqModal({ item, onClose }: { item: PageData['faqs'][number] | null; on
   const save = usePageMutation(() => item
     ? put(`/faqs/${item.id}`, f)
     : api<PageData>('/api/v1/clinic/page/faqs', { method: 'POST', json: f }))
+  const w = useContentCheck({ 'q.tr': f.question.tr, 'q.en': f.question.en, 'a.tr': f.answer.tr, 'a.en': f.answer.en })
   return (
     <Modal title={t(item ? 'page.editFaq' : 'page.addFaq')} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(undefined, { onSuccess: onClose }) }} noValidate className="wide-form">
         <Bilingual id="fq" label={`${t('page.question')} *`} value={f.question} onChange={(v) => setF((s) => ({ ...s, question: v }))} />
         <Bilingual id="fa" label={`${t('page.answer')} *`} value={f.answer} rows={4} onChange={(v) => setF((s) => ({ ...s, answer: v }))}
           hint={t('page.faqLangHint')} />
+        <ContentWarnings byLang={{ tr: [...w('q.tr'), ...w('a.tr')], en: [...w('q.en'), ...w('a.en')] }} testId="warn-faq" />
+        <AiDraftPanel target="Faq" label={t('page.faq')} testId="ai-faq"
+          onApply={(lang, d) => setF((s) => ({ ...s, question: { ...s.question, [lang]: d.question }, answer: { ...s.answer, [lang]: d.text } }))} />
         <label className="consent">
           <input type="checkbox" checked={f.isActive} onChange={(e) => setF((s) => ({ ...s, isActive: e.target.checked }))} />
           <span>{t('page.faqActive')}</span>

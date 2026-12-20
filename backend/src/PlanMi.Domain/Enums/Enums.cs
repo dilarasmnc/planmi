@@ -41,3 +41,8 @@ public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 public enum PageSectionKey { About = 1, Treatments = 2, Dentists = 3, Gallery = 4, Faq = 5, OpeningHours = 6, Contact = 7 }
 
 public enum SocialPlatform { Website = 1, Instagram = 2, Facebook = 3, X = 4, YouTube = 5, LinkedIn = 6, TikTok = 7 }
+
+/// <summary>AI içerik asistanının taslak üretebildiği alanlar (3.7).</summary>
+public enum ContentTarget { Tagline = 1, About = 2, SeoTitle = 3, SeoDescription = 4, TreatmentDescription = 5, DentistBio = 6, Faq = 7 }
+
+public enum AiDraftStatus { Pending = 1, Applied = 2, Discarded = 3 }

@@ -11,6 +11,8 @@ public sealed record AiRequest(string Purpose, string SystemPrompt, string UserC
 public interface IAiProvider
 {
     string Name { get; }
+    /// <summary>`Ai__Provider=None` ise false (arayüz AI düğmelerini kapalı gösterir).</summary>
+    bool IsEnabled => true;
     Task<string> CompleteJsonAsync(AiRequest request, CancellationToken ct);
 }
 

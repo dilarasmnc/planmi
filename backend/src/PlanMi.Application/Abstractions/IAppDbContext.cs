@@ -35,6 +35,7 @@ public interface IAppDbContext
     DbSet<ClinicSocialLink> ClinicSocialLinks { get; }
     DbSet<GalleryImage> GalleryImages { get; }
     DbSet<Faq> Faqs { get; }
+    DbSet<AiContentDraft> AiContentDrafts { get; }
 
     /// <summary>
     /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.

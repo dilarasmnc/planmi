@@ -3,6 +3,9 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { TreatmentType, Unit } from '../../api/types'
+import { AiDraftPanel } from '../content/AiDraftPanel'
+import { ContentWarnings } from '../content/ContentWarnings'
+import { useContentCheck } from '../content/useContentCheck'
 import { useClinicAccess } from '../../auth/AuthContext'
 import { OrderControls } from '../../components/OrderControls'
 import { useReorder } from '../../components/useReorder'
@@ -107,6 +110,7 @@ function TreatmentForm({ item, nextOrder, units, onClose }: { item: TreatmentTyp
     },
   })
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate() }
+  const w = useContentCheck({ tr: f.descTr, en: f.descEn })
 
   return (
     <Modal title={item ? t('treatments.edit') : t('treatments.new')} onClose={onClose}>
@@ -123,6 +127,11 @@ function TreatmentForm({ item, nextOrder, units, onClose }: { item: TreatmentTyp
           <div className="field"><label htmlFor="den">{t('treatments.descEn')}</label>
             <textarea id="den" rows={2} value={f.descEn} onChange={(e) => set('descEn', e.target.value)} /></div>
         </div>
+        <ContentWarnings byLang={{ tr: w('tr'), en: w('en') }} testId="warn-treatment" />
+        {item
+          ? <AiDraftPanel target="TreatmentDescription" targetId={item.id} label={t('treatments.description')} testId="ai-treatment"
+              onApply={(lang, d) => set(lang === 'en' ? 'descEn' : 'descTr', d.text)} />
+          : <p className="hint ai-draft-off">{t('content.saveFirst')}</p>}
         <div className="grid-2">
           <div className="field"><label htmlFor="dur">{t('treatments.duration')}</label>
             <input id="dur" type="number" min={5} max={480} step={5} value={f.durationMinutes} onChange={(e) => set('durationMinutes', Number(e.target.value))} />

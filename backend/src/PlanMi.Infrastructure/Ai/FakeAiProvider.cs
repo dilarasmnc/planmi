@@ -32,6 +32,7 @@ public sealed partial class FakeAiProvider : IAiProvider
 
     public Task<string> CompleteJsonAsync(AiRequest r, CancellationToken ct)
     {
+        if (r.Purpose == ContentAssistant.Purpose) return Task.FromResult(FakeContent.Write(r.UserContent));
         var list = ListLine().Matches(r.UserContent).Select(m => (Key: m.Groups[1].Value, Name: m.Groups[2].Value.ToLowerInvariant())).ToList();
         var complaint = ComplaintBlock().Match(r.UserContent).Groups[1].Value.ToLowerInvariant();
         string? key = null;

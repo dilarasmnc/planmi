@@ -324,6 +324,21 @@
       "stale": "Bu metnin daha yeni bir sürümü yayınlanmış. Sayfayı yenileyip değişikliklerinizi yeniden uygulayın.",
       "notFound": "Metin bulunamadı.",
       "invalidKind": "Geçersiz metin türü."
+    },
+    "ai": {
+      "disabled": "AI içerik asistanı bu ortamda kapalı.",
+      "unavailable": "AI hizmetine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin ya da metni kendiniz yazın.",
+      "invalidOutput": "AI geçerli bir taslak üretemedi. Lütfen tekrar deneyin.",
+      "quotaExceeded": "Bu saat için AI taslak sınırına ulaşıldı. Lütfen daha sonra tekrar deneyin."
+    },
+    "content": {
+      "draftResolved": "Bu taslak zaten uygulandı ya da vazgeçildi.",
+      "draftNotFound": "Taslak bulunamadı.",
+      "targetNotFound": "Taslak oluşturulacak kayıt bulunamadı.",
+      "invalidTarget": "Geçersiz alan.",
+      "unexpectedTarget": "Geçersiz alan.",
+      "invalidLanguage": "Geçersiz dil.",
+      "checkTooLarge": "Metin denetim için çok uzun."
     }
   },
   "warnings": {
@@ -473,7 +488,8 @@
     "units": "Uygun üniteler",
     "unitsHint": "Hiçbiri seçilmezse tüm üniteler uygundur.",
     "addToAllDentists": "Tüm hekimlere ekle",
-    "addToAllDentistsHint": "İşaretliyse bu tedavi türü tüm hekimlerin listesine eklenir; istemediğiniz hekimden sonradan kaldırabilirsiniz."
+    "addToAllDentistsHint": "İşaretliyse bu tedavi türü tüm hekimlerin listesine eklenir; istemediğiniz hekimden sonradan kaldırabilirsiniz.",
+    "description": "Açıklama"
   },
   "schedule": {
     "title": "Çalışma planı",
@@ -1062,5 +1078,41 @@
       "notChangeable": "Bu randevu artık değiştirilemez.",
       "treatmentUnavailable": "Bu işlem için online saat değişikliği şu anda yapılamıyor. Lütfen kliniği arayın:"
     }
+  },
+  "content": {
+    "openDraft": "AI ile taslak oluştur",
+    "panelTitle": "AI taslağı: {{label}}",
+    "language": "Taslak dili",
+    "lang": {
+      "tr": "Türkçe",
+      "en": "İngilizce"
+    },
+    "optional": "(isteğe bağlı)",
+    "notes": "Vurgulamak istediğiniz noktalar",
+    "notesPlaceholder": "Ör. çocuk diş hekimliği, metroya yakın, otopark",
+    "faqTopic": "Soru konusu",
+    "faqTopicPlaceholder": "Ör. Otopark var mı",
+    "privacy": "Hasta bilgisi yazmayın. AI hizmetine yalnızca klinik ve hekim bilgileri gider; telefon, e-posta gibi bilgiler gönderilmeden metinden çıkarılır.",
+    "generate": "Taslak oluştur",
+    "regenerate": "Yeniden oluştur",
+    "generating": "Oluşturuluyor…",
+    "draftText": "Taslak",
+    "draftNote": "Bu bir AI taslağıdır; kontrol edip düzenleyin. \"Uygula\" metni yalnızca forma aktarır, sayfa siz \"Kaydet\"e basınca değişir.",
+    "apply": "Uygula ({{lang}} alanına aktar)",
+    "discard": "Vazgeç",
+    "appliedHint": "Taslak {{lang}} alanına aktarıldı. Sayfada görünmesi için \"Kaydet\"e basın.",
+    "assistantOff": "AI içerik asistanı bu ortamda kapalı.",
+    "warnTitle": "Sağlık tanıtım kurallarına aykırı olabilecek ifadeler:",
+    "warnHint": "Bu bir uyarıdır; kaydetmenize engel değildir. Yayınlamadan önce gözden geçirmeniz önerilir.",
+    "cat": {
+      "guarantee": "sonuç vaadi / kesinlik",
+      "superlative": "üstünlük veya karşılaştırma iddiası",
+      "price": "fiyat, indirim veya kampanya",
+      "painless": "ağrısız/acısız tedavi vaadi",
+      "testimonial": "teşekkür, memnuniyet veya hasta yorumu",
+      "beforeAfter": "tedavi öncesi/sonrası karşılaştırması"
+    },
+    "saveFirst": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, süre) hazırlanır.",
+    "saveFirstDentist": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, unvan, uzmanlık, eğitim, deneyim) hazırlanır."
   }
 }

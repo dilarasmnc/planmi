@@ -41,6 +41,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<ClinicSocialLink> ClinicSocialLinks => Set<ClinicSocialLink>();
     public DbSet<GalleryImage> GalleryImages => Set<GalleryImage>();
     public DbSet<Faq> Faqs => Set<Faq>();
+    public DbSet<AiContentDraft> AiContentDrafts => Set<AiContentDraft>();
 
     public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {

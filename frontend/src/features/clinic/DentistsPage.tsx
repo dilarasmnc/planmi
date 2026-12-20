@@ -3,6 +3,9 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { Dentist, LocalizedText, StaffItem, TreatmentType } from '../../api/types'
+import { AiDraftPanel } from '../content/AiDraftPanel'
+import { ContentWarnings } from '../content/ContentWarnings'
+import { useContentCheck } from '../content/useContentCheck'
 import { useClinicAccess } from '../../auth/AuthContext'
 import { OrderControls } from '../../components/OrderControls'
 import { useReorder } from '../../components/useReorder'
@@ -115,6 +118,7 @@ function DentistForm({ item, nextOrder, treatments, onClose }: {
   const linkedElsewhere = new Set((dentists.data ?? []).filter((d) => d.id !== item?.id && d.userId).map((d) => d.userId))
   const accounts = (staff.data ?? []).filter((s) => s.role === 'Dentist' && !linkedElsewhere.has(s.id))
 
+  const w = useContentCheck({ tr: f.bio.tr, en: f.bio.en })
   const save = useMutation({
     mutationFn: async () => {
       const body = {
@@ -180,6 +184,11 @@ function DentistForm({ item, nextOrder, treatments, onClose }: {
         <Bilingual id="sp" label={t('dentists.specialty')} value={f.specialty} onChange={(v) => set('specialty', v)} placeholder={t('dentists.specialtyPlaceholder')} />
         <Bilingual id="ed" label={t('dentists.education')} value={f.education} onChange={(v) => set('education', v)} rows={2} />
         <Bilingual id="bio" label={t('dentists.bio')} value={f.bio} onChange={(v) => set('bio', v)} rows={4} hint={t('dentists.bioHint')} />
+        <ContentWarnings byLang={{ tr: w('tr'), en: w('en') }} testId="warn-bio" />
+        {item
+          ? <AiDraftPanel target="DentistBio" targetId={item.id} label={t('dentists.bio')} testId="ai-bio"
+              onApply={(lang, d) => set('bio', { ...f.bio, [lang]: d.text })} />
+          : <p className="hint ai-draft-off">{t('content.saveFirstDentist')}</p>}
 
         <fieldset className="fieldset">
           <legend>{t('dentists.treatments')}</legend>

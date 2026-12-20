@@ -59,3 +59,15 @@ public class FaqConfiguration : IEntityTypeConfiguration<Faq>
         b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class AiContentDraftConfiguration : IEntityTypeConfiguration<AiContentDraft>
+{
+    public void Configure(EntityTypeBuilder<AiContentDraft> b)
+    {
+        b.Property(x => x.Question).HasMaxLength(300);
+        b.Property(x => x.Text).HasMaxLength(4000);
+        b.Property(x => x.Provider).HasMaxLength(40);
+        b.HasIndex(x => new { x.ClinicId, x.Target, x.CreatedAtUtc });
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

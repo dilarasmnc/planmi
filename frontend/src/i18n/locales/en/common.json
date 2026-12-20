@@ -324,6 +324,21 @@
       "stale": "A newer version of this text has been published. Reload the page and apply your changes again.",
       "notFound": "Text not found.",
       "invalidKind": "Invalid text type."
+    },
+    "ai": {
+      "disabled": "The AI content assistant is turned off in this environment.",
+      "unavailable": "The AI service cannot be reached right now. Please try again shortly or write the text yourself.",
+      "invalidOutput": "The AI could not produce a valid draft. Please try again.",
+      "quotaExceeded": "The AI draft limit for this hour has been reached. Please try again later."
+    },
+    "content": {
+      "draftResolved": "This draft has already been applied or discarded.",
+      "draftNotFound": "Draft not found.",
+      "targetNotFound": "The record for this draft was not found.",
+      "invalidTarget": "Invalid field.",
+      "unexpectedTarget": "Invalid field.",
+      "invalidLanguage": "Invalid language.",
+      "checkTooLarge": "The text is too long to check."
     }
   },
   "warnings": {
@@ -473,7 +488,8 @@
     "units": "Suitable units",
     "unitsHint": "If none is selected, all units are suitable.",
     "addToAllDentists": "Add to all dentists",
-    "addToAllDentistsHint": "If ticked, this treatment type is added to every dentist; you can remove it from a dentist later."
+    "addToAllDentistsHint": "If ticked, this treatment type is added to every dentist; you can remove it from a dentist later.",
+    "description": "Description"
   },
   "schedule": {
     "title": "Working schedule",
@@ -1062,5 +1078,41 @@
       "notChangeable": "This appointment can no longer be changed.",
       "treatmentUnavailable": "Online time changes are not available for this treatment right now. Please call the clinic:"
     }
+  },
+  "content": {
+    "openDraft": "Create an AI draft",
+    "panelTitle": "AI draft: {{label}}",
+    "language": "Draft language",
+    "lang": {
+      "tr": "Turkish",
+      "en": "English"
+    },
+    "optional": "(optional)",
+    "notes": "Points you want to highlight",
+    "notesPlaceholder": "E.g. children's dentistry, close to the metro, parking",
+    "faqTopic": "Question topic",
+    "faqTopicPlaceholder": "E.g. Is there parking",
+    "privacy": "Do not enter patient information. Only clinic and dentist information is sent to the AI service; phone numbers, e-mail addresses and similar details are removed before sending.",
+    "generate": "Create draft",
+    "regenerate": "Create again",
+    "generating": "Creating…",
+    "draftText": "Draft",
+    "draftNote": "This is an AI draft; check and edit it. \"Apply\" only copies the text into the form; the page changes when you press \"Save\".",
+    "apply": "Apply (copy to {{lang}} field)",
+    "discard": "Discard",
+    "appliedHint": "The draft was copied to the {{lang}} field. Press \"Save\" to show it on the page.",
+    "assistantOff": "The AI content assistant is turned off in this environment.",
+    "warnTitle": "Wording that may conflict with health advertising rules:",
+    "warnHint": "This is a warning only; it does not stop you from saving. Please review before publishing.",
+    "cat": {
+      "guarantee": "promise of results / certainty",
+      "superlative": "superiority or comparison claim",
+      "price": "price, discount or campaign",
+      "painless": "painless treatment claim",
+      "testimonial": "thanks, satisfaction or patient review",
+      "beforeAfter": "before/after comparison"
+    },
+    "saveFirst": "Save first to use an AI draft; it is prepared from the saved details (name, duration).",
+    "saveFirstDentist": "Save first to use an AI draft; it is prepared from the saved details (name, title, specialty, education, experience)."
   }
 }

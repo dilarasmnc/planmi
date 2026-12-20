@@ -57,6 +57,7 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
         builder.UseSetting("RateLimits:OtpPerHour", "100000");
         builder.UseSetting("RateLimits:BookingPerHour", "100000");
         builder.UseSetting("RateLimits:AiPerHour", "100000");
+        builder.UseSetting("RateLimits:AiContentPerHour", "100000");
         builder.UseSetting("Ai:Provider", "Fake");
         builder.ConfigureServices(s =>
         {

@@ -56,6 +56,7 @@ jobs:
       RateLimits__OtpPerHour: "1000"
       RateLimits__BookingPerHour: "1000"
       RateLimits__AiPerHour: "1000"
+      RateLimits__AiContentPerHour: "1000"
       Ai__Provider: Fake                         # dış AI servisine gidilmez
     steps:
       - uses: actions/checkout@v7

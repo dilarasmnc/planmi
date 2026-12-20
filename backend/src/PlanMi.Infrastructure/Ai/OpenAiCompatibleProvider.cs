@@ -136,5 +136,6 @@ public sealed class FallbackAiProvider(IAiProvider primary, IAiProvider secondar
 public sealed class DisabledAiProvider : IAiProvider
 {
     public string Name => "None";
+    public bool IsEnabled => false;
     public Task<string> CompleteJsonAsync(AiRequest r, CancellationToken ct) => throw new AiUnavailableException("AI disabled");
 }

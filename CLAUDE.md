@@ -57,7 +57,8 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   ProblemDetails + `errorCode` döner, frontend `errorCode`'u çevirir. Ayrıntılar loglanır, kullanıcıya gösterilmez.
 - **Yapılandırma:** Tüm ayarlar ortam değişkeni (`.env.example`); Azure'a özel sabit yok. .NET'te `__` ayırıcı.
 - **DB taşınabilirliği:** EF migration; SQL Server'a özel özellik (JSON sütun, temporal tablo vb.) yok. Guid PK.
-- **Rate limit:** auth, public ve OTP uç noktalarında ASP.NET RateLimiter; dış AI çağrıları ayrıca `IAiQuota` ile sınırlı.
+- **Rate limit:** auth, public ve OTP uç noktalarında ASP.NET RateLimiter; dış AI çağrıları ayrıca `IAiQuota` ile sınırlı
+  (tedavi önerisi IP başına, içerik asistanı klinik başına).
 - **API:** `/api/v1` sürümlü REST; ileride mobil uygulama da aynı API'yi kullanır (cookie'ye bağımlı akış yok).
 - **Taşınabilirlik:** Docker/docker-compose; dış servisler arayüz arkasında (`INotificationSender`, `IFileStorage`,
   `IAiProvider`); iş mantığı `PlanMi.Jobs`'ta. README'de "Başka bir sağlayıcıya taşıma" bölümü güncel tutulur.
@@ -272,7 +273,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 218 birim + 94 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.6 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 271 birim + 99 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.7 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -438,7 +439,30 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         okunabilir (`bk-assist-read-notice/consent`).
         Testler: `EmergencyDetectorTests`, `TreatmentSuggesterTests`, `AiProviderTests` (HTTP sözleşmesi, yedek, doğrulayıcı) + entegrasyon
         (rıza, AI'a gitmeme, temizlenmiş metin, yönlendirme girişimi, kesinti, `emergencySigns`); E2E `booking.e2e.js` AI senaryoları.
-  - [ ] 3.7 AI içerik asistanı
+  - [x] 3.7 AI içerik asistanı (`Application/Pages/ContentDraftService`, `ClinicContentController` → `/api/v1/clinic/content`).
+        **Hedefler:** kısa tanıtım cümlesi, Hakkımızda, SEO başlığı (≤70) ve açıklaması (≤160), SSS (soru ≤300 + cevap), tedavi açıklaması,
+        hekim özgeçmişi; TR veya EN. Tedavi/hekim için kayıtlı öğe gerekir (yeni formda "önce kaydedin" notu).
+        **Taslak asla kendiliğinden yayına girmez (onaylı):** `POST drafts` taslağı ayrı tabloya (AiContentDrafts: hedef, dil, metin, durum
+        Pending/Applied/Discarded, sağlayıcı, oluşturan, karar veren/zamanı, `EditedBeforeApply`) yazar; sayfaya/forma dokunmaz. Yönetici panelde
+        düzenler, "Uygula" (`POST drafts/{id}/apply`, düzenlenmiş metinle) yalnızca durumu değiştirir ve metni **forma** aktarır; sayfa ancak formun
+        normal "Kaydet"iyle değişir. "Vazgeç" → Discarded; çözülmüş taslak 409 `content.draftResolved`. Yalnızca yönetici üretir/uygular
+        (sekreter/hekim 403); süper admin salt okunur oturumu yazamaz.
+        **AI'a giden bilgi (onaylı):** yalnızca klinik adı, ilçe/şehir, aktif tedavi adları, sayfada görünen aktif hekimlerin unvan/ad/uzmanlığı;
+        konu tedavi (ad, süre) veya hekim (unvan/ad, uzmanlık, eğitim, deneyim yılı). Klinik telefonu/e-postası/açık adresi, fiyat ve **hasta verisi
+        asla** gitmez. Yöneticinin isteğe bağlı notu (≤500) `PersonalDataScrubber`'dan geçer; bilgi `<facts>`, not `<notes>` içinde (`<`/`>` etkisiz).
+        Sistem prompt'u sağlık tanıtım kurallarını sayar; çıktı tek JSON nesnesi (`{"text"}` / SSS `{"question","answer"}`), bozuksa 503
+        `ai.invalidOutput` ve kayıt yok; uzun çıktı kelime sınırında kısaltılır. 30 sn üst sınır; kesinti 503 `ai.unavailable`; AI kapalı
+        (`Ai__Provider=None`) → 503 `ai.disabled` ve panelde "AI kapalı" notu. **Kota:** klinik başına saatte `RateLimits__AiContentPerHour`
+        (varsayılan 30) → 429 `ai.quotaExceeded`. Audit `ai.contentDraft.create/apply/discard` (metin yok; hedef, dil, sağlayıcı, düzenlendi mi).
+        **Yasak ifade denetimi (onaylı: uyarır, engellemez):** tek liste `Application/Ai/ProhibitedPhrases.cs` (kategoriler: garanti/kesin sonuç/%100,
+        üstünlük/karşılaştırma, fiyat/indirim/kampanya/ücretsiz, ağrısız, teşekkür/memnuniyet/hasta yorumu, öncesi-sonrası; TR + EN, Türkçe karakter
+        ve ek farkları normalize), mantık `ContentChecker`. Hem AI taslağında hem yöneticinin elle yazdığı metinde canlı (500 ms gecikmeli
+        `POST content/check`, en fazla 20 alan × 5000) uyarı kutusu: hangi dil, asıl ifade, kategori. Kayıt **engellenmez**.
+        Uyarı kutuları: sayfa metinleri, SEO, SSS, tedavi açıklaması, hekim özgeçmişi. Sahte sağlayıcı (`FakeContent`) yalnızca istemdeki bilgilerden
+        şablon metin üretir, notu metne ekler (uyarılar geliştirmede/E2E'de denenebilir).
+        **Bilinen sınırlar:** yasak ifade denetimi kelime listesine dayanır; bağlamı anlamaz (ör. "ücretsiz otopark" da uyarı verir — engellemediği
+        için kabul edilebilir). Yayındaki sayfada "Kaydet" hemen yayına girer (3.1 kuralı); taslak/Uygula adımı bu yüzden ayrı tutuldu.
+        Testler: `ContentCheckerTests`, `ContentAssistantTests` + entegrasyon `ContentDraftTests`; E2E `content.e2e.js`.
   - [ ] 3.8 E2E ve dokümanlar
 
 ## Yapılacaklar (canlıya geçiş öncesi)

@@ -121,6 +121,10 @@ Gerçek servisi denemek için:
      `AI primary Groq failed (...); falling back to Gemini` (hata nedeni, ör. `HTTP 401`). Yanıt gövdesi ve şikâyet metni loglanmaz.
    - Audit: `SELECT TOP 10 * FROM AuditLogs WHERE Action = 'ai.treatmentSuggestion' ORDER BY CreatedAtUtc DESC`
      (metin yok; yalnızca açık rıza metni sürümü ve sonuç durumu).
+5b. **İçerik asistanı (3.7):** yönetici olarak `/panel/page` → "Hakkımızda" altındaki "✦ AI ile taslak oluştur" (ayrıca SEO, SSS,
+   Tedavi türleri → Düzenle, Hekimler → Düzenle). Taslak gelir, düzenlenir, "Uygula" forma aktarır; sayfa ancak "Kaydet" ile değişir.
+   Audit: `SELECT TOP 10 * FROM AuditLogs WHERE Action LIKE 'ai.contentDraft.%' ORDER BY CreatedAtUtc DESC` (metin yok).
+   Taslaklar: `SELECT TOP 10 Target, Language, Status, Provider, EditedBeforeApply FROM AiContentDrafts ORDER BY CreatedAtUtc DESC`.
 6. **Limitler:** IP başına saatte 20 AI çağrısı (`RateLimits__AiPerHour`), istek zaman aşımı 10 sn (`Ai__TimeoutSeconds`).
    Denemede limit dolarsa öneri "alınamadı" görünür; değeri geçici olarak yükseltebilirsiniz.
 
@@ -164,6 +168,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `RateLimits__AuthPerMinute`, `RateLimits__RefreshPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 120 / 60; oturum yenileme girişten ayrı) |
 | `RateLimits__OtpPerHour`, `RateLimits__BookingPerHour` | IP başına saatlik limit: e-posta kodu gönderme (varsayılan 10) ve online randevu oluşturma/iptal/taşıma (varsayılan 20) |
 | `RateLimits__AiPerHour` | IP başına saatlik dış AI çağrısı (tedavi önerisi, varsayılan 20). Dolunca öneri alınamaz ama acil belirti kontrolü çalışmaya devam eder |
+| `RateLimits__AiContentPerHour` | Klinik başına saatlik AI içerik taslağı (içerik asistanı, varsayılan 30). Dolunca "AI kullanım sınırına ulaşıldı" hatası; yasak ifade denetimi AI'sız çalışmaya devam eder |
 | `VITE_API_BASE_URL` | Frontend build'ine gömülen API adresi (gizli bilgi değildir) |
 | `VITE_MAP_TILE_URL` | Klinik sayfası harita karoları (`https://…/{z}/{x}/{y}.png`). Boşsa harita sunulmaz, yalnızca "Yol tarifi al" görünür. OSM'nin kendi sunucusu yalnızca geliştirme içindir |
 | `VITE_MAP_TILE_ATTRIBUTION` | Karo sağlayıcısının istediği atıf metni (haritanın köşesinde görünür) |
@@ -191,6 +196,9 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
   kelime listesi `Application/Ai/EmergencyKeywords.cs`), AI çıktısının doğrulanması (yalnızca JSON, listede olmayan tedavi → öneri yok, bozuk çıktı), "önceki talimatları unut"
   gibi yönlendirme girişimleri, AI onayı yokken hiçbir çağrı yapılmaması, AI hatası/zaman aşımı, Groq/Gemini HTTP sözleşmesi ve yedeğe geçiş,
   AI ayar doğrulayıcısı.
+- **Birim testleri (AI içerik asistanı):** yasak ifade denetimi (garanti, %100, en iyi, fiyat/indirim/kampanya, ağrısız, teşekkür/memnuniyet,
+  öncesi-sonrası; TR/EN, Türkçe karakter/ek farkları, yanlış alarm olmaması; liste `Application/Ai/ProhibitedPhrases.cs`), AI'a giden
+  bilgi bloğu (yalnızca klinik/hekim bilgisi, `<`/`>` etkisiz), çıktı doğrulaması (yalnızca JSON, SSS soru+cevap, uzunluk sınırı kelime sınırında).
 - **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar),
   harita/yol tarifi bağlantıları, KVKK metni biçim ayrıştırıcısı (başlık/madde/paragraf, HTML yok).
 - **Entegrasyon testleri** (gerçek SQL Server):
@@ -220,6 +228,10 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     iptal, değişiklik süresi), personel token'ının herkese açık kapsamda yetki taşımaması, klinikler arası izolasyon
   - AI tedavi önerisi: açık rıza ve güncel metin zorunlu, AI onayı yoksa dış servise hiçbir şey gitmez ama acil uyarısı döner, AI'a
     temizlenmiş metin gider, yanıtta ve audit'te şikâyet metni yok, yönlendirme girişimi/AI kesintisinde acil uyarısı korunur, randevu yanıtında `emergencySigns`
+  - AI içerik asistanı: taslak sayfaya yazılmaz ("Uygula" yalnızca durumu değiştirir, sayfa kaydıyla değişir), çözülmüş taslak 409,
+    AI'a yalnızca klinik/hekim bilgisi (hasta adı/telefon/e-postası, klinik telefonu/e-postası/açık adresi yok; not temizlenir),
+    yasak ifade uyarısı AI çıktısında ve elle yazılan metinde (kaydı engellemez), SSS, kesinti/bozuk çıktıda kayıt yok,
+    sekreter taslak üretemez, klinikler arası hedef/taslak 404, audit'te metin yok
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -234,6 +246,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `public.e2e.js` | Herkese açık klinik sayfası: taslakta ziyaretçiye 404, düzenleyicideki bölüm menüsü ve "Önizle / Sayfayı görüntüle" (yeni sekme, taslakta önizleme bandı + noindex), yayındaki içerik (fiyat yok, gizli hekim/pasif SSS yok, bölüm sırası, bugün vurgulu çalışma saatleri, "Ara" ve "Randevu Al" (üstte, mobilde altta sabit, her tedavi kartında; online randevu akışına gider, tedavi kartında `?tedavi=` ile)), harita gizliliği (açılışta karo isteği/Leaflet yok, "Haritayı göster" ile yüklenir, üçüncü taraf notu, karolar test içinde yerel görselle yanıtlanır), "Yol tarifi al" (masaüstü OSM, iPhone Apple Haritalar), SEO etiketleri ve JSON-LD (puan/yorum yok), galeri büyütme (ok tuşları, Esc), TR/EN (`?lang=en`, boş EN → TR), mobilde taşma yok, gizlenen bölüm ve yayından kaldırma hemen yansır. |
 | `consent.e2e.js` | KVKK metinleri: panelde şablondan v1 (klinik bilgileri dolu), kalıcı hukukçu uyarısı, bilinmeyen alan hatası, v2 yayınlama (onay penceresi), sürüm geçmişi ve eski sürümün değişmeden görüntülenmesi, sekreterin salt okuması, randevu formunda "Aydınlatma metnini göster" (yürürlükteki sürüm), tanıtım sayfası alt bilgisindeki bağlantılar, herkese açık KVKK sayfası (sürüm/tarih, noindex, `#acik-riza`, TR/EN ve dil düğmesi, 404), mobilde taşma yok. |
 | `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç → yönetim bağlantısı (saat değiştirme, iptal, yenileme). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
+| `content.e2e.js` | AI içerik asistanı (sahte sağlayıcı): elle yazılan yasak ifadeye uyarı (kayıt engellenmez), Hakkımızda taslağı (klinik bilgilerinden; nottaki telefon temizlenir), taslağın forma/sayfaya kendiliğinden girmemesi, düzenle → "Uygula" (forma) → "Kaydet" (sayfaya), AI taslağındaki yasak ifadeye uyarı ve "Vazgeç", EN SEO açıklaması, SSS (soru + cevap), tedavi açıklaması (EN), hekim özgeçmişi, herkese açık sayfada yalnızca kaydedilen metin, mobil EN. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
@@ -241,7 +254,7 @@ Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açı
 
 ```powershell
 # API'yi giriş limiti yükseltilmiş olarak başlatın (testler aynı IP'den çok sayıda giriş yapar)
-$env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__AiPerHour = "1000"
+$env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__AiPerHour = "1000"; $env:RateLimits__AiContentPerHour = "1000"
 dotnet run --project backend/src/PlanMi.Api        # Development'ta AI sahte sağlayıcıdır
 cd frontend; npm run dev                     # ayrı terminalde
 cd e2e; npm ci; npx playwright install chromium

@@ -57,3 +57,26 @@ public class Faq : Entity, IClinicScoped
     public bool IsActive { get; set; } = true;
     public int DisplayOrder { get; set; }
 }
+
+/// <summary>
+/// AI içerik asistanının ürettiği taslak (3.7). Sayfaya/hekime/tedaviye HİÇBİR ZAMAN kendiliğinden yazılmaz: yönetici
+/// taslağı düzenleyip "Uygula" deyince yalnızca düzenleyicideki alana aktarılır, sayfa ancak "Kaydet" ile değişir.
+/// </summary>
+public class AiContentDraft : Entity, IClinicScoped
+{
+    public Guid ClinicId { get; set; }
+    public ContentTarget Target { get; set; }
+    /// <summary>Tedavi türü veya hekim (TreatmentDescription/DentistBio); diğerlerinde boş.</summary>
+    public Guid? TargetId { get; set; }
+    public Language Language { get; set; }
+    /// <summary>SSS'de soru; diğer hedeflerde boş.</summary>
+    public string? Question { get; set; }
+    public string Text { get; set; } = "";
+    public AiDraftStatus Status { get; set; } = AiDraftStatus.Pending;
+    public string Provider { get; set; } = "";
+    public Guid? CreatedByUserId { get; set; }
+    public Guid? ResolvedByUserId { get; set; }
+    public DateTime? ResolvedAtUtc { get; set; }
+    /// <summary>Yönetici "Uygula"dan önce taslağı değiştirdi mi.</summary>
+    public bool EditedBeforeApply { get; set; }
+}
