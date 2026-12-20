@@ -35,7 +35,7 @@ public sealed record SeriesDto(Guid Id, Guid PatientId, string PatientName, Guid
 
 /// <summary>Çok seanslı tedavi serileri. Yetki: yönetici/sekreter tümü; hekim yalnızca sorumlu olduğu seriler.</summary>
 public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access, AvailabilityService availability,
-    AppointmentService appointments, IClock clock, IAuditLogger audit)
+    AppointmentService appointments, IClock clock, IAuditLogger audit, Notifications.NotificationOutbox outbox)
 {
     public const int MinSessions = 2, MaxSessions = 20, MaxIntervalDays = 365;
 
@@ -136,13 +136,14 @@ public sealed class TreatmentSeriesService(IAppDbContext db, ClinicAccess access
                 var ids = s.Sessions.Where(x => x.AppointmentId != null).Select(x => x.AppointmentId!.Value).ToList();
                 var future = await db.Appointments.Where(a => ids.Contains(a.Id) && a.StartUtc > clock.UtcNow
                         && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed)).ToListAsync(tc);
-                foreach (var a in future) await appointments.CancelTrackedAsync(a, reason ?? "series.cancelled", tc);
+                foreach (var a in future) await appointments.CancelTrackedAsync(a, reason ?? "series.cancelled", NotificationKind.AppointmentCancelledByClinic, tc);
                 cancelled = future.Count;
             }
             audit.Add("series.cancel", nameof(TreatmentSeries), s.Id.ToString(), new { cancelFutureAppointments = cancelFuture, cancelled });
             await db.SaveChangesAsync(tc);
             return cancelled;
         }, ct);
+        await outbox.FlushAsync(ct); // iptal edilen seans randevularının hastaya e-postası
         return await GetAsync(seriesId, ct);
     }
 

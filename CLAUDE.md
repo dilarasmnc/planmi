@@ -153,11 +153,12 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - Hasta iptal/değişiklik sınırı klinik ayarı, varsayılan 24 saat.
 - Çok seanslı tedavi: seri oluşturulur; seanslar hemen veya sonradan randevuya bağlanır; randevusuz seans
   yaklaşınca "sonraki seansınızı planlayın" hatırlatması.
-- Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed; en fazla 3 deneme; DedupKey ile tekrar yok.
+- Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed/Skipped; kalıcı hatada en fazla 3 deneme (geçici hata ayrı, 4.1);
+  DedupKey ile tekrar yok.
 - **E-posta servisi (onaylı):** SMTP (MailKit) + **Brevo ücretsiz katman**; sağlayıcı yalnızca `Email__*` ortam
   değişkenleriyle değişir (lokalde Mailpit). `Email__Smtp__Username` verilirse `Email__Smtp__Password` zorunlu; eksikse
-  uygulama veritabanına dokunmadan anlaşılır hatayla durur (`EmailOptionsValidator`); kullanıcı adı boşsa kimlik doğrulama yapılmaz. Onay/değişiklik/iptal e-postaları backend'den anında gider;
-  hatırlatmalar Functions ile. E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
+  uygulama veritabanına dokunmadan anlaşılır hatayla durur (`EmailOptionsValidator`); kullanıcı adı boşsa kimlik doğrulama yapılmaz. Onay/değişiklik/iptal e-postaları kuyruğa yazılıp commit sonrası
+  anında gönderilir (başarısızsa kuyruktan yeniden denenir); hatırlatmalar Functions ile (4.1). E-postalar hastanın dilinde (TR/EN), iptal/değiştirme linkleri süreli ve tek amaçlı.
   `NotificationChannel` soyutlaması sayesinde ileride SMS eklenebilir (şimdilik yalnızca e-posta).
 - **Harita (KVKK, onaylı):** varsayılan olarak **yüklenmez** (karo sunucusu ziyaretçi IP'sini görür); yerinde
   "Haritayı göster" düğmesi ve üçüncü taraf/IP notu, tıklanınca Leaflet tembel yüklenir, altında "üçüncü taraf hizmet"
@@ -210,7 +211,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   bağ çözülür, seans yeniden planlanır. **Seri iptali:** `cancelFutureAppointments` zorunlu (varsayılan yok).
   Arayüz `futureAppointmentCount` > 0 ise "Bu seriye bağlı X gelecek randevu var, onlar da iptal edilsin mi?" sorar;
   evet → gelecek Pending/Confirmed randevular iptal edilir (gerekçe `series.cancelled`; hastaya iptal e-postası
-  4. aşamada bildirim sistemine bağlanınca gider), hayır → randevular olduğu gibi kalır. "Tamamlandı" saklanmaz,
+  gider, 4.1), hayır → randevular olduğu gibi kalır. "Tamamlandı" saklanmaz,
   tüm seans randevuları Completed ise hesaplanır. Hekim yalnızca sorumlu olduğu serileri görür.
 
 ## 3. aşama kararları (onaylı)
@@ -249,6 +250,25 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   (`POST …/upgrade-notice/dismiss`, yalnızca yönetici, audit `consentText.templateUpgradeNoticeDismissed`).
 - **Kötüye kullanım koruması:** herkese açık formlarda gizli honeypot alanı; IP başına kod gönderme ve randevu
   oluşturma limiti (amaç: formla rastgele adreslere e-posta gönderip e-posta kotasını tüketmeyi engellemek).
+
+## 4. aşama kararları (onaylı)
+- **Sıra:** 4.1 bildirimler → 4.2 anket → 4.3 KVKK işleri → 4.4 Azure deploy (Dilara'nın adımları için ekran ekran rehber;
+  Dilara uygularken Claude kontrol eder).
+- **E-posta göndericisi:** alan adı kararı ertelendi. Demoda gönderici Devora'nın Gmail adresi (Brevo ücretsiz planında gönderici olarak
+  doğrulanır; spam'e düşebilir, demoda kabul). Adres ve görünen ad **yalnızca ortam değişkeninden** (`Email__FromAddress`, `Email__FromName`);
+  kodda/repoda gerçek adres yok. Hasta e-postalarında görünen ad "{Klinik adı} · {FromName}" (ör. "Papatya Diş Kliniği · PlanMi"),
+  **Reply-To kliniğin e-postası** (yoksa eklenmez); platform e-postaları (davet, şifre sıfırlama) yalnızca `FromName`.
+- **Günlük gönderim sınırı (Brevo ücretsiz 300/gün):** sınır dolarsa e-postalar kuyrukta bekler ve sonra yeniden denenir; randevu işlemleri
+  hiçbir zaman e-posta yüzünden başarısız olmaz.
+- **Anket:** randevu "Geldi" (Completed) olunca **3 saat sonra**; bu an klinik saatiyle 21:00'den sonraya denk gelirse ertesi gün **10:00**
+  (klinik saati). Sorular: 1–5 genel memnuniyet puanı + isteğe bağlı kısa yorum ("sağlık bilgisi yazmayın" uyarısıyla). Link **7 gün** geçerli,
+  tek kullanımlık. Yorum, şikâyet metniyle **aynı saklama süresine** tabi.
+- **KVKK işleri:** her gece **03:00 (Europe/Istanbul)**. Silme talebi: **7. günde** yöneticiye hatırlatma, **20. günde** süper admine bildirim
+  (KVKK 30 günlük yanıt süresi). Süre dolsa bile **otomatik silme yok**; karar her zaman personelde. Panelde talebin kaç gündür beklediği görünür.
+- **Azure:** bölge **West Europe**; App Service **F1** (gerçek kliniklere geçişte B1); Azure SQL ücretsiz teklif; özel alan adı şimdilik yok.
+  README'de Azure bütçe uyarısı kurma adımı. Refresh token'ın cookie'ye taşınması gerçek kliniklere geçişe kalır (Yapılacaklar).
+- **AI anahtarları:** Groq ve Gemini anahtarlarını Azure ayarlarına Dilara girer (sohbette paylaşılmaz).
+- **Hukukçu teyidi:** demo için gerekmez; **gerçek hasta verisi girilmeden önce zorunlu** (Yapılacaklar).
 
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
@@ -378,7 +398,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `booking.changeDeadlinePassed`, Pending/Confirmed dışı `booking.notChangeable`. Hastaya dönen özet: şikâyet, not, ünite yok.
         **E-postalar** (`Emails/BookingEmails`): kod (konu satırında kod **yok**: "Randevu doğrulama kodunuz"; kod yalnızca gövdede),
         onaylandı/talep alındı, değiştirildi, iptal; hastanın dilinde, klinik saat diliminde,
-        şikâyet içermez; onay/değişiklik/iptal şimdilik istekte gönderilir (hata loglanır, randevu geri alınmaz; yeniden deneme 4. aşamada).
+        şikâyet içermez; onay/değişiklik/iptal şimdilik istekte gönderilir (hata loglanır, randevu geri alınmaz). **4.1'den beri** kuyruk üzerinden (yeniden denemeli).
         **Rate limit:** `Otp` (IP başına saatte 10) ve `Booking` (saatte 20), `RateLimits__OtpPerHour/BookingPerHour`.
   - [x] 3.5 hasta randevu ekranları (mobil öncelikli, ayrı tembel paket, `features/booking`). **Akış** `/klinik/{slug}/randevu`:
         1 tedavi → 2 hekim veya "Fark etmez" → 3 gün şeridi (14 günlük sayfalar, pencere dışı/geçmiş gün pasif) + sabah/öğleden sonra/
@@ -486,23 +506,57 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         limitli; oturumlu personel uçlarında ayrı limit yok (bilinçli). Bilinen sınır: beklenmeyen hatalarda istisna ayrıntısı sunucu loguna
         yazılır (hata ayıklama için; kullanıcıya gitmez).
         **Vitrin README:** tanıtım, özellikler, `docs/screenshots/` (demo kliniğinden), Mermaid mimari şema, uygunluk özeti, demo komutları.
+- [ ] 4. aşama: bildirimler, anket, KVKK işleri, Azure deploy
+  - [x] 4.1 bildirimler. **Kuyruk (outbox):** her hasta e-postası `Notifications` satırıdır (`Domain/Entities/Notification`; Kind, DedupKey
+        benzersiz, Recipient, Language, DueAtUtc, Status, Attempts, NextAttemptAtUtc, LockedUntilUtc, LastError). Randevu değişikliğiyle **aynı
+        işlemde** yazılır (`Application/Notifications/NotificationOutbox`), commit sonrası hemen gönderilir (`FlushAsync`); gönderim hatası
+        randevuyu asla etkilemez. İçerik gönderim anında güncel veriden üretilir (`Jobs/Notifications/NotificationComposer`); durum değiştiyse
+        Skipped + neden (`appointment.changed`, `appointment.notConfirmed`, `reminder.late`, `session.booked`, `checkup.hasAppointment`…).
+        E-postası olmayan veya anonimleştirilmiş hastaya satır yazılmaz. **Olaylar:** oluşturuldu (online + personel; geçmiş randevuya yok),
+        onaylandı (Pending→Confirmed), taşındı, hasta iptali, klinik iptali (seri iptali dahil). **Personelin işlemleri de hastaya e-posta
+        gönderir** (4.1 ile yeni). **Yönetim bağlantısı:** her e-posta kendi yeni token'ını üretir (hash'li; gönderilemezse silinir); randevu
+        taşınınca tüm açık token'ların süresi yeni bitişe uzar (`ExtendManageLinksAsync`).
+        **Gönderim** (`Jobs/Notifications/NotificationDispatcher`): 100'lük parti, `ExecuteUpdate` ile atomik sahiplenme (Processing, 5 dk kilit;
+        kilit dolunca yeniden alınır → birden fazla çalıştırıcıda çift gönderim yok). Geçici hata (bağlantı, kimlik doğrulama, SMTP 4xx):
+        deneme sayılmaz, 30 dk sonra; 48 saatte Failed. Kalıcı hata (SMTP 5xx): en fazla 3 deneme (15 dk, 2 sa), sonra Failed. Hata kodu
+        `smtp.{kod}`/`smtp.auth`; adres loglanmaz. **Günlük sınır:** `Email__DailyLimit` (0 = sınırsız; Brevo ücretsiz 300), `EmailDailyUsage`
+        sayacı (UTC günü; kod ve şifre sıfırlama da sayılır, `IEmailUsage`). Kuyruk `DailyLimit − Email__ImmediateReserve` (varsayılan 20)
+        sınırında durur, kalanlar ertesi UTC günü 00:05'e ertelenir (`quota.daily`).
+        **Zamanlayıcı** (`NotificationScheduler`, yalnızca aktif klinikler): 24 sa hatırlatma (Confirmed, başlangıca 2–24 sa; saat en az 24 sa
+        önce belirlenmişse — son Created/Rescheduled geçmişine göre), 2 sa (`Reminder2hEnabled`, 0–2 sa; saat en az 2 sa önce belirlenmişse),
+        sonraki seans (aktif seride randevusuz seans, planlanan gün 7 gün içinde, klinik saatiyle 10:00–20:00), 6 ay kontrol
+        (`Clinic.CheckupReminderEnabled`, **varsayılan açık**, ayarlar ekranında; son Completed ziyaret 6–7 ay önce, gelecek aktif randevu yok,
+        10:00–20:00; davet e-postasında "istemiyorsanız yanıtlayın" notu). Hatırlatmalar yalnızca Confirmed randevulara.
+        DedupKey'ler: `r24:{id}:{başlangıç}`, `r2:…` (taşınan randevuya yeni hatırlatma), `ns:{seans}:{gün}`, `cu:{hasta}:{son ziyaret}`.
+        **Gönderici:** `SmtpEmailSender.Compose`: From adı `{Klinik} · {Email__FromName}` (satır sonu temizlenir), adres `Email__FromAddress`,
+        Reply-To kliniğin e-postası (geçersiz/boşsa yok). **Çalıştırıcılar:** `PlanMi.Functions` (isolated, Timer `0 */15 * * * *` →
+        `NotificationJob`) ve API içi `InProcessJobRunner` (`Jobs__InProcessIntervalSeconds`; Development 60 sn, varsayılan kapalı).
+        Testler: `NotificationTests` (entegrasyon, 8), `NotificationEmailTests` (birim); E2E `booking.e2e.js` Mailpit'te gönderen adı,
+        Reply-To ve e-postadaki bağlantıyı denetler. Toplam: 280 birim + 111 entegrasyon + 22 Vitest + 9 E2E betiği.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
-- [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
+- [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
+- [ ] **Alan adı alınacak ve e-posta göndericisi o alan adına taşınacak** (SPF, DKIM, DMARC; README → "Alan adı alınınca"). Demo göndericisi
+      Gmail adresidir; gerçek kliniklerde kullanılmaz.
+- [ ] Gerçek kliniklere geçişte App Service **B1**'e yükselt.
+- [ ] **Gerçek kliniklere geçişte:** refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
       (onaylı karar: canlıya geçişte httpOnly cookie'ye geçilecek).
 - [ ] Hedef tarihleri kilometre taşlarına işle (Dilara sonra verecek; iş bunun için **beklemez**).
-- [ ] KVKK saklama süreleri için hukukçu teyidi al.
-- [ ] Hukukçu teyidi: Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): KVKK saklama süreleri.
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;
       Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
-- [ ] Hukukçu teyidi: **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
-- [ ] Hukukçu teyidi: şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
 - [ ] **Gerçek AI testi (Dilara, 4. aşamada Azure deploy'u sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
       asistanı (3.7); adımlar README → "Gerçek Groq/Gemini testi". O zamana kadar geliştirme/CI sahte sağlayıcıyla.
 - [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
 - [ ] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** (kişisel veri) de anonimleştirme/saklama
       süresine dahil edilecek.
+- [ ] **Dilara'ya soruldu (4.1):** 6 aylık kontrol hatırlatması ticari elektronik ileti (İYS) sayılır mı? Şimdilik varsayılan açık,
+      klinik ayarıyla kapatılabilir, e-postada "istemiyorsanız yanıtlayın" notu var. Hukukçu teyidiyle birlikte netleşecek.
+- [ ] 4.3: `Notifications` tablosundaki alıcı e-postası (kişisel veri) eski kayıtlarda temizlenecek/anonimleştirilecek.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.

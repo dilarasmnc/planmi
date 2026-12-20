@@ -1,3 +1,4 @@
+using PlanMi.Jobs;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,8 @@ builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false); // sunucu yaz�
 builder.Services.AddApplication(config);
 builder.Services.AddInfrastructure(config);
 builder.Services.AddPlanMiAuth(config);
+builder.Services.AddJobs(); // bildirim kuyruğu (anında gönderim + zamanlanmış iş)
+builder.Services.AddHostedService<InProcessJobRunner>();
 builder.Services.AddPlanMiRateLimiting(config);
 builder.Services.AddSingleton<PlanMi.Application.Ai.IAiQuota, AiQuota>();
 

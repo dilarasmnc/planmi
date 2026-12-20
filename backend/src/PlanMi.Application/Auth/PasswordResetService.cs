@@ -9,7 +9,8 @@ namespace PlanMi.Application.Auth;
 
 /// <summary>Şifre sıfırlama ve davet (ilk şifre belirleme) e-postaları. Hem kullanıcı hem süper admin kullanır.</summary>
 public sealed class PasswordResetService(
-    IAppDbContext db, IClock clock, INotificationSender sender, IOptions<AppOptions> app, ILogger<PasswordResetService> log)
+    IAppDbContext db, IClock clock, INotificationSender sender, IOptions<AppOptions> app, ILogger<PasswordResetService> log,
+    Notifications.IEmailUsage emailUsage)
 {
     public static readonly TimeSpan ResetLifetime = TimeSpan.FromHours(1);
     public static readonly TimeSpan InvitationLifetime = TimeSpan.FromHours(72);
@@ -32,6 +33,7 @@ public sealed class PasswordResetService(
         try
         {
             await sender.SendAsync(EmailTemplates.PasswordReset(user.Email, user.FullName, link, user.PreferredLanguage, isInvitation), ct);
+            await emailUsage.RecordSentAsync(ct);
             return true;
         }
         catch (Exception ex)

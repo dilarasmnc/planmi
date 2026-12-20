@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddOptions<EmailOptions>().Bind(config.GetSection("Email")).ValidateOnStart();
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
         services.AddScoped<INotificationSender, SmtpEmailSender>();
+        services.AddSingleton<Application.Notifications.IEmailUsage, EmailUsage>();
 
         AddAi(services, config);
 

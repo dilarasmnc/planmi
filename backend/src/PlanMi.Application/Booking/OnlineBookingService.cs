@@ -70,7 +70,8 @@ public sealed record PatientRescheduleRequest(DateTimeOffset Start, Guid? Dentis
 public sealed class OnlineBookingService(
     IAppDbContext db, IPublicClinicScope scope, ITenantContext tenant, AvailabilityService availability,
     AppointmentService appointments, IAuditLogger audit, IClock clock, INotificationSender sender,
-    IOptions<AppOptions> app, ILogger<OnlineBookingService> log, TreatmentSuggester suggester, IAiQuota aiQuota)
+    ILogger<OnlineBookingService> log, TreatmentSuggester suggester, IAiQuota aiQuota,
+    Notifications.NotificationOutbox outbox, Notifications.IEmailUsage emailUsage)
 {
     public const int CodeLength = 6, CodeValidMinutes = 10, MaxCodeAttempts = 5, ResendSeconds = 60, MaxCodesPerHour = 5;
     public const int MaxFutureOnlineAppointments = 3, MaxSlotDays = 14, MaxComplaintLength = 2000;
@@ -194,7 +195,8 @@ public sealed class OnlineBookingService(
 
         try
         {
-            await sender.SendAsync(BookingEmails.VerificationCode(email, c.Name, code, r.Language ?? Language.Tr, CodeValidMinutes), ct);
+            await sender.SendAsync(BookingEmails.VerificationCode(email, c.Name, code, r.Language ?? Language.Tr, CodeValidMinutes)
+                with { SenderClinicName = c.Name, ReplyTo = c.Email }, ct);
         }
         catch (Exception ex)
         {
@@ -203,6 +205,7 @@ public sealed class OnlineBookingService(
             await db.SaveChangesAsync(CancellationToken.None);
             throw new ServiceUnavailableAppException("email.sendFailed");
         }
+        await emailUsage.RecordSentAsync(ct); // günlük gönderim sınırı sayacı
         return result;
     }
 
@@ -281,12 +284,13 @@ public sealed class OnlineBookingService(
                 a.DentistId, a.StartUtc, a.EndUtc, status = a.Status.ToString(), hasComplaint = complaint is not null,
                 explicitConsent = consents.ExplicitConsent, aiTransfer = consents.AiTransfer,
             });
+            await outbox.EnqueueAsync(a, NotificationKind.AppointmentBooked, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
 
+        await outbox.FlushAsync(ct); // onay/talep e-postası (kendi yönetim bağlantısıyla)
         var dto = await ToPatientDtoAsync(id, c, ct);
-        await TrySendAsync(BookingEmails.Booked(email, name, dto, ManageLink(rawToken)), "booked", id, ct);
         return new OnlineAppointmentResult(dto, rawToken, complaint is not null && EmergencyDetector.IsEmergency(complaint));
     }
 
@@ -316,15 +320,14 @@ public sealed class OnlineBookingService(
         {
             var a = await db.Appointments.FirstAsync(x => x.Id == t.AppointmentId, tc);
             EnsureChangeable(c, a);
-            await appointments.CancelTrackedAsync(a, reason is null ? "patient.cancelled" : $"patient.cancelled: {reason}", tc);
+            await appointments.CancelTrackedAsync(a, reason is null ? "patient.cancelled" : $"patient.cancelled: {reason}",
+                NotificationKind.AppointmentCancelledByPatient, tc);
             audit.Add("appointment.online.cancel", nameof(Appointment), a.Id.ToString());
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
-        var dto = await ToPatientDtoAsync(t.AppointmentId, c, ct);
-        if (await PatientContactAsync(t.AppointmentId, ct) is { } to)
-            await TrySendAsync(BookingEmails.Cancelled(to.Email, to.Name, dto), "cancelled", t.AppointmentId, ct);
-        return dto;
+        await outbox.FlushAsync(ct);
+        return await ToPatientDtoAsync(t.AppointmentId, c, ct);
     }
 
     public async Task<PatientAppointmentDto> RescheduleManagedAsync(string token, PatientRescheduleRequest r, CancellationToken ct)
@@ -354,16 +357,14 @@ public sealed class OnlineBookingService(
                 OldStartUtc = oldStart, NewStartUtc = a.StartUtc, OldDentistId = oldDentist, NewDentistId = a.DentistId,
                 Reason = "patient.rescheduled",
             });
-            var tracked = await db.AppointmentAccessTokens.FirstAsync(x => x.Id == t.Id, tc);
-            tracked.ExpiresAtUtc = a.EndUtc;
+            await appointments.ExtendManageLinksAsync(a, tc);
             audit.Add("appointment.online.reschedule", nameof(Appointment), a.Id.ToString(), new { oldStart, a.StartUtc, oldDentist, a.DentistId });
+            await outbox.EnqueueAsync(a, NotificationKind.AppointmentRescheduled, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
-        var dto = await ToPatientDtoAsync(t.AppointmentId, c, ct);
-        if (await PatientContactAsync(t.AppointmentId, ct) is { } to)
-            await TrySendAsync(BookingEmails.Rescheduled(to.Email, to.Name, dto, ManageLink(token)), "rescheduled", t.AppointmentId, ct);
-        return dto;
+        await outbox.FlushAsync(ct);
+        return await ToPatientDtoAsync(t.AppointmentId, c, ct);
     }
 
     // ------------------------------------------------------------------ yardımcılar
@@ -519,40 +520,8 @@ public sealed class OnlineBookingService(
         if (clock.UtcNow > a.StartUtc.AddHours(-c.PatientChangeDeadlineHours)) throw new ConflictAppException("booking.changeDeadlinePassed");
     }
 
-    private async Task<PatientAppointmentDto> ToPatientDtoAsync(Guid appointmentId, Clinic c, CancellationToken ct)
-    {
-        var a = await db.Appointments.AsNoTracking().Where(x => x.Id == appointmentId)
-            .Select(x => new { x.TreatmentTypeId, Treatment = x.TreatmentType!.Name, x.DentistId, Dentist = x.Dentist!.FullName, DentistTitle = x.Dentist.Title,
-                x.StartUtc, x.EndUtc, x.Status, x.Patient!.PreferredLanguage })
-            .FirstAsync(ct);
-        var deadline = a.StartUtc.AddHours(-c.PatientChangeDeadlineHours);
-        var canChange = (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed) && clock.UtcNow <= deadline;
-        var address = string.Join(", ", new[] { c.Address, string.Join(" / ", new[] { c.District, c.City }.Where(x => !string.IsNullOrWhiteSpace(x))) }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
-        return new PatientAppointmentDto(c.Slug, c.Name, c.Phone, string.IsNullOrEmpty(address) ? null : address, c.TimeZoneId,
-            a.TreatmentTypeId, a.Treatment, a.DentistId, string.IsNullOrWhiteSpace(a.DentistTitle) ? a.Dentist : $"{a.DentistTitle} {a.Dentist}",
-            a.StartUtc, a.EndUtc, a.Status, canChange, deadline, a.PreferredLanguage);
-    }
-
-    private async Task<(string Email, string Name)?> PatientContactAsync(Guid appointmentId, CancellationToken ct)
-    {
-        var p = await db.Appointments.AsNoTracking().Where(x => x.Id == appointmentId)
-            .Select(x => new { x.Patient!.Email, x.Patient.FullName }).FirstAsync(ct);
-        return p.Email is null ? null : (p.Email, p.FullName);
-    }
-
-    // Belirteç adresin parça (#) kısmında: tarayıcı bunu sunucuya hiç göndermez (barındırma/proxy erişim loglarına ve Referer'a girmez).
-    private string ManageLink(string token) => $"{app.Value.PublicWebUrl.TrimEnd('/')}/randevu#t={Uri.EscapeDataString(token)}";
-
-    /// <summary>
-    /// Onay/değişiklik/iptal e-postası işlemden sonra hemen gider (CLAUDE.md). Gönderilemezse randevu geçerli kalır, hata loglanır;
-    /// 4. aşamada bildirim tablosu üzerinden yeniden denenecek.
-    /// </summary>
-    private async Task TrySendAsync(OutgoingMessage message, string kind, Guid appointmentId, CancellationToken ct)
-    {
-        try { await sender.SendAsync(message, ct); }
-        catch (Exception ex) { log.LogError("Booking email ({Kind}) failed for appointment {AppointmentId}: {Error}", kind, appointmentId, SafeLog.Describe(ex)); }
-    }
+    private async Task<PatientAppointmentDto> ToPatientDtoAsync(Guid appointmentId, Clinic c, CancellationToken ct) =>
+        await PatientAppointmentView.LoadAsync(db, appointmentId, c, clock.UtcNow, ct) ?? throw new NotFoundAppException("booking.linkInvalid");
 
     private static ValidationAppException Bad(string field, string code) =>
         new(code, $"{field}: {code}", new Dictionary<string, string[]> { [field] = [code] });

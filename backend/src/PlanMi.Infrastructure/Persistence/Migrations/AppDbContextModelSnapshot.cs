@@ -392,6 +392,9 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("CheckupReminderEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .IsUnicode(true)
@@ -807,6 +810,19 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("DentistTreatmentTypes");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.EmailDailyUsage", b =>
+                {
+                    b.Property<DateOnly>("DateUtc")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.HasKey("DateUtc");
+
+                    b.ToTable("EmailDailyUsages");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.EmailVerificationCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -911,6 +927,88 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClinicId");
 
                     b.ToTable("GalleryImages");
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AppointmentStartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DedupKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("DueAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(80)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SeriesSessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("DedupKey")
+                        .IsUnique();
+
+                    b.HasIndex("ClinicId", "AppointmentId");
+
+                    b.HasIndex("Status", "DueAtUtc");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.PasswordResetToken", b =>
@@ -1935,6 +2033,15 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Caption")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

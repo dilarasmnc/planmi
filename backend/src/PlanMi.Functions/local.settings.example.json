@@ -1,0 +1,13 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "ConnectionStrings__Default": "Server=localhost,1433;Database=PlanMi;User Id=sa;Password=<.env'deki şifre>;TrustServerCertificate=True",
+    "App__PublicWebUrl": "http://localhost:5173",
+    "Email__Smtp__Host": "localhost",
+    "Email__Smtp__Port": "1025",
+    "Email__FromAddress": "no-reply@planmi.local",
+    "Email__FromName": "PlanMi"
+  }
+}

@@ -53,15 +53,85 @@ public static class BookingEmails
         return Build(to, name, a, subject, intro, manageLink);
     }
 
-    public static OutgoingMessage Cancelled(string to, string name, PatientAppointmentDto a)
+    public static OutgoingMessage Cancelled(string to, string name, PatientAppointmentDto a, bool byClinic = false)
     {
         var tr = a.Language == Language.Tr;
         var subject = tr ? $"Randevunuz iptal edildi – {a.ClinicName}" : $"Your appointment has been cancelled – {a.ClinicName}";
-        var intro = tr ? "Aşağıdaki randevunuz isteğiniz üzerine iptal edildi." : "The appointment below has been cancelled at your request.";
+        var intro = byClinic
+            ? (tr ? "Aşağıdaki randevunuz klinik tarafından iptal edildi. Yeni bir randevu için kliniği arayabilir veya online randevu alabilirsiniz."
+                  : "The appointment below has been cancelled by the clinic. You can call the clinic or book online for a new appointment.")
+            : (tr ? "Aşağıdaki randevunuz isteğiniz üzerine iptal edildi." : "The appointment below has been cancelled at your request.");
         return Build(to, name, a, subject, intro, null);
     }
 
-    private static OutgoingMessage Build(string to, string name, PatientAppointmentDto a, string subject, string intro, string? manageLink)
+    /// <summary>Onay bekleyen randevuyu klinik onayladı.</summary>
+    public static OutgoingMessage Confirmed(string to, string name, PatientAppointmentDto a, string? manageLink)
+    {
+        var tr = a.Language == Language.Tr;
+        var subject = tr ? $"Randevunuz onaylandı – {a.ClinicName}" : $"Your appointment is confirmed – {a.ClinicName}";
+        var intro = tr ? "Randevu talebiniz klinik tarafından onaylandı." : "The clinic has confirmed your appointment request.";
+        return Build(to, name, a, subject, intro, manageLink);
+    }
+
+    /// <summary>24 saat / 2 saat hatırlatması. Değişiklik süresi geçtiyse bağlantı yerine "kliniği arayın".</summary>
+    public static OutgoingMessage Reminder(string to, string name, PatientAppointmentDto a, string? manageLink, bool soon)
+    {
+        var tr = a.Language == Language.Tr;
+        var when = Local(a.StartUtc, a);
+        var subject = tr ? $"Randevu hatırlatması – {a.ClinicName}, {when}" : $"Appointment reminder – {a.ClinicName}, {when}";
+        var intro = soon
+            ? (tr ? "Randevunuz birazdan başlıyor. Ayrıntılar aşağıdadır." : "Your appointment starts soon. Details are below.")
+            : (tr ? "Yaklaşan randevunuzu hatırlatmak isteriz." : "This is a reminder of your upcoming appointment.");
+        return Build(to, name, a, subject, intro, a.CanChange ? manageLink : null, callIfLocked: true);
+    }
+
+    /// <summary>Çok seanslı tedavide randevusu olmayan seans yaklaşıyor: "sonraki seansınızı planlayın".</summary>
+    public static OutgoingMessage NextSession(string to, string name, Language lang, string clinicName, string? clinicPhone, string treatment,
+        int sessionNo, int sessionCount, DateOnly plannedDate, string? bookingLink)
+    {
+        var tr = lang == Language.Tr;
+        var date = plannedDate.ToString(tr ? "dd.MM.yyyy" : "dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var subject = tr ? $"Sonraki seansınızı planlayın – {clinicName}" : $"Plan your next session – {clinicName}";
+        var intro = tr
+            ? $"{treatment} tedavinizin {sessionNo}/{sessionCount}. seansı {date} civarında planlanmıştı ancak henüz randevunuz yok."
+            : $"Session {sessionNo}/{sessionCount} of your {treatment} treatment was planned for around {date}, but you do not have an appointment yet.";
+        return Invite(to, name, lang, clinicName, clinicPhone, subject, intro, bookingLink);
+    }
+
+    /// <summary>Son tamamlanan randevudan 6 ay sonra kontrol hatırlatması (yalnızca klinik ayarı açıksa).</summary>
+    public static OutgoingMessage Checkup(string to, string name, Language lang, string clinicName, string? clinicPhone, string? bookingLink)
+    {
+        var tr = lang == Language.Tr;
+        var subject = tr ? $"Kontrol zamanınız geldi – {clinicName}" : $"Time for your check-up – {clinicName}";
+        var intro = tr
+            ? "Son ziyaretinizin üzerinden yaklaşık 6 ay geçti. Düzenli kontrol için uygun bir zamanda randevu alabilirsiniz."
+            : "About 6 months have passed since your last visit. You can book a routine check-up at a convenient time.";
+        return Invite(to, name, lang, clinicName, clinicPhone, subject, intro, bookingLink);
+    }
+
+    private static OutgoingMessage Invite(string to, string name, Language lang, string clinicName, string? clinicPhone, string subject,
+        string intro, string? bookingLink)
+    {
+        var tr = lang == Language.Tr;
+        var hello = tr ? $"Merhaba {name}," : $"Hello {name},";
+        var call = clinicPhone is null ? null : tr ? $"Telefonla randevu için: {clinicPhone}" : $"To book by phone: {clinicPhone}";
+        var button = tr ? "Randevu al" : "Book an appointment";
+        var optOut = tr
+            ? "Bu e-postayı kliniğinizdeki randevu kaydınız nedeniyle aldınız. Bu tür hatırlatmalar istemiyorsanız bu e-postayı yanıtlayarak kliniğe bildirebilirsiniz."
+            : "You received this email because of your appointment record at the clinic. If you do not want such reminders, reply to this email to let the clinic know.";
+        var html = EmailTemplates.Layout($"""
+            <p>{E(hello)}</p>
+            <p>{E(intro)}</p>
+            {(bookingLink is null ? "" : $"<p><a href=\"{E(bookingLink)}\" style=\"background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block\">{E(button)}</a></p>")}
+            {(call is null ? "" : $"<p>{E(call)}</p>")}
+            <p style="color:#6b6b7b;font-size:13px">{E(optOut)}</p>
+            """);
+        var text = $"{hello}\n\n{intro}" + (bookingLink is null ? "" : $"\n\n{button}: {bookingLink}") + (call is null ? "" : $"\n{call}") + $"\n\n{optOut}";
+        return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
+    }
+
+    private static OutgoingMessage Build(string to, string name, PatientAppointmentDto a, string subject, string intro, string? manageLink,
+        bool callIfLocked = false)
     {
         var tr = a.Language == Language.Tr;
         var hello = tr ? $"Merhaba {name}," : $"Hello {name},";
@@ -82,7 +152,10 @@ public static class BookingEmails
         var button = tr ? "Randevumu yönet" : "Manage my appointment";
         var table = string.Concat(rows.Select(r =>
             $"<tr><td style=\"padding:4px 12px 4px 0;color:#6b6b7b\">{E(r.Label)}</td><td style=\"padding:4px 0;font-weight:600\">{E(r.Value)}</td></tr>"));
-        var manageHtml = manageLink is null ? "" : $"""
+        var locked = manageLink is null && callIfLocked
+            ? (tr ? "Online değişiklik süresi geçti; değişiklik veya iptal için lütfen kliniği arayın." : "The online change period has passed; please call the clinic to change or cancel.")
+            : null;
+        var manageHtml = manageLink is null ? (locked is null ? "" : $"<p>{E(locked)}</p>") : $"""
             <p>{E(manageText!)}</p>
             <p><a href="{E(manageLink)}" style="background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">{E(button)}</a></p>
             """;
@@ -93,7 +166,7 @@ public static class BookingEmails
             {manageHtml}
             """);
         var text = $"{hello}\n\n{intro}\n\n{string.Join("\n", rows.Select(r => $"{r.Label}: {r.Value}"))}"
-                   + (manageLink is null ? "" : $"\n\n{manageText}\n{manageLink}");
+                   + (manageLink is null ? (locked is null ? "" : $"\n\n{locked}") : $"\n\n{manageText}\n{manageLink}");
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
     }
 

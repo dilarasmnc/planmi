@@ -130,7 +130,7 @@ Teknik kurulum ayrıntıları aşağıdadır.
 | Frontend | React + Vite + TypeScript, react-i18next (TR/EN) | Azure Static Web Apps |
 | API | ASP.NET Core Web API (.NET 10 LTS), EF Core | Azure App Service (F1 → B1) |
 | Veritabanı | SQL Server | Azure SQL Database (ücretsiz teklif) |
-| Zamanlanmış işler | `PlanMi.Jobs` kütüphanesi + Azure Functions (Timer) | Azure Functions *(4. aşama)* |
+| Zamanlanmış işler | `PlanMi.Jobs` kütüphanesi + Azure Functions (Timer) | Azure Functions |
 | Dosyalar | `IFileStorage` | Azure Blob Storage |
 | E-posta | `INotificationSender` → SMTP (MailKit) | Brevo ücretsiz katman |
 | Yapay zekâ | `IAiProvider` → Groq, yedek olarak Gemini | Groq + Gemini API |
@@ -262,7 +262,11 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Cors__AllowedOrigins` | Virgülle ayrılmış izinli frontend adresleri |
 | `App__PublicWebUrl` | E-posta linklerinin işaret edeceği frontend adresi |
 | `Seed__SuperAdminEmail/Password/Name` | Yalnızca DB'de süper admin yoksa kullanılır. **Production'da zorunlu**; geliştirme varsayılanları (`admin@planmi.local` / `ChangeMe!12345`) reddedilir ve uygulama başlamaz. İlk girişten sonra şifre değişkenini silin |
-| `Email__Smtp__Host/Port/UseStartTls/Username/Password`, `Email__FromAddress`, `Email__FromName` | SMTP ayarları. Kullanıcı adı verilirse şifre zorunludur (eksikse API açılmaz ve hangi değişkenin eksik olduğunu yazar); kullanıcı adı boşsa kimlik doğrulama yapılmaz (Mailpit) |
+| `Email__Smtp__Host/Port/UseStartTls/Username/Password` | SMTP ayarları. Kullanıcı adı verilirse şifre zorunludur (eksikse API açılmaz ve hangi değişkenin eksik olduğunu yazar); kullanıcı adı boşsa kimlik doğrulama yapılmaz (Mailpit) |
+| `Email__FromAddress`, `Email__FromName` | Gönderici adresi ve görünen adın sonu. Kodda sabit adres yoktur. Hastaya giden e-postada görünen ad `{Klinik adı} · {FromName}` olur (ör. "Papatya Diş Kliniği · PlanMi"), **Reply-To** kliniğin ayarlardaki e-postasıdır |
+| `Email__DailyLimit` | Sağlayıcının günlük gönderim sınırı (Brevo ücretsiz: `300`; `0` = sınırsız, varsayılan). Sayaç UTC gününe göre tutulur; kod ve şifre sıfırlama e-postaları da sayılır |
+| `Email__ImmediateReserve` | Günlük sınırın kod/şifre sıfırlama ve anlık randevu e-postaları için ayrılan kısmı (varsayılan `20`). Kuyruktaki hatırlatmalar bu payı tüketmez; sınır dolunca ertesi güne ertelenir, randevu işlemleri etkilenmez |
+| `Jobs__InProcessIntervalSeconds` | Bildirim işini API içinde çalıştırma aralığı (sn). `0` (varsayılan) = kapalı; Azure'da işi Azure Functions çalıştırır. Development ayarında `60` |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -306,6 +310,9 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 - **Birim testleri (AI içerik asistanı):** yasak ifade denetimi (garanti, %100, en iyi, fiyat/indirim/kampanya, ağrısız, teşekkür/memnuniyet,
   öncesi-sonrası; TR/EN, Türkçe karakter/ek farkları, yanlış alarm olmaması; liste `Application/Ai/ProhibitedPhrases.cs`), AI'a giden
   bilgi bloğu (yalnızca klinik/hekim bilgisi, `<`/`>` etkisiz), çıktı doğrulaması (yalnızca JSON, SSS soru+cevap, uzunluk sınırı kelime sınırında).
+- **Birim testleri (e-posta):** görünen ad ve Reply-To (satır sonu/boşluk temizliği, geçersiz Reply-To eklenmez), SMTP hatalarının
+  geçici (421/452, bağlantı, kimlik doğrulama) ve kalıcı (550/554) ayrımı ve hata kodunda adres olmaması, hatırlatma e-postasında
+  değişiklik süresi geçtiyse bağlantı yerine "kliniği arayın", davet e-postaları.
 - **Frontend birim testleri (Vitest):** sayı/yüzde biçimlendirici (TR `%80`, EN `80%`, ondalık ayırıcılar),
   harita/yol tarifi bağlantıları, KVKK metni biçim ayrıştırıcısı (başlık/madde/paragraf, HTML yok).
 - **Entegrasyon testleri** (gerçek SQL Server):
@@ -343,6 +350,12 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     üretilen randevularda çakışma/mesai/izin ihlali olmaması, durum çeşitliliği, seri, yayındaki sayfa, demo metinlerinde yasak ifade olmaması,
     sıfırlamanın modeldeki tüm tabloları kapsaması
   - Güvenlik (`SecurityTests`): API yanıtlarında güvenlik başlıkları ve `no-store`, `Server` başlığı yok; bozuk JSON hatasında iç tip adı/konum yok
+  - Bildirimler (`NotificationTests`): personelin oluşturduğu/taşıdığı/iptal ettiği randevu e-postası (görünen ad klinik adıyla,
+    Reply-To kliniğin e-postası, e-postası olmayan hastaya kayıt yok), taşımada yönetim bağlantısı süresinin uzaması,
+    geçici hata (sayılmadan yeniden deneme) ve kalıcı hata (3 deneme), günlük sınır ve ertesi güne erteleme, 24 saat / 2 saat
+    hatırlatmasının bir kez gitmesi ve taşınan randevuyu izlemesi (son 24 saatte alınan randevuya 24 saat hatırlatması yok,
+    2 saat kapalıysa yok, iptalde yok), sonraki seans daveti (yalnızca gündüz, yayında değilse bağlantısız), 6 aylık kontrol
+    (6–7 ay aralığı, ayar kapalıysa yok, anonimleştirilmiş hastaya yok)
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -356,7 +369,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `page.e2e.js` | Tanıtım sayfası düzenleyicisi: yayın engelleri, metinler ve SEO sayacı, logo/kapak, bölüm sırası/gizleme, galeri (hasta görseli uyarısı, açıklama, sıra), SSS, sosyal medya doğrulaması, ayarlardan telefon/adres girip yayınlama, sekreterin erişememesi, mobil EN. |
 | `public.e2e.js` | Herkese açık klinik sayfası: taslakta ziyaretçiye 404, düzenleyicideki bölüm menüsü ve "Önizle / Sayfayı görüntüle" (yeni sekme, taslakta önizleme bandı + noindex), yayındaki içerik (fiyat yok, gizli hekim/pasif SSS yok, bölüm sırası, bugün vurgulu çalışma saatleri, "Ara" ve "Randevu Al" (üstte, mobilde altta sabit, her tedavi kartında; online randevu akışına gider, tedavi kartında `?tedavi=` ile)), harita gizliliği (açılışta karo isteği/Leaflet yok, "Haritayı göster" ile yüklenir, üçüncü taraf notu, karolar test içinde yerel görselle yanıtlanır), "Yol tarifi al" (masaüstü OSM, iPhone Apple Haritalar), SEO etiketleri ve JSON-LD (puan/yorum yok), galeri büyütme (ok tuşları, Esc), TR/EN (`?lang=en`, boş EN → TR), mobilde taşma yok, gizlenen bölüm ve yayından kaldırma hemen yansır. |
 | `consent.e2e.js` | KVKK metinleri: panelde şablondan v1 (klinik bilgileri dolu), kalıcı hukukçu uyarısı, bilinmeyen alan hatası, v2 yayınlama (onay penceresi), sürüm geçmişi ve eski sürümün değişmeden görüntülenmesi, sekreterin salt okuması, randevu formunda "Aydınlatma metnini göster" (yürürlükteki sürüm), tanıtım sayfası alt bilgisindeki bağlantılar, herkese açık KVKK sayfası (sürüm/tarih, noindex, `#acik-riza`, TR/EN ve dil düğmesi, 404), mobilde taşma yok. |
-| `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç → yönetim bağlantısı (saat değiştirme, iptal, yenileme). **Panel tarafı:** hastanın taşıdığı ve iptal ettiği randevu yöneticinin takviminde görünür (iptal "İptalleri göster" ile, gerekçe ve "Hasta / sistem" geçmişiyle). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
+| `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç (onay e-postasında gönderen adı klinik adıyla, Reply-To kliniğin e-postası; mobilde e-postadaki bağlantı açılır ve belirteç adres çubuğundan silinir) → yönetim bağlantısı (saat değiştirme, iptal, yenileme). **Panel tarafı:** hastanın taşıdığı ve iptal ettiği randevu yöneticinin takviminde görünür (iptal "İptalleri göster" ile, gerekçe ve "Hasta / sistem" geçmişiyle). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
 | `content.e2e.js` | AI içerik asistanı (sahte sağlayıcı): elle yazılan yasak ifadeye uyarı (kayıt engellenmez), Hakkımızda taslağı (klinik bilgilerinden; nottaki telefon temizlenir), taslağın forma/sayfaya kendiliğinden girmemesi, düzenle → "Uygula" (forma) → "Kaydet" (sayfaya), AI taslağındaki yasak ifadeye uyarı ve "Vazgeç", EN SEO açıklaması, SSS (soru + cevap), tedavi açıklaması (EN), hekim özgeçmişi, herkese açık sayfada yalnızca kaydedilen metin, mobil EN. |
 | `a11y.e2e.js` | Hasta tarafı erişilebilirlik: axe-core (WCAG 2.0/2.1/2.2 A–AA) tanıtım sayfası, galeri, KVKK sayfası, randevu adımları ve hata durumları, kod adımı, sonuç, yönetim (taşıma/iptal), geçersiz bağlantı ve 404'te masaüstü TR + mobil EN; ciddi/kritik bulgu testi düşürür (`A11Y_REPORT=1` yalnızca raporlar). Klavye: ilk Tab'da "İçeriğe geç", randevunun yalnızca klavyeyle alınması, her odak durağında görünür odak, adım geçişlerinde odağın yeni başlığa taşınması. axe sayfanın CSP'sini kapatmadan yüklenir. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
@@ -431,17 +444,66 @@ node run.js onboarding                       # yalnızca biri
    ile üretilir). Google Search Console'da web sitesini doğrulayıp bu site haritası adresini ekleyin.
 
 ### 5) E-posta (Brevo)
-1. [Brevo](https://www.brevo.com) hesabı açın ve gönderici alan adınızı doğrulayın (SPF/DKIM kayıtları).
-2. **SMTP & API → SMTP** sayfasından kullanıcı adı ve SMTP anahtarını alın. App Service ayarları:
+
+**Demo (alan adı yok, tek gönderici adresi doğrulanır).** Gönderici olarak bir Gmail adresi kullanılır; e-postalar spam
+klasörüne düşebilir, demo için kabul edilmiştir. Gerçek kliniklere geçmeden önce alan adına taşınmalıdır (aşağıda).
+
+1. [Brevo](https://www.brevo.com)'da ücretsiz hesap açın.
+2. **Gönderici doğrulama:** sağ üstteki hesap menüsü → **Senders, Domains & Dedicated IPs** → **Senders** sekmesi →
+   **Add a sender**. *From name* için "PlanMi" yazın (PlanMi gönderimde adı zaten `{Klinik} · PlanMi` yapar),
+   *From email* için demo gönderici adresini girin → **Save**. Brevo bu adrese bir doğrulama e-postası/kodu gönderir;
+   gelen kutusundaki bağlantıya tıklayın (veya kodu girin). Listede adres "Verified" görünmelidir.
+   Doğrulanmamış adresle gönderim Brevo tarafından reddedilir.
+3. **SMTP anahtarı:** hesap menüsü → **SMTP & API** → **SMTP** sekmesi. Bu sayfada *SMTP server*
+   (`smtp-relay.brevo.com`), *Port* (`587`) ve *Login* (genellikle `…@smtp-brevo.com` biçiminde) görünür.
+   **Generate a new SMTP key** → bir ad verin → anahtarı **bir kez** gösterir; doğrudan Azure ayarına yapıştırın,
+   başka bir yere (sohbet, e-posta, repo) yazmayın. Kaybolursa yenisini üretip eskisini silin.
+4. App Service (API) **ve** Function App ayarları:
+   - `Email__Provider=Smtp`
    - `Email__Smtp__Host=smtp-relay.brevo.com`
    - `Email__Smtp__Port=587`
    - `Email__Smtp__UseStartTls=true`
-   - `Email__Smtp__Username=...`, `Email__Smtp__Password=...` (ikisi birlikte; şifre eksikse uygulama başlamaz)
-   - `Email__FromAddress=no-reply@<alanadınız>`
-3. Ücretsiz katmanın güncel günlük gönderim limitini Brevo'nun fiyat sayfasından kontrol edin.
+   - `Email__Smtp__Username=<SMTP sayfasındaki Login>`, `Email__Smtp__Password=<SMTP anahtarı>` (ikisi birlikte; şifre eksikse uygulama başlamaz)
+   - `Email__FromAddress=<2. adımda doğrulanan adres>`
+   - `Email__FromName=PlanMi`
+   - `Email__DailyLimit=300` (Brevo ücretsiz planın günlük sınırı; güncel değeri Brevo fiyat sayfasından kontrol edin)
+5. Deneme: panelden kendi e-postanızla bir randevu oluşturun; gelen e-postada gönderen adı klinik adıyla başlamalı,
+   "Yanıtla" kliniğin e-postasını açmalıdır. Brevo → **Transactional → Logs** sayfasında gönderim görünür.
+
+**Günlük sınır dolarsa:** randevu kaydı/iptali/taşıması hiçbir zaman e-postayı beklemez. E-posta kuyrukta (`Notifications`
+tablosu) bekler; Brevo geçici hata verirse (bağlantı, 4xx, kimlik doğrulama) 30 dakikada bir 48 saat boyunca, kalıcı hata (5xx)
+verirse 3 kez denenir. PlanMi kendi sayacıyla `Email__DailyLimit - Email__ImmediateReserve` sınırına gelince kuyruktaki
+hatırlatmaları ertesi güne erteler; kalan pay kod ve anlık randevu e-postaları içindir.
+
+#### Alan adı alınınca (canlıya geçiş öncesi zorunlu)
+
+1. Brevo → **Senders, Domains & Dedicated IPs** → **Domains** → **Add a domain** → alan adını girin
+   (ör. `planmi.com.tr`). Brevo eklenecek kayıtları gösterir; **değerleri Brevo ekranından birebir kopyalayın**
+   (aşağıdakiler örnek biçimdir):
+
+   | Tür | Ad (host) | Değer | Amaç |
+   |---|---|---|---|
+   | TXT | `@` | `brevo-code:…` | Alan adının size ait olduğunu doğrular |
+   | TXT veya CNAME | `brevo1._domainkey`, `brevo2._domainkey` | Brevo'nun verdiği DKIM değeri | **DKIM:** e-postanın imzalı ve değiştirilmemiş olduğunu kanıtlar |
+   | TXT | `@` | `v=spf1 include:spf.brevo.com ~all` | **SPF:** Brevo sunucularının bu alan adı adına göndermesine izin verir. Alan adında zaten bir SPF kaydı varsa **ikinci kayıt açmayın**; mevcut kayda `include:spf.brevo.com` ekleyin |
+   | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:dmarc@<alanadınız>` | **DMARC:** SPF/DKIM tutmayan e-postaya ne yapılacağını söyler. Önce `p=none` ile başlayın, raporlar temiz gelince `p=quarantine` yapın |
+
+2. DNS yayılınca (birkaç dakika–48 saat) Brevo'da **Authenticate** deyin; alan adı "Authenticated" olmalı.
+3. **Değişecek ayarlar** (API ve Function App):
+   - `Email__FromAddress=bildirim@<alanadınız>` (yeni gönderici; alan adı doğrulandığı için ayrıca adres doğrulaması gerekmez)
+   - `Email__FromName` aynı kalır; Reply-To zaten kliniğin e-postasıdır, değişmez.
+   - Web de bu alan adına taşınacaksa: `App__PublicWebUrl`, `Cors__AllowedOrigins` ve Static Web Apps özel alan adı.
+     Eski adresle gönderilmiş e-posta bağlantıları eski adrese gider; taşıma sonrasında eski adresi bir süre açık tutun.
+4. Demo Gmail göndericisini Brevo **Senders** listesinden silin.
 
 ### 6) Azure Functions (zamanlanmış bildirimler)
-*4. aşamada eklenecek.* İş mantığı `PlanMi.Jobs` kütüphanesinde olacak; Function yalnızca Timer Trigger ile bu kütüphaneyi tetikleyecek.
+
+`backend/src/PlanMi.Functions` (isolated worker, .NET 10). `Notifications` fonksiyonu 15 dakikada bir
+(`0 */15 * * * *`, UTC) çalışır ve `PlanMi.Jobs` içindeki işi tetikler: hatırlatmaları kuyruğa ekler, kuyruğu gönderir.
+Function App, API ile **aynı** `ConnectionStrings__Default`, `App__PublicWebUrl` ve `Email__*` ayarlarını kullanır;
+JWT/CORS/AI ayarları gerekmez. Ayrıntılı kurulum 4.4'teki rehberde. Azure dışında aynı iş API içinde
+`Jobs__InProcessIntervalSeconds` ile çalıştırılabilir (tek API örneği varken; birden fazla örnekte de kuyruk kilidi
+sayesinde aynı e-posta iki kez gitmez).
 
 ---
 
@@ -453,7 +515,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 |---|---|---|
 | `IFileStorage` | `AzureBlobFileStorage` | `LocalDiskFileStorage` (hazır). S3/MinIO için yeni bir sınıf yazıp `Storage__Provider` ile seçin |
 | `INotificationSender` | — (zaten SMTP) | Herhangi bir SMTP sunucusu; ileride SMS için yeni bir sınıf |
-| Zamanlanmış işler | Azure Functions Timer | Aynı `PlanMi.Jobs` kodu bir .NET `BackgroundService`, Hangfire veya cron ile çalıştırılabilir *(4. aşama)* |
+| Zamanlanmış işler | Azure Functions Timer (`PlanMi.Functions`) | Aynı `PlanMi.Jobs` kodu API içinde (`Jobs__InProcessIntervalSeconds`, hazır), Hangfire veya cron ile çalıştırılabilir |
 
 ### Adım adım (ör. Hetzner / DigitalOcean / Türkiye'de bir VPS, Docker ile)
 1. **Veritabanını taşıyın:** Azure SQL'den bir `.bacpac` dışa aktarın (Portal → Export) ve hedef SQL Server'a içe aktarın (`SqlPackage /Action:Import`). Alternatif olarak boş bir SQL Server'da uygulamayı başlatın; migration'lar şemayı kendisi kurar, ardından veriyi taşırsınız.

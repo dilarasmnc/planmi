@@ -121,6 +121,13 @@ public class OnlineBookingTests(PlanMiFactory f)
 
     private async Task<HttpResponseMessage> Book(Clinic c, object body) => await _api.Anon().PostJson($"{Base(c)}/appointments", body);
 
+    private async Task<HttpResponseMessage> ManageGet(string token)
+    {
+        var h = _api.Anon();
+        h.DefaultRequestHeaders.Add(TokenHeader, token);
+        return await h.GetAsync("/api/v1/public/appointments/manage");
+    }
+
     private static async Task<string> ErrorCode(HttpResponseMessage res) =>
         (await res.ReadAs<JsonElement>()).GetProperty("errorCode").GetString()!;
 
@@ -282,13 +289,22 @@ public class OnlineBookingTests(PlanMiFactory f)
         var auditDetails = WithDb(db => db.AuditLogs.Single(x => x.Action == "appointment.online.create" && x.EntityId == id.ToString()).Details)!;
         Assert.DoesNotContain("ağrı", auditDetails);
         Assert.Contains("\"hasComplaint\":true", auditDetails);
-        Assert.Equal(Security(token), WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Single(x => x.AppointmentId == id).TokenHash));
+        // Sonuç ekranındaki bağlantı + e-postadaki bağlantı: her biri ayrı belirteç, ikisi de randevu bitişine kadar geçerli.
+        var tokens = WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Where(x => x.AppointmentId == id).ToList());
+        Assert.Equal(2, tokens.Count);
+        Assert.Contains(tokens, t => t.TokenHash == Security(token));
+        Assert.All(tokens, t => Assert.Equal(AccessTokenPurpose.Manage, t.Purpose));
 
         // Onay e-postası: hastanın dilinde, yönetim bağlantısı, şikâyet yok.
         var mail = f.Emails.Sent.Skip(sentBefore).Last(m => m.Recipient == email);
         Assert.StartsWith("Randevunuz onaylandı", mail.Subject);
         // Belirteç adres yolunda değil parçada (#): sunucu erişim loglarına girmez.
-        Assert.Contains($"http://web.test/randevu#t={token}", mail.TextBody);
+        var mailed = System.Text.RegularExpressions.Regex.Match(mail.TextBody, @"http://web\.test/randevu#t=([A-Za-z0-9_\-%]+)");
+        Assert.True(mailed.Success, "e-postada yönetim bağlantısı");
+        var mailedToken = Uri.UnescapeDataString(mailed.Groups[1].Value);
+        Assert.NotEqual(token, mailedToken); // e-posta kendi belirtecini taşır
+        Assert.Contains(tokens, t => t.TokenHash == Security(mailedToken));
+        Assert.Equal(HttpStatusCode.OK, (await ManageGet(mailedToken)).StatusCode);
         Assert.DoesNotContain("/randevu/", mail.TextBody);
         Assert.Contains($"{Day:dd.MM.yyyy} 10:00–10:30", mail.TextBody);
         Assert.DoesNotContain("ağrı", mail.TextBody);
@@ -428,6 +444,16 @@ public class OnlineBookingTests(PlanMiFactory f)
         var r1 = await BookAs("Ayşe Işık", "09:00");
         Assert.Equal(HttpStatusCode.Created, r1.StatusCode);
         Assert.Equal("Pending", (await r1.ReadAs<JsonElement>()).GetProperty("appointment").GetProperty("status").GetString());
+        Assert.StartsWith("Randevu talebiniz alındı", f.Emails.Sent.Last(m => m.Recipient == email).Subject);
+        // Klinik onaylayınca hastaya ayrı onay e-postası (4.1).
+        var day = await (await c.Admin.GetAsync($"/api/v1/clinic/appointments?from={Day:yyyy-MM-dd}&to={Day.AddDays(1):yyyy-MM-dd}")).ReadAs<JsonElement>();
+        var pendingId = day.EnumerateArray().Single(x => x.GetProperty("status").GetString() == "Pending").GetProperty("id").GetGuid();
+        var pendingDetail = await (await c.Admin.GetAsync($"/api/v1/clinic/appointments/{pendingId}")).ReadAs<JsonElement>();
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{pendingId}/status",
+            new { version = pendingDetail.GetProperty("appointment").GetProperty("version").GetGuid(), status = "Confirmed" })).StatusCode);
+        var confirmedMail = f.Emails.Sent.Last(m => m.Recipient == email);
+        Assert.StartsWith("Randevunuz onaylandı", confirmedMail.Subject);
+        Assert.Contains("klinik tarafından onaylandı", confirmedMail.TextBody);
         // Büyük/küçük harf, Türkçe İ/ı ve boşluk farkı aynı hasta.
         Assert.Equal(HttpStatusCode.Created, (await BookAs("  AYŞE   IŞIK ", "09:30")).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await BookAs("ayşe ışık", "10:00")).StatusCode);

@@ -1,3 +1,4 @@
+using PlanMi.Domain.Enums;
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -94,7 +95,14 @@ public sealed class CapturingSender : INotificationSender
 {
     public ConcurrentQueue<OutgoingMessage> Sent { get; } = new();
     public NotificationChannel Channel => NotificationChannel.Email;
-    public Task SendAsync(OutgoingMessage message, CancellationToken ct = default) { Sent.Enqueue(message); return Task.CompletedTask; }
+    /// <summary>Doluysa gönderim bu hatayla başarısız olur (bildirim kuyruğu testleri).</summary>
+    public Func<OutgoingMessage, Exception?>? FailWith { get; set; }
+    public Task SendAsync(OutgoingMessage message, CancellationToken ct = default)
+    {
+        if (FailWith?.Invoke(message) is { } ex) throw ex;
+        Sent.Enqueue(message);
+        return Task.CompletedTask;
+    }
 
     public string? LastTokenFor(string email)
     {

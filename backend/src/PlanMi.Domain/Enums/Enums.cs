@@ -46,3 +46,22 @@ public enum SocialPlatform { Website = 1, Instagram = 2, Facebook = 3, X = 4, Yo
 public enum ContentTarget { Tagline = 1, About = 2, SeoTitle = 3, SeoDescription = 4, TreatmentDescription = 5, DentistBio = 6, Faq = 7 }
 
 public enum AiDraftStatus { Pending = 1, Applied = 2, Discarded = 3 }
+
+public enum NotificationChannel { Email = 1, Sms = 2 }
+
+/// <summary>Bildirim türü (4.1). İptalin hastadan mı klinikten mi geldiği metni değiştirir.</summary>
+public enum NotificationKind
+{
+    AppointmentBooked = 1,
+    AppointmentConfirmed = 2,
+    AppointmentRescheduled = 3,
+    AppointmentCancelledByPatient = 4,
+    AppointmentCancelledByClinic = 5,
+    Reminder24h = 6,
+    Reminder2h = 7,
+    NextSessionReminder = 8,
+    CheckupReminder = 9,
+}
+
+/// <summary>Skipped: gönderim anında artık geçerli değil (randevu iptal/taşındı, hasta anonimleştirildi, klinik askıda).</summary>
+public enum NotificationStatus { Pending = 1, Processing = 2, Sent = 3, Failed = 4, Skipped = 5 }

@@ -68,7 +68,7 @@ export interface ClinicSettings {
   phone: string | null; email: string | null; address: string | null; city: string | null; district: string | null
   latitude: number | null; longitude: number | null; slotStepMinutes: number; onlineBookingAutoConfirm: boolean
   patientChangeDeadlineHours: number; reminder2hEnabled: boolean; patientDataRetentionMonths: number; complaintRetentionDays: number
-  onlineBookingMinLeadHours: number; onlineBookingMaxDaysAhead: number
+  onlineBookingMinLeadHours: number; onlineBookingMaxDaysAhead: number; checkupReminderEnabled: boolean
 }
 export interface OpeningHour { dayOfWeek: string; open: string | null; close: string | null; isClosed: boolean }
 

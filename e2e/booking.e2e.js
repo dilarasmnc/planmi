@@ -330,6 +330,19 @@ run('Hasta online randevu akışı', async () => {
     const list = await (await fetch(`${MAILPIT}/api/v1/messages?limit=200`)).json()
     const booked = list.messages.find((m) => m.To.some((x) => x.Address === email) && !/kod|code/i.test(m.Subject))
     check(booked && booked.Subject.startsWith(tx(lang, 'Randevunuz onaylandı', 'Your appointment is confirmed')), `${tag}: onay e-postası hastanın dilinde`)
+    // 4.1: görünen gönderici klinik adıyla ("{Klinik} · PlanMi"), yanıt adresi kliniğin e-postası; e-postadaki bağlantı kendi belirteciyle çalışır.
+    const full = await (await fetch(`${MAILPIT}/api/v1/message/${booked.ID}`)).json()
+    check(/^Gülümseme Diş Kliniği · \S/.test(full.From.Name), `${tag}: gönderen adı klinik adıyla ("${full.From.Name}")`)
+    check(full.ReplyTo?.[0]?.Address === 'info@gulumseme.example', `${tag}: Reply-To kliniğin e-postası`)
+    if (mobile) {
+      const link = full.Text.match(/(https?:\/\/\S+\/randevu\S*#t=[^\s]+)/)?.[1]
+      check(!!link && !link.includes('/randevu/'), `${tag}: e-postada yönetim bağlantısı (#t=)`)
+      const mail = await ctx.newPage()
+      await mail.goto(link)
+      await mail.waitForSelector('[data-testid=mg-card]')
+      check(new URL(mail.url()).hash === '' && new URL(mail.url()).pathname === '/randevu', `${tag}: e-postadaki bağlantı açıldı, belirteç adresten silindi`)
+      await mail.close()
+    }
 
     // Yönetim: token adres çubuğundan kaldırılır
     await page.click('[data-testid=bk-manage]')

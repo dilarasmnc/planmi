@@ -78,7 +78,7 @@ public static class AppointmentWarnings
 /// - İzin/tatil ve acil blokları onayla da aşılamaz (acil blok için randevu "acil" olmalıdır).
 /// </summary>
 public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, AvailabilityService availability,
-    IClock clock, IAuditLogger audit, Consent.ConsentTextService consentTexts)
+    IClock clock, IAuditLogger audit, Consent.ConsentTextService consentTexts, Notifications.NotificationOutbox outbox)
 {
     public const int MaxListDays = 42;
     public const int MinDuration = 5, MaxDuration = 480;
@@ -218,9 +218,12 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });
             audit.Add("appointment.create", nameof(Appointment), a.Id.ToString(),
                 new { a.DentistId, a.UnitId, a.StartUtc, a.EndUtc, a.IsEmergency, outsideWorkingHours = outside, source = source.ToString() });
+            // Hastanın e-postası varsa onay e-postası + yönetim bağlantısı (geriye dönük/başlamış randevu için gönderimde atlanır).
+            if (start > clock.UtcNow) await outbox.EnqueueAsync(a, NotificationKind.AppointmentBooked, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
+        await outbox.FlushAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -254,7 +257,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             var scheduleChanged = start != a.StartUtc || end != a.EndUtc || dentistId != a.DentistId
                                   || (unitId is { } u && u != a.UnitId) || treatmentTypeId != a.TreatmentTypeId
                                   || emergency != a.IsEmergency;
-            var (oldStart, oldDentist) = (a.StartUtc, a.DentistId);
+            var (oldStart, oldDentist, oldEnd) = (a.StartUtc, a.DentistId, a.EndUtc);
             var outside = a.IsOutsideWorkingHours;
             if (scheduleChanged)
             {
@@ -280,9 +283,12 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
                 moved ? (oldStart, oldDentist) : null, scheduleChanged && outside, null);
             audit.Add(moved ? "appointment.reschedule" : "appointment.update", nameof(Appointment), a.Id.ToString(),
                 new { oldStart, a.StartUtc, a.EndUtc, oldDentist, a.DentistId, a.UnitId, outsideWorkingHours = outside });
+            if (end != oldEnd) await ExtendManageLinksAsync(a, tc);
+            if (moved && start > clock.UtcNow) await outbox.EnqueueAsync(a, NotificationKind.AppointmentRescheduled, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
+        await outbox.FlushAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -302,17 +308,20 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             if ((r.Status is AppointmentStatus.Completed or AppointmentStatus.NoShow) && a.StartUtc > clock.UtcNow)
                 throw new ConflictAppException("appointment.notStartedYet");
 
-            if (r.Status == AppointmentStatus.Cancelled) await CancelTrackedAsync(a, reason, tc);
+            if (r.Status == AppointmentStatus.Cancelled) await CancelTrackedAsync(a, reason, NotificationKind.AppointmentCancelledByClinic, tc);
             else
             {
                 a.Status = r.Status;
                 Touch(a);
                 AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
                 audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = r.Status.ToString() });
+                if (from == AppointmentStatus.Pending && r.Status == AppointmentStatus.Confirmed)
+                    await outbox.EnqueueAsync(a, NotificationKind.AppointmentConfirmed, clock.UtcNow, tc);
             }
             await db.SaveChangesAsync(tc);
             return a.Id;
         }, ct);
+        await outbox.FlushAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -331,10 +340,11 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
     }
 
     /// <summary>
-    /// İzlenen randevuyu iptal eder (geçmiş + audit; seans bağı çözülür). Kaydetmez — çağıran işlem kaydeder.
-    /// Seri iptalinde de kullanılır. Hastaya iptal e-postası 4. aşamada bildirim sistemine bağlanacak.
+    /// İzlenen randevuyu iptal eder (geçmiş + audit; seans bağı çözülür) ve hastaya iptal e-postasını kuyruğa ekler
+    /// (<paramref name="notify"/>: hastanın mı kliniğin mi iptal ettiği metni değiştirir). Kaydetmez — çağıran işlem kaydeder
+    /// ve ardından <see cref="Notifications.NotificationOutbox.FlushAsync"/> çağırır. Seri iptalinde de kullanılır.
     /// </summary>
-    internal async Task CancelTrackedAsync(Appointment a, string? reason, CancellationToken ct)
+    internal async Task CancelTrackedAsync(Appointment a, string? reason, NotificationKind notify, CancellationToken ct)
     {
         var from = a.Status;
         a.Status = AppointmentStatus.Cancelled;
@@ -345,7 +355,16 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         Touch(a);
         AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
         audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = nameof(AppointmentStatus.Cancelled) });
+        if (a.StartUtc > clock.UtcNow) await outbox.EnqueueAsync(a, notify, clock.UtcNow, ct);
     }
+
+    /// <summary>
+    /// Randevunun tüm yönetim bağlantıları yeni bitiş saatine kadar geçerli olur (her e-posta kendi bağlantısını taşır; taşıma
+    /// sonrası eski e-postadaki bağlantı da çalışmaya devam eder).
+    /// </summary>
+    internal Task ExtendManageLinksAsync(Appointment a, CancellationToken ct) =>
+        db.AppointmentAccessTokens.Where(t => t.AppointmentId == a.Id && t.Purpose == AccessTokenPurpose.Manage && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.ExpiresAtUtc, a.EndUtc), ct);
 
     // ------------------------------------------------------------------ kurallar
 

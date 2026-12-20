@@ -134,6 +134,8 @@ function SettingsForm({ initial }: { initial: ClinicSettings }) {
           <span>{t('settings.autoConfirm')}<span className="hint"> — {t('settings.autoConfirmHint')}</span></span></label>
         <label className="check-line"><input type="checkbox" checked={f.reminder2hEnabled} onChange={(e) => set('reminder2hEnabled', e.target.checked)} />
           <span>{t('settings.reminder2h')}<span className="hint"> — {t('settings.reminder2hHint')}</span></span></label>
+        <label className="check-line"><input type="checkbox" checked={f.checkupReminderEnabled} onChange={(e) => set('checkupReminderEnabled', e.target.checked)} data-testid="settings-checkup" />
+          <span>{t('settings.checkupReminder')}<span className="hint"> — {t('settings.checkupReminderHint')}</span></span></label>
       </fieldset>
 
       <fieldset className="card settings-card" disabled={!canEdit}>
