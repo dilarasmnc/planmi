@@ -260,6 +260,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 ```bash
 docker compose up -d sqlserver mailpit        # bağımlılıklar
 dotnet run --project backend/src/PlanMi.Api   # API (http://localhost:5080)
+dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini kur/sıfırla (yalnızca Development)
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
 cd frontend && npm test                       # frontend birim testleri (Vitest)
@@ -273,7 +274,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 271 birim + 99 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.7 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 271 birim + 103 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.8 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -318,7 +319,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           görünümü. **İç memnuniyet anketi** bölümü hazır (`survey.enabled=false`); 4. aşamada SatisfactionSurveys
           bağlanınca gönderilen/yanıt/ortalama puan burada görünür (yalnızca klinik içi).
 
-- [ ] 3. aşama: klinik tanıtım sayfası, AI asistanları, hasta randevu akışı
+- [x] 3. aşama: klinik tanıtım sayfası, AI asistanları, hasta randevu akışı (tamamlandı)
   - [x] 3.1 tanıtım sayfası verisi + panel düzenleyici (`/panel/page`, `GET/PUT /clinic/page/*`, yalnızca yönetici yazar,
         personel okur). ClinicPages (klinik başına 1; slogan, Hakkımızda, SEO başlığı ≤70 / açıklaması ≤160, logo, kapak,
         harita göster), ClinicPageSections (7 bölüm: About, Treatments, Dentists, Gallery, Faq, OpeningHours, Contact;
@@ -372,7 +373,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         Eşleşen hastanın telefonu ve dili güncellenir (e-posta kodla doğrulandı); değişen alanın **eski değeri** audit'e yazılır
         (`patient.online.update`: `oldPhone`/`oldLanguage`).
         **Yönetim bağlantısı:** `AppointmentAccessTokens` (Manage, hash'li, randevu bitişine kadar geçerli; taşımada uzar), web adresi
-        `{PublicWebUrl}/randevu/{token}`; API'ye token **`X-Appointment-Token` başlığıyla** gider (URL/log'a girmez); geçersiz → 404
+        `{PublicWebUrl}/randevu#t={token}` (3.8; eski `/randevu/{token}` de çalışır); API'ye token **`X-Appointment-Token` başlığıyla** gider (URL/log'a girmez); geçersiz → 404
         `booking.linkInvalid`. Hasta görüntüler, aynı tedavi için slot alır, taşır, iptal eder; değişiklik süresi geçtiyse
         `booking.changeDeadlinePassed`, Pending/Confirmed dışı `booking.notChangeable`. Hastaya dönen özet: şikâyet, not, ünite yok.
         **E-postalar** (`Emails/BookingEmails`): kod (konu satırında kod **yok**: "Randevu doğrulama kodunuz"; kod yalnızca gövdede),
@@ -397,7 +398,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         çok kod (+bekleme), e-posta gönderilemedi, seçilen saat bu arada doldu / artık pencere dışında (3. adıma döner, saatler yenilenir,
         bilgiler ve kod korunur), hasta başına randevu sınırı (klinik telefonuyla), yeni KVKK sürümü (onaylar sıfırlanır, yeni metin yüklenir),
         istek limiti, bağlantı hatası. **Sonuç:** onaylı / "talebiniz alındı" (otomatik onay kapalıysa), özet, "Randevumu yönet".
-        **Yönetim** `/randevu/{token}`: token `sessionStorage`'a alınır ve adres çubuğundan **silinir** (`/randevu`'ya replace; geçmiş/paylaşım/
+        **Yönetim** `/randevu#t={token}` (eski `/randevu/{token}` de): token `sessionStorage`'a alınır ve adres çubuğundan **silinir** (`/randevu`'ya replace; geçmiş/paylaşım/
         Referer'a girmez, `referrer=no-referrer`); dil `?lang` yoksa randevunun dili. Durum rozeti, son değişiklik zamanı, saat değiştir
         (mevcut/diğer hekim/fark etmez + aynı gün şeridi) ve iptal (isteğe bağlı gerekçe); süre geçtiyse kilit + klinik telefonu, geçersiz
         bağlantıda açıklama. Yayında olmayan sayfanın önizlemesinde akış 404 verir (yayında olmayan klinik online randevu almaz).
@@ -463,7 +464,28 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         **Bilinen sınırlar:** yasak ifade denetimi kelime listesine dayanır; bağlamı anlamaz (ör. "ücretsiz otopark" da uyarı verir — engellemediği
         için kabul edilebilir). Yayındaki sayfada "Kaydet" hemen yayına girer (3.1 kuralı); taslak/Uygula adımı bu yüzden ayrı tutuldu.
         Testler: `ContentCheckerTests`, `ContentAssistantTests` + entegrasyon `ContentDraftTests`; E2E `content.e2e.js`.
-  - [ ] 3.8 E2E ve dokümanlar
+  - [x] 3.8 demo, uçtan uca hasta yolculuğu, erişilebilirlik, güvenlik, vitrin README.
+        **Demo verisi:** `dotnet run --project backend/src/PlanMi.Api -- seed-demo` (`Infrastructure/Demo/DemoSeeder` + `DemoContent`).
+        **Yalnızca Development** (başka ortamda hiçbir şeye dokunmadan çıkış kodu 1; seeder da ayrıca reddeder). Slug `demo`, "Papatya Diş
+        Kliniği"; tekrar çalıştırınca yalnızca bu klinik (tüm tablolar, depodaki dosyalar) silinip yeniden kurulur (`ResetCoveredTypes`; modele
+        tablo eklenince test düşer). İçerik: 3 hekim (biri Salı/Perşembe/Cumartesi), 2 ünite, mesai + mola, gelecek hafta bir hekim izni,
+        14 gün acil blok, bugün −21…+21 gün ~430 randevu (geçmiş: geldi/gelmedi/iptal; gelecek: onaylı/bekleyen/iptal; kaynak online/telefon/
+        personel; şikâyet yalnızca açık rızayla), çok seanslı kanal serisi, yayında TR/EN sayfa + SSS + görseller ("temsili görsel"), demo
+        hesapları (yönetici/hekim/sekreter, şifre `Demo-Sifre-2026`). Randevular servisler yerine doğrudan yazılır (geçmiş tarih) ama aynı
+        kurallar testle denetlenir (`DemoSeedTests`: çakışma, mesai/mola/izin, hekim–tedavi, yasak ifade). Metinlerde "kurgusal" notu.
+        **Hasta yolculuğu E2E:** `booking.e2e.js` tanıtım sayfası → randevu → e-posta kodu → yönet → taşı → iptal; mobil TR/EN dahil;
+        sonunda yönetici takviminde iptal ("İptalleri göster") ve geçmişi ("Hasta / sistem") denetlenir.
+        **Erişilebilirlik:** `a11y.e2e.js` (axe-core, WCAG 2.2 AA; ciddi/kritik bulgu testi düşürür) + klavye testi. Düzeltmeler: "İçeriğe geç"
+        bağlantısı (`components/SkipLink`), adım geçişinde odak yeni adım başlığına, kod adımında odak kod alanına, gün düğmelerinde görünür
+        metinle çelişen `aria-label` yerine `.sr-only`, kaydırılabilir KVKK metni klavyeyle odaklanabilir, bugün satırında kontrast.
+        **Güvenlik gözden geçirmesi (onaylı kapsam):** web CSP + güvenlik başlıkları build'de `staticwebapp.config.json`'a yazılır
+        (`frontend/security-headers.ts`; ek görsel kökeni `VITE_CSP_IMG_SOURCES`); API güvenlik başlıkları + `/api` varsayılan `no-store` +
+        `Server` başlığı yok + Development dışında HSTS (`SecurityHeadersMiddleware`); model doğrulama hatası yalnızca alan adı +
+        `validation.invalid` döner (iç tip adı/konum sızmaz); e-posta hatalarında yalnızca hata türü loglanır (`SafeLog`), ilk süper admin
+        logunda e-posta yok; yönetim bağlantısı `#t=` parçasıyla (barındırma/ara sunucu loglarına girmez). Rate limit: tüm herkese açık uçlar
+        limitli; oturumlu personel uçlarında ayrı limit yok (bilinçli). Bilinen sınır: beklenmeyen hatalarda istisna ayrıntısı sunucu loguna
+        yazılır (hata ayıklama için; kullanıcıya gitmez).
+        **Vitrin README:** tanıtım, özellikler, `docs/screenshots/` (demo kliniğinden), Mermaid mimari şema, uygunluk özeti, demo komutları.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] Refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst

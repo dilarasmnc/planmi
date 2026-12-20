@@ -2,8 +2,113 @@
 
 **Diş poliklinikleri için online randevu ve klinik tanıtım platformu.** Bir Devora Yazılım Ltd. Şti. ürünüdür.
 
-> Durum: **Faz 1, 1. aşama tamamlandı** (altyapı, kimlik doğrulama, roller, süper admin, audit log).
-> Sıradaki aşama: randevu motoru. Kilometre taşları için [CLAUDE.md](CLAUDE.md) dosyasına bakın.
+Hasta, kliniğin tanıtım sayfasından birkaç adımda randevu alır, e-postasına gelen kodla doğrular ve randevusunu e-postadaki
+güvenli bağlantıdan yönetir. Klinik ise takvimini, hekimlerini, ünitelerini, KVKK metinlerini ve tanıtım sayfasını tek panelden
+yönetir. Tüm ekranlar Türkçe ve İngilizcedir; sağlık tanıtım mevzuatı ve KVKK baştan tasarıma dahil edilmiştir.
+
+> **Durum:** Faz 1'in 1–3. aşamaları tamamlandı (altyapı, randevu motoru, tanıtım sayfası, AI asistanları, hasta randevu akışı).
+> Sıradaki: 4. aşama (bildirimler, memnuniyet anketi, KVKK saklama işleri, Azure deploy). Ayrıntılar: [CLAUDE.md](CLAUDE.md).
+
+## Öne çıkan özellikler
+
+- **Online randevu (mobil öncelikli):** tedavi → hekim veya "fark etmez" → gün/saat → bilgiler + KVKK onayı → e-posta kodu.
+  Hasta yalnızca gerçekten boş saatleri görür; hesap açmaz, randevusunu süreli ve tek amaçlı bir bağlantıyla taşır veya iptal eder.
+- **Çift randevu yok:** aynı hekim veya üniteye örtüşen randevu hiçbir yoldan kaydedilemez (kilitli işlem, eşzamanlılık testli).
+- **Klinik paneli:** sürükle-bırak takvim (hekim/ünite sütunları, mola/izin/tatil gölgeleri), çok seanslı tedavi serileri, acil blokları,
+  mesai dışı kayıt için açık onay, çalışma planı, raporlar (iptal/gelmeme oranı, hekim ve ünite doluluğu).
+- **Tanıtım sayfası:** `/klinik/{slug}` — hakkımızda, tedaviler, hekimler, galeri, SSS, çalışma saatleri, isteğe bağlı harita
+  (tıklanınca yüklenir), her yerde "Randevu Al"; SEO etiketleri ve JSON-LD.
+- **AI asistanları (Groq, yedek Gemini):** hastanın şikâyetine göre randevu türü önerisi (tanı koymaz, yalnızca kliniğin listesinden
+  seçer, acil belirti kontrolü AI'dan bağımsızdır) ve kliniğe sağlık tanıtım kurallarına uygun içerik taslakları (onaysız yayına girmez,
+  yasak ifadelere canlı uyarı).
+- **Roller ve izolasyon:** yönetici, hekim, sekreter; süper admin klinik paneline varsayılan salt okunur girer, her erişimi audit'e yazılır.
+  Hiçbir klinik başka bir kliniğin verisini göremez.
+- **Erişilebilirlik ve güvenlik:** hasta sayfaları axe-core (WCAG 2.2 AA) ve klavye testinden geçer; CSP ve güvenlik başlıkları,
+  herkese açık uçlarda rate limit, hata yanıtlarında ve loglarda iç bilgi/kişisel veri yok.
+
+## Ekran görüntüleri
+
+Demo kliniğinden (`seed-demo`, aşağıya bakın). Tüm kişi ve klinik bilgileri kurgusaldır.
+
+| Tanıtım sayfası (masaüstü) | Takvim (klinik paneli) |
+|---|---|
+| ![Tanıtım sayfası](docs/screenshots/tanitim-masaustu.png) | ![Takvim](docs/screenshots/panel-takvim.png) |
+| **Raporlar** | **AI içerik asistanı (taslak, onaysız yayına girmez)** |
+| ![Raporlar](docs/screenshots/panel-raporlar.png) | ![İçerik asistanı](docs/screenshots/panel-icerik-asistani.png) |
+
+| Tanıtım sayfası (mobil, EN) | Randevu: tedavi ve şikâyet | Randevu: gün ve saat | Randevu: bilgiler ve onay |
+|---|---|---|---|
+| ![Mobil tanıtım](docs/screenshots/tanitim-mobil-en.png) | ![Adım 1](docs/screenshots/randevu-1-tedavi-mobil.png) | ![Adım 3](docs/screenshots/randevu-3-saat-mobil.png) | ![Adım 4](docs/screenshots/randevu-4-bilgiler-mobil.png) |
+
+## Mimari şema
+
+```mermaid
+flowchart LR
+  subgraph Ziyaretci["Hasta / ziyaretçi"]
+    P["Tanıtım sayfası + online randevu<br/>(React, ayrı tembel paket)"]
+  end
+  subgraph Personel["Klinik personeli / süper admin"]
+    D["Panel<br/>(React + TanStack Query)"]
+  end
+  SWA["Azure Static Web Apps<br/>(statik dosyalar + CSP)"]
+  API["ASP.NET Core API (.NET 10)<br/>JWT + roller · rate limit · tenant filtresi"]
+  DB[("SQL Server / Azure SQL<br/>EF Core")]
+  BLOB[("Azure Blob<br/>logo, kapak, galeri")]
+  FN["Azure Functions (Timer)<br/>PlanMi.Jobs: hatırlatma, KVKK işleri"]
+  MAIL["E-posta<br/>SMTP (MailKit) / Brevo"]
+  AI["AI: Groq → yedek Gemini<br/>(kişisel veri gönderilmez)"]
+
+  P --> SWA
+  D --> SWA
+  P -- "/api/v1/public (anonim)" --> API
+  D -- "/api/v1 (Bearer JWT)" --> API
+  API --> DB
+  API --> BLOB
+  API --> MAIL
+  API --> AI
+  FN --> DB
+  FN --> MAIL
+```
+
+**Teknolojiler:** React 19 + Vite + TypeScript, react-router, react-i18next, TanStack Query, Leaflet · ASP.NET Core Web API (.NET 10 LTS),
+EF Core, SQL Server · Azure Static Web Apps, App Service, Functions, Blob · MailKit (SMTP) + Brevo · Groq / Gemini ·
+xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub Actions.
+
+## KVKK ve sağlık tanıtım mevzuatına uygunluk (özet)
+
+| Konu | Karar |
+|---|---|
+| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen memnuniyet anketi (4. aşama). |
+| Fiyat | Herkese açık hiçbir yerde gösterilmez; fiyat yalnızca iç kullanım içindir. |
+| Galeri | Yalnızca klinik/ekip/ortam görselleri; tedavi öncesi-sonrası ve hasta görseli yasak, panelde kalıcı uyarı. |
+| AI içerik | Abartı, garanti, fiyat/indirim, teşekkür/memnuniyet ifadeleri yasak; taslak yönetici onayı olmadan yayına girmez, yasak ifadelere uyarı. |
+| Hastadan alınan veri | Yalnızca ad, telefon, e-posta. Hasta hesabı yok; e-posta kodla doğrulanır. |
+| Onaylar | Aydınlatma (zorunlu), açık rıza (isteğe bağlı; şikâyet/sağlık verisi için) ve yurt dışı AI aktarımı (ayrı, varsayılan kapalı) **ayrı ayrı**, metin sürümüyle ve zaman damgalı kaydedilir. |
+| AI'a giden veri | Ad/telefon/e-posta asla gitmez; şikâyet metni yalnızca AI onayıyla ve kişisel veri temizlenerek gider. Acil belirti kontrolü AI'dan bağımsızdır. |
+| Görünürlük | Randevu notları ve şikâyetler yalnızca o kliniğin personeline görünür; herkese açık yanıtlarda iç alan yoktur (testli). |
+| Saklama | Klinik bazında saklama süreleri; şikâyet metinleri süre sonunda silinir, hasta talebiyle anonimleştirme (4. aşama işleri). |
+| Üçüncü taraflar | Fontlar yerelden sunulur; harita yalnızca ziyaretçi isteyince yüklenir. |
+| Hukukçu teyidi | KVKK şablonları, saklama süreleri ve yurt dışı aktarım **canlıya geçiş öncesi** hukukçuya onaylatılacak (CLAUDE.md → Yapılacaklar). |
+
+## Demoyu çalıştırma
+
+```bash
+cp .env.example .env
+docker compose up -d sqlserver mailpit
+dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini kurar (yalnızca Development)
+dotnet run --project backend/src/PlanMi.Api                # API: http://localhost:5080
+cd frontend && npm ci && npm run dev                       # web: http://localhost:5173
+```
+
+- **Tanıtım sayfası:** http://localhost:5173/klinik/demo · **Panel:** http://localhost:5173/login · **E-postalar (kodlar):** Mailpit http://localhost:8025
+- **Hesaplar** (şifre hepsinde `Demo-Sifre-2026`): yönetici `yonetici@demo.planmi.local`, hekim `hekim@demo.planmi.local`,
+  sekreter `sekreter@demo.planmi.local`.
+- **İçerik:** "Papatya Diş Kliniği" — 3 hekim, 2 ünite, çalışma saatleri ve molalar, bir hekim izni, acil blokları, geçmiş ve gelecek
+  üçer haftalık ~430 randevu (farklı durumlarda), çok seanslı kanal tedavisi serisi, TR/EN yayında tanıtım sayfası ve SSS.
+- Komut **yalnızca Development ortamında** çalışır; başka ortamda hiçbir şeye dokunmadan hata verir. Tekrar çalıştırınca yalnızca
+  demo kliniği silinip yeniden kurulur (diğer klinikler etkilenmez). AI Development'ta sahte sağlayıcıdır.
+
+Teknik kurulum ayrıntıları aşağıdadır.
 
 ---
 
@@ -28,7 +133,7 @@
 | Zamanlanmış işler | `PlanMi.Jobs` kütüphanesi + Azure Functions (Timer) | Azure Functions *(4. aşama)* |
 | Dosyalar | `IFileStorage` | Azure Blob Storage |
 | E-posta | `INotificationSender` → SMTP (MailKit) | Brevo ücretsiz katman |
-| Yapay zekâ | `IAiProvider` → Groq, yedek olarak Gemini | *(3. aşama)* |
+| Yapay zekâ | `IAiProvider` → Groq, yedek olarak Gemini | Groq + Gemini API |
 
 ```
 backend/
@@ -131,6 +236,7 @@ Gerçek servisi denemek için:
 > Canlıya geçmeden önce: sağlayıcıların veri saklama koşulları ve sağlık verisinin yurt dışına aktarımı için hukukçu teyidi (CLAUDE.md → Yapılacaklar).
 
 ### Deneme senaryosu
+Hazır verilerle denemek için yukarıdaki [Demoyu çalıştırma](#demoyu-çalıştırma) adımları yeterlidir. Sıfırdan bir klinik kurmak için:
 1. `admin@planmi.local` ile giriş yapın, ardından **Klinikler → Yeni klinik** ile bir klinik oluşturun.
 2. Mailpit'te (http://localhost:8025) yöneticiye giden davet e-postasını açın, bağlantıdan şifre belirleyin.
 3. Klinik yöneticisi olarak giriş yapın ve **Personel** sayfasından hekim ya da sekreter ekleyin.
@@ -173,6 +279,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `VITE_MAP_TILE_URL` | Klinik sayfası harita karoları (`https://…/{z}/{x}/{y}.png`). Boşsa harita sunulmaz, yalnızca "Yol tarifi al" görünür. OSM'nin kendi sunucusu yalnızca geliştirme içindir |
 | `VITE_MAP_TILE_ATTRIBUTION` | Karo sağlayıcısının istediği atıf metni (haritanın köşesinde görünür) |
 | `VITE_MAP_PROVIDER_NAME` | Ziyaretçiye "üçüncü taraf hizmet" notunda gösterilen sağlayıcı adı |
+| `VITE_CSP_IMG_SOURCES` | İçerik Güvenlik Politikası'na eklenecek ek görsel kökenleri, boşlukla ayrılmış (ör. Azure Blob `https://hesap.blob.core.windows.net`). API ve karo sunucusu kökenleri otomatik eklenir; görseller başka kökenden geliyorsa tarayıcı engeller |
 
 > `.env` dosyası `.gitignore` içindedir ve **asla commit edilmez**. Canlı ortamda bu değerler platformun ayar ekranından girilir.
 
@@ -232,6 +339,10 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     AI'a yalnızca klinik/hekim bilgisi (hasta adı/telefon/e-postası, klinik telefonu/e-postası/açık adresi yok; not temizlenir),
     yasak ifade uyarısı AI çıktısında ve elle yazılan metinde (kaydı engellemez), SSS, kesinti/bozuk çıktıda kayıt yok,
     sekreter taslak üretemez, klinikler arası hedef/taslak 404, audit'te metin yok
+  - Demo verisi (`DemoSeedTests`): yalnızca Development'ta çalışması, tekrar çalıştırınca yalnızca demo kliniğinin sıfırlanması,
+    üretilen randevularda çakışma/mesai/izin ihlali olmaması, durum çeşitliliği, seri, yayındaki sayfa, demo metinlerinde yasak ifade olmaması,
+    sıfırlamanın modeldeki tüm tabloları kapsaması
+  - Güvenlik (`SecurityTests`): API yanıtlarında güvenlik başlıkları ve `no-store`, `Server` başlığı yok; bozuk JSON hatasında iç tip adı/konum yok
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -245,8 +356,9 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `page.e2e.js` | Tanıtım sayfası düzenleyicisi: yayın engelleri, metinler ve SEO sayacı, logo/kapak, bölüm sırası/gizleme, galeri (hasta görseli uyarısı, açıklama, sıra), SSS, sosyal medya doğrulaması, ayarlardan telefon/adres girip yayınlama, sekreterin erişememesi, mobil EN. |
 | `public.e2e.js` | Herkese açık klinik sayfası: taslakta ziyaretçiye 404, düzenleyicideki bölüm menüsü ve "Önizle / Sayfayı görüntüle" (yeni sekme, taslakta önizleme bandı + noindex), yayındaki içerik (fiyat yok, gizli hekim/pasif SSS yok, bölüm sırası, bugün vurgulu çalışma saatleri, "Ara" ve "Randevu Al" (üstte, mobilde altta sabit, her tedavi kartında; online randevu akışına gider, tedavi kartında `?tedavi=` ile)), harita gizliliği (açılışta karo isteği/Leaflet yok, "Haritayı göster" ile yüklenir, üçüncü taraf notu, karolar test içinde yerel görselle yanıtlanır), "Yol tarifi al" (masaüstü OSM, iPhone Apple Haritalar), SEO etiketleri ve JSON-LD (puan/yorum yok), galeri büyütme (ok tuşları, Esc), TR/EN (`?lang=en`, boş EN → TR), mobilde taşma yok, gizlenen bölüm ve yayından kaldırma hemen yansır. |
 | `consent.e2e.js` | KVKK metinleri: panelde şablondan v1 (klinik bilgileri dolu), kalıcı hukukçu uyarısı, bilinmeyen alan hatası, v2 yayınlama (onay penceresi), sürüm geçmişi ve eski sürümün değişmeden görüntülenmesi, sekreterin salt okuması, randevu formunda "Aydınlatma metnini göster" (yürürlükteki sürüm), tanıtım sayfası alt bilgisindeki bağlantılar, herkese açık KVKK sayfası (sürüm/tarih, noindex, `#acik-riza`, TR/EN ve dil düğmesi, 404), mobilde taşma yok. |
-| `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç → yönetim bağlantısı (saat değiştirme, iptal, yenileme). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
+| `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç → yönetim bağlantısı (saat değiştirme, iptal, yenileme). **Panel tarafı:** hastanın taşıdığı ve iptal ettiği randevu yöneticinin takviminde görünür (iptal "İptalleri göster" ile, gerekçe ve "Hasta / sistem" geçmişiyle). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
 | `content.e2e.js` | AI içerik asistanı (sahte sağlayıcı): elle yazılan yasak ifadeye uyarı (kayıt engellenmez), Hakkımızda taslağı (klinik bilgilerinden; nottaki telefon temizlenir), taslağın forma/sayfaya kendiliğinden girmemesi, düzenle → "Uygula" (forma) → "Kaydet" (sayfaya), AI taslağındaki yasak ifadeye uyarı ve "Vazgeç", EN SEO açıklaması, SSS (soru + cevap), tedavi açıklaması (EN), hekim özgeçmişi, herkese açık sayfada yalnızca kaydedilen metin, mobil EN. |
+| `a11y.e2e.js` | Hasta tarafı erişilebilirlik: axe-core (WCAG 2.0/2.1/2.2 A–AA) tanıtım sayfası, galeri, KVKK sayfası, randevu adımları ve hata durumları, kod adımı, sonuç, yönetim (taşıma/iptal), geçersiz bağlantı ve 404'te masaüstü TR + mobil EN; ciddi/kritik bulgu testi düşürür (`A11Y_REPORT=1` yalnızca raporlar). Klavye: ilk Tab'da "İçeriğe geç", randevunun yalnızca klavyeyle alınması, her odak durağında görünür odak, adım geçişlerinde odağın yeni başlığa taşınması. axe sayfanın CSP'sini kapatmadan yüklenir. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
@@ -254,7 +366,7 @@ Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açı
 
 ```powershell
 # API'yi giriş limiti yükseltilmiş olarak başlatın (testler aynı IP'den çok sayıda giriş yapar)
-$env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__AiPerHour = "1000"; $env:RateLimits__AiContentPerHour = "1000"
+$env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__OtpPerHour = "1000"; $env:RateLimits__BookingPerHour = "1000"; $env:RateLimits__AiPerHour = "1000"; $env:RateLimits__AiContentPerHour = "1000"
 dotnet run --project backend/src/PlanMi.Api        # Development'ta AI sahte sağlayıcıdır
 cd frontend; npm run dev                     # ayrı terminalde
 cd e2e; npm ci; npx playwright install chromium
@@ -366,7 +478,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 - **Audit log:** Süper adminin tüm değiştirici işlemleri ve klinik paneline her erişimi; ayrıca giriş, şifre değişikliği ve personel değişiklikleri.
 - **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
 - **CORS:** Yalnızca `Cors__AllowedOrigins` içindeki adreslere açıktır.
-- **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek; e-posta kodu IP başına saatte 10, online randevu işlemleri saatte 20.
+- **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek (oturum yenileme 120); herkese açık sayfa/randevu okuma uçları dakikada 60; e-posta kodu IP başına saatte 10, online randevu oluşturma/iptal/taşıma saatte 20; dış AI çağrısı IP başına saatte 20, içerik asistanı klinik başına saatte 30. Oturum açmış personel uçlarında ayrı limit yoktur (kimlik doğrulama gerekir).
 - **KVKK metinleri:** Aydınlatma ve açık rıza metinleri klinik başına sürümlüdür (`ConsentTexts`); yayınlanan sürüm değiştirilemez,
   hastanın onayladığı sürüm `ConsentRecords`'a onay türü başına ayrı satırla yazılır. Devora şablonu (`2026.2`) **hukukçu teyidi bekliyor**.
   Herkese açık: `GET /api/v1/public/clinics/{slug}/consent-texts`, sayfa `/klinik/{slug}/kvkk`; panel: `/panel/kvkk`
@@ -374,8 +486,17 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 - **Online randevu API'si** (anonim, `Cache-Control: no-store`):
   `GET /api/v1/public/clinics/{slug}/booking/options`, `GET …/booking/slots?treatmentTypeId&dentistId&from&days` (≤14 gün),
   `POST …/booking/verification-codes` (202; 6 haneli kod e-postayla), `POST …/booking/appointments` (201; kod + KVKK onayları).
-  Yönetim bağlantısı (`/randevu/{token}`): token URL'de değil **`X-Appointment-Token` başlığında** gönderilir (sunucu loglarına girmez):
+  Yönetim bağlantısı (`/randevu#t={token}`; `#` sonrası tarayıcıdan sunucuya hiç gitmez, eski `/randevu/{token}` biçimi de çalışır):
+  token API'ye URL'de değil **`X-Appointment-Token` başlığında** gönderilir (sunucu loglarına girmez):
   `GET /api/v1/public/appointments/manage`, `GET …/manage/slots`, `POST …/manage/cancel`, `POST …/manage/reschedule`.
   Kodlar ve bağlantı token'ları yalnızca hash'li saklanır; bağlantı randevu bitince geçersizleşir.
+- **Güvenlik başlıkları:** Web arayüzü `npm run build` sırasında `dist/staticwebapp.config.json`'a CSP (`script-src 'self'`,
+  `style-src 'self'`, görsel/bağlantı yalnızca API, karo sunucusu ve `VITE_CSP_IMG_SOURCES`), `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, COOP ve HSTS yazar (`frontend/security-headers.ts`; `vite preview` aynı başlıkları sunar).
+  API her yanıtta `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `default-src 'none'` CSP gönderir; `/api`
+  yanıtları varsayılan `no-store`, `Server` başlığı yok, Development dışında HSTS.
+- **Hata yanıtları ve loglar:** Bozuk istek gövdesinde yalnızca alan adı + `validation.invalid` döner (iç tip adı, ayrıştırıcı konumu yok).
+  E-posta gönderim hatalarında yalnızca hata türü loglanır (kütüphane mesajları alıcı adresini içerebilir); ilk süper admin logunda e-posta yok;
+  şikâyet metni, kod ve bağlantı token'ı hiçbir loga/audit'e yazılmaz.
 - **Fontlar:** Yerelden sunulur. Google Fonts kullanılmaz, böylece kullanıcı IP'si üçüncü tarafa gitmez.
 - **Veritabanı:** Tüm metin alanları NVARCHAR'dır (Türkçe karakter desteği).
