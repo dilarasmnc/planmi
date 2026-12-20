@@ -73,6 +73,15 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   check(!(await page.content()).match(/price|fiyat|₺/i), `${tag}: fiyat yok`)
   check(await page.locator('[data-testid=bk-assist-locked]').isVisible() && await page.locator('[data-testid=bk-ai-consent]').count() === 0
     && await page.locator('[data-testid=bk-assist-complaint]').count() === 0, `${tag}: açık rıza yokken şikâyet ve AI onayı kapalı`)
+  // Rıza istenmeden önce aydınlatma ve açık rıza metinleri 1. adımda okunabilir (kutudan ÖNCE)
+  check(await page.evaluate(() => {
+    const n = document.querySelector('[data-testid=bk-assist-read-notice]'), b = document.querySelector('[data-testid=bk-assist-explicit]')
+    return !!n && !!b && !!(n.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  }), `${tag}: 1. adımda aydınlatma metni bağlantısı rıza kutusundan önce`)
+  await page.locator('[data-testid=bk-assist-read-notice] summary').click()
+  await page.waitForSelector('[data-testid=bk-assist-read-notice] .legal-text')
+  check((await page.locator('[data-testid=bk-assist-read-notice] .legal-text').textContent()).length > 200, `${tag}: 1. adımda aydınlatma metni açılıyor`)
+  await page.locator('[data-testid=bk-assist-read-notice] summary').click()
   check(await noOverflow(page), `${tag}: yatay taşma yok (adım 1)`)
   await page.screenshot({ path: out(`${tag}-1-islem`), fullPage: !mobile })
   await page.locator('[data-testid=bk-treatment]', { hasText: tx(lang, 'Muayene', 'Examination') }).click()
@@ -200,6 +209,14 @@ async function aiScenarios(browser, c, { tag, lang, mobile }) {
   check(await page.locator('[data-testid=bk-suggestion]').count() === 0, `${tag}: AI onayı yokken öneri yok`)
   if (mobile) await page.locator('[data-testid=bk-emergency-alert]').scrollIntoViewIfNeeded()
   await shot('3-acil-onaysiz')
+
+  // 2b) Fırçalarken diş eti kanaması acil değil (onaylı); "ateşim yok" gibi olumsuzluk da tetiklemez
+  await open()
+  await page.check('[data-testid=bk-assist-explicit]')
+  await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Fırçalarken diş etim kanıyor, ateşim yok', 'My gums bleed when I brush, no fever'))
+  await page.click('[data-testid=bk-assist-submit]')
+  await page.waitForSelector('[data-testid=bk-ai-status]')
+  check(await page.locator('[data-testid=bk-emergency-alert]').count() === 0, `${tag}: fırçalarken kanama + "ateşim yok" acil uyarısı göstermiyor`)
 
   // 3) AI kesintisi (sunucu "Unavailable" döner): elle seçim + acil uyarısı korunur
   await open()

@@ -1004,6 +1004,7 @@
     "deadlineWarning_other": "Bu randevuya {{count}} saatten az kaldığı için online iptal veya değişiklik yapamayacaksınız. Gerekirse kliniği arayın.",
     "assistTitle": "Şikâyetinizi yazın",
     "assistIntro": "Yazarsanız acil olabilecek bir durum olup olmadığını kontrol ederiz; isterseniz size uygun randevu türünü de öneririz. Yazmak zorunda değilsiniz, tedaviyi aşağıdan doğrudan seçebilirsiniz.",
+    "assistReadFirst": "Onay vermeden önce metinleri okuyabilirsiniz:",
     "assistLocked": "Şikâyetinizi yazmak isterseniz açık rıza kutusunu işaretleyin. Rıza vermeseniz de tedaviyi aşağıdan seçerek randevu alabilirsiniz.",
     "aiConsent": "Şikâyetimin, uygun randevu türünü önermek amacıyla yurt dışındaki bir yapay zekâ hizmetine gönderilmesine onay veriyorum.",
     "aiConsentHint": "İşaretlemezseniz şikâyetiniz hiçbir dış servise gönderilmez. Gönderilirse telefon, e-posta, tarih gibi kişisel bilgiler önce metinden çıkarılır.",

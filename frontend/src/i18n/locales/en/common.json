@@ -1004,6 +1004,7 @@
     "deadlineWarning_other": "Because this appointment is less than {{count}} hours away, you won't be able to cancel or change it online. If needed, call the clinic.",
     "assistTitle": "Describe your complaint",
     "assistIntro": "If you describe it, we check for signs that may be urgent and, if you wish, suggest a suitable appointment type. This is optional — you can pick a treatment directly below.",
+    "assistReadFirst": "You can read these texts before giving consent:",
     "assistLocked": "To describe your complaint, tick the explicit consent box. Without consent you can still book by choosing a treatment below.",
     "aiConsent": "I consent to my complaint being sent to an artificial intelligence service abroad to suggest a suitable appointment type.",
     "aiConsentHint": "If you leave this unticked, your complaint is not sent to any external service. If sent, personal details such as phone numbers, emails and dates are removed first.",

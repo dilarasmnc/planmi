@@ -132,6 +132,8 @@
 .bk-assist legend { font-weight: 700; padding: 0 .35rem; }
 .bk-assist > .hint:first-of-type { margin-top: 0; }
 .bk-assist .bk-primary { margin-top: .75rem; }
+.bk-assist-texts { margin: 0 0 .6rem; }
+.bk-assist-texts > .hint { margin: 0 0 .25rem; }
 .bk-indent { display: block; margin: 0 0 .35rem 2.1rem; }
 .bk-disclaimer { margin: .6rem 0 0; padding: .55rem .75rem; border-left: 4px solid var(--pm-primary); background: #F3F0FF;
   border-radius: 0 8px 8px 0; font-size: .9rem; color: var(--pm-text); }

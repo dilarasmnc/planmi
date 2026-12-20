@@ -24,12 +24,17 @@ export function ComplaintAssist({ slug, s, onChange, onCheck, checking, error, c
       <legend>{t('booking.assistTitle')} <span className="bk-opt">{t('booking.optional')}</span></legend>
       <p className="hint">{t('booking.assistIntro')}</p>
       {consentChanged && <p className="alert alert-warning" role="alert" data-testid="bk-assist-consent-changed">{t('booking.err.consentChanged')}</p>}
+      {/* Rıza istenmeden ÖNCE iki metin de okunabilir: hasta neye rıza verdiğini görmeden rıza vermez (onaylı). */}
+      <div className="bk-assist-texts" data-testid="bk-assist-texts">
+        <p className="hint">{t('booking.assistReadFirst')}</p>
+        <ConsentText slug={slug} kind="InformationNotice" label={t('booking.readNotice')} testId="bk-assist-read-notice" changed={consentChanged} />
+        <ConsentText slug={slug} kind="ExplicitConsent" label={t('booking.readConsent')} testId="bk-assist-read-consent" changed={consentChanged} />
+      </div>
       <label className="bk-check">
         <input type="checkbox" checked={s.explicit} data-testid="bk-assist-explicit"
           onChange={(e) => onChange({ ...s, explicit: e.target.checked, aiConsent: e.target.checked && s.aiConsent })} />
         <span>{t('booking.explicitConsent')} <span className="bk-opt">{t('booking.optional')}</span></span>
       </label>
-      <ConsentText slug={slug} kind="ExplicitConsent" label={t('booking.readConsent')} testId="bk-assist-read-consent" changed={consentChanged} />
       {!s.explicit ? (
         <p className="hint bk-locked" data-testid="bk-assist-locked">{t('booking.assistLocked')}</p>
       ) : (

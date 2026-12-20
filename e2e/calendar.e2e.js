@@ -11,7 +11,8 @@ async function checkReportFormat(page, lang, mobile) {
   const texts = await page.locator('.stat-value, .meter-value, .hbar-value .hint').allTextContents()
   const percents = texts.map((x) => x.replace(/^\s*·\s*/, '').trim()).filter((x) => x.includes('%'))
   const ok = lang === 'en' ? /^\d[\d.,]*%$/ : /^%\d[\d.,]*$/
-  check(percents.length >= 5 && percents.every((x) => ok.test(x)), `${lang.toUpperCase()} yüzde biçimi (${percents.length} değer): ${percents.join(' ')}`)
+  // Doluluk yüzdeleri haftanın gününe bağlıdır (pazar günü klinik kapalı → ünite doluluğu "—"); iptal ve gelmeme oranı her zaman var.
+  check(percents.length >= 4 && percents.every((x) => ok.test(x)), `${lang.toUpperCase()} yüzde biçimi (${percents.length} değer): ${percents.join(' ')}`)
   if (!mobile) return
   await page.click('.report-page button[aria-pressed]')
   await page.waitForSelector('[data-testid=daily-table]')

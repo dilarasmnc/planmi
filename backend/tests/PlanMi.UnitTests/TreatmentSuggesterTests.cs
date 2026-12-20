@@ -34,7 +34,7 @@ public class TreatmentSuggesterTests
     public async Task Without_ai_consent_provider_is_never_called()
     {
         var ai = new Scripted(_ => throw new Exception("must not be called"));
-        var r = await Sut(ai).SuggestAsync("Diş etim kanıyor", List, aiTransfer: false, default);
+        var r = await Sut(ai).SuggestAsync("Diş etim durmadan kanıyor", List, aiTransfer: false, default);
         Assert.Empty(ai.Calls);
         Assert.Equal(new TreatmentSuggestionResult(true, AiSuggestionStatus.NotRequested, null), r);
     }

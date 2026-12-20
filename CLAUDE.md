@@ -272,7 +272,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] 2. aşama: randevu motoru (tamamlandı — onaylı)
   - [x] 2.1 klinik kaynakları (hekim, tedavi, ünite, çalışma planı, izin, acil blok, ayarlar)
   - [x] 2.2 slot motoru (`Application/Scheduling/SlotEngine`, saf fonksiyon, yarı açık UTC aralıklar)
-  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 185 birim + 94 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.6 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
+  - [x] 2.3 randevu oluşturma/taşıma, çakışma kontrolü, durumlar, notlar, müsaitlik API'si (API; panel ekranı 2.4). Testler: 218 birim + 94 entegrasyon (2.4a, ayar ekranları, sıralama, özet, raporlar, 3.1–3.6 dahil) + 22 frontend Vitest (biçimlendiriciler, bağlantılar, KVKK metin ayrıştırıcı, klinik saat dilimi, iptal süresi).
   - [x] 2.4 çok seanslı seri, takvim UI (sürükle-bırak), raporlar
     - [x] 2.4a çok seanslı seri (API)
     - [x] 2.4b takvim ekranı (`/panel/calendar`): günlük (sütun = hekim veya ünite) ve haftalık (seçili kaynak);
@@ -410,8 +410,14 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         (`consent.complaintRequiresConsent`), şikâyet ≤2000, metin sürümü güncel değilse 409 `consent.textChanged`. Yanıt yalnızca
         `{emergency, aiStatus (NotRequested|Suggested|NoMatch|Unavailable), suggestedTreatmentTypeId}`; metin geri dönmez, saklanmaz.
         **Acil belirti kontrolü AI'dan bağımsız (onaylı):** `Ai/EmergencyDetector` sunucuda TR/EN anahtar kelime (şişlik, kanama,
-        ateş, travma/darbe/kaza, diş kırıldı/çatladı/düştü, dayanılmaz/şiddetli ağrı, nefes/yutkunma/ağız açamama, apse/irin) arar;
-        Türkçe karakter ve ek farkları normalize edilir ("dolgum düştü", "my filling fell out" acil değildir). AI onayı yoksa,
+        ateş, travma/darbe/kaza, diş kırıldı/çatladı/düştü, dayanılmaz/şiddetli ağrı, nefes/yutkunma/ağız açamama, apse/irin) arar.
+        **Kelime listesi tek yerde ve okunur:** `Ai/EmergencyKeywords.cs` (diş hekimi gözden geçirmesi için; mantık detector'da).
+        Türkçe karakter ve ek farkları normalize edilir ("dolgum düştü", "my filling fell out" acil değildir).
+        **Kanama (onaylı):** tek başına acil değil; aynı cümlede "durmuyor/geçmiyor/sürekli/hâlâ", "çekimden/ameliyattan sonra" veya
+        "çok/fazla/aşırı" varsa acil. Fırçalarken/diş ipi kullanırken diş eti kanaması acil değil; yalnızca "durmuyor/geçmiyor" bunu aşar
+        ("fırçalarken çok kanıyor" yetmez). **Basit olumsuzluk (onaylı):** belirtinin hemen ardından (TR "ateşim yok", "ateşim de yok",
+        "şişlik ya da ateş yok") veya önünden (EN "no fever", "not swollen", "don't have a fever", "no fever or swelling") gelen olumsuzluk
+        yalnızca o belirtiyi düşürür ("ateşim yok ama yüzüm şişti" acil; "şişti ve ağrı yok" da acil). Diğer belirsiz durumlarda temkinli. AI onayı yoksa,
         AI hata verirse veya kota dolduysa da çalışır; AI'ın `emergency=true`'su yalnızca ek uyarıdır (tek güvence değil).
         Randevu oluşturma yanıtı da `emergencySigns` döner (sonuç ekranında uyarı). Arayüzde acil uyarısı + "Kliniği ara" (tel:).
         **AI çıktısı doğrulanır (`Ai/TreatmentSuggester`):** tedaviler AI'a `T1..Tn` anahtarlarıyla gider (kimlik/fiyat yok); yanıt tek
@@ -427,7 +433,9 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         tıklanırsa kontrol otomatik yapılır; acilse adımda kalınır (tekrar tıklayınca devam). Randevu isteğinde `aiTransfer` yalnızca
         öneri gerçekten istendiyse true; 4. adımda "Şikâyetiniz öneri için AI hizmetine gönderildi" notu.
         **Bilinen sınırlar:** 1. adımda hastanın adı henüz bilinmediği için şikâyete yazılan ad temizlenmez (telefon/e-posta/tarih/numara
-        temizlenir); anahtar kelime kontrolü bilinçli olarak tutucudur (ör. "fırçalarken kanıyor", "ateşim yok" de uyarı gösterir).
+        temizlenir) — kabul edildi (onaylı). Anahtar kelime kontrolü belirsiz durumlarda tutucudur (ör. "diş etim çok kanıyor" acil sayılır).
+        **Şikâyet paneli 1. adımda (onaylı)**; açık rıza orada istendiği için aydınlatma ve açık rıza metinleri rıza kutusundan **önce**
+        okunabilir (`bk-assist-read-notice/consent`).
         Testler: `EmergencyDetectorTests`, `TreatmentSuggesterTests`, `AiProviderTests` (HTTP sözleşmesi, yedek, doğrulayıcı) + entegrasyon
         (rıza, AI'a gitmeme, temizlenmiş metin, yönlendirme girişimi, kesinti, `emergencySigns`); E2E `booking.e2e.js` AI senaryoları.
   - [ ] 3.7 AI içerik asistanı
@@ -444,6 +452,9 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi: **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
 - [ ] Hukukçu teyidi: şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
+- [ ] **Gerçek AI testi (Dilara, 4. aşamada Azure deploy'u sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
+      asistanı (3.7); adımlar README → "Gerçek Groq/Gemini testi". O zamana kadar geliştirme/CI sahte sağlayıcıyla.
+- [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
 - [ ] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** (kişisel veri) de anonimleştirme/saklama
       süresine dahil edilecek.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
