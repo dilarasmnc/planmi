@@ -4,7 +4,7 @@
 // yeni KVKK sürümü (onaylar sıfırlanır), süresi dolan kod ve hasta başına randevu sınırı (sunucu yanıtı taklit edilerek),
 // tedavi kartından gelince tedavi önceden seçili, açık rıza olmadan şikâyet alanı kapalı.
 const { chromium, devices } = require('playwright')
-const { WEB, MAILPIT, check, shot, call, createClinicViaApi, watchErrors, run } = require('./lib')
+const { WEB, MAILPIT, check, shot, call, createClinicViaApi, login, watchErrors, run } = require('./lib')
 
 const out = (n) => shot('booking', n)
 const L = (tr, en = null) => ({ tr, en })
@@ -58,6 +58,9 @@ const tx = (lang, tr, en) => (lang === 'en' ? en : tr)
 const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 /** Tek bir tam akış: ekran görüntüleri `booking-{tag}-N-adim.png`. Dönüş: yönetim sayfasındaki sayfa. */
+/** Her senaryoda ayrı hasta adı: personel takviminde hangi randevunun hangi senaryodan geldiği bulunur. */
+const PATIENT = { 'mobil-tr': 'Ayşe Işık', 'mobil-en': 'Jane Smith', 'masaustu-tr': 'Zeynep Öztürk', 'masaustu-en': 'John Brown' }
+
 async function fullFlow(browser, c, { tag, lang, mobile }) {
   const ctx = await browser.newContext(mobile ? { ...devices['iPhone 13'], locale: 'en-US' } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: 'en-US' })
   const page = await ctx.newPage()
@@ -112,7 +115,7 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   check(await page.locator('[data-testid=bk-deadline-warning]').count() === 0, `${tag}: süre dışındaki saatte iptal süresi uyarısı yok`)
   await page.screenshot({ path: out(`${tag}-4-bilgiler`), fullPage: !mobile })
   const email = `hasta-${tag}-${Date.now()}@example.com`
-  await page.fill('#bk-name', lang === 'en' ? 'Jane Smith' : 'Ayşe Işık')
+  await page.fill('#bk-name', PATIENT[tag])
   await page.fill('#bk-phone', '0532 111 22 33')
   await page.fill('#bk-email', email)
   await page.check('[data-testid=bk-notice]')
@@ -270,6 +273,45 @@ async function emergencyBooking(browser, c) {
   await ctx.close()
 }
 
+async function panelSeesPatientChanges(browser, c, journeys) {
+  const from = new Date().toISOString().slice(0, 10)
+  const to = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10)
+  const all = await call(c.admin, 'GET', `/api/v1/clinic/appointments?from=${from}&to=${to}&includeCancelled=true`)
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })
+  const seen = watchErrors(page)
+  await login(page, c.email, c.password)
+  for (const j of journeys) {
+    const a = all.find((x) => x.patientName === j.name)
+    check(a && a.status === 'Cancelled' && a.source === 'Online', `${j.tag}: panel API'sinde hastanın iptal ettiği online randevu`)
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date(a.startUtc))
+    await page.goto(`${WEB}/panel/calendar?date=${day}`)
+    await page.waitForSelector('.cal-scroll')
+    await page.waitForLoadState('networkidle')
+    const block = page.locator(`[data-appointment-id="${a.id}"]`)
+    check(await block.count() === 0, `${j.tag}: iptal edilen randevu takvimin varsayılan görünümünde yok`)
+    await page.check('.cal-toggle input')
+    await block.waitFor()
+    check((await block.getAttribute('class')).includes('status-Cancelled') && (await block.getAttribute('title')).includes(j.name),
+      `${j.tag}: "İptalleri göster" ile iptal olarak görünüyor`)
+    await block.scrollIntoViewIfNeeded()
+    // Aynı saatteki diğer senaryoların randevuları blokla üst üste gelebilir; doğrudan bu bloğu açıyoruz.
+    await block.evaluate((b) => b.click())
+    await page.waitForSelector('.modal')
+    const modal = page.locator('.modal')
+    await modal.locator(`text=${j.lang === 'en' ? 'I am out of town' : 'Şehir dışındayım'}`).waitFor()
+    check(true, `${j.tag}: hastanın iptal gerekçesi detayda`)
+    await modal.locator('details summary').click()
+    const history = await modal.locator('details').textContent()
+    check(history.includes('Taşındı') && history.includes('→ İptal') && history.includes('Hasta / sistem'),
+      `${j.tag}: geçmişte hastanın taşıması ve iptali`)
+    if (j.tag === 'mobil-tr') await page.screenshot({ path: out('panel-iptal-yansidi') })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.modal', { state: 'detached' })
+  }
+  check(seen.errors.length === 0, 'panel: konsol hatası yok ' + JSON.stringify(seen.errors))
+  await page.close()
+}
+
 run('Hasta online randevu akışı', async () => {
   const c = await setup()
   const browser = await chromium.launch()
@@ -279,6 +321,7 @@ run('Hasta online randevu akışı', async () => {
     { tag: 'mobil-tr', lang: 'tr', mobile: true }, { tag: 'mobil-en', lang: 'en', mobile: true },
     { tag: 'masaustu-tr', lang: 'tr', mobile: false }, { tag: 'masaustu-en', lang: 'en', mobile: false },
   ]
+  const journeys = []
   for (const combo of combos) {
     const { ctx, page, email } = await fullFlow(browser, c, combo)
     const { tag, lang, mobile } = combo
@@ -295,7 +338,7 @@ run('Hasta online randevu akışı', async () => {
     check(await page.locator('[data-testid=mg-status]').textContent() === tx(lang, 'Onaylandı', 'Confirmed'), `${tag}: durum onaylı`)
     await page.screenshot({ path: out(`${tag}-7-yonetim`), fullPage: !mobile })
 
-    if (tag === 'mobil-tr' || tag === 'masaustu-en') {
+    if (tag !== 'masaustu-tr') {
       // Saat değiştir
       const before = await page.locator('[data-testid=mg-when]').textContent()
       await page.click('[data-testid=mg-reschedule]')
@@ -331,6 +374,7 @@ run('Hasta online randevu akışı', async () => {
       await page.reload()
       await page.waitForSelector('[data-testid=mg-card]')
       check(true, `${tag}: yenilemede yönetim sayfası açık kaldı`)
+      journeys.push({ tag, lang, name: PATIENT[tag] })
     }
     await ctx.close()
   }
@@ -451,6 +495,10 @@ run('Hasta online randevu akışı', async () => {
   await page.waitForSelector('[data-testid=mg-invalid]')
   check(true, 'geçersiz yönetim bağlantısı: açıklayıcı sayfa')
   await page.screenshot({ path: out('hata-7-gecersiz-baglanti') })
+
+  // Hasta yolculuğunun panel tarafı: hastanın taşıyıp iptal ettiği randevu personel takviminde iptal olarak görünür
+  // (varsayılan görünümde yok, "İptalleri göster" ile çıkar), geçmişinde hastanın taşıması ve iptali yazar.
+  await panelSeesPatientChanges(browser, c, journeys)
 
   // Personel takviminde online randevu ve şikâyet (yalnızca açık rızayla gönderilen) görünür
   const list = await call(c.admin, 'GET', `/api/v1/clinic/appointments?from=${new Date().toISOString().slice(0, 10)}&to=${new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10)}`)

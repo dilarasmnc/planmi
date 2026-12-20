@@ -237,7 +237,7 @@ export function CalendarPage() {
                     const h = Math.max(18, (endMin - start.minutes) * PX_PER_MIN - 2)
                     const draggable = canEdit(a)
                     return (
-                      <button key={a.id} type="button"
+                      <button key={a.id} type="button" data-appointment-id={a.id}
                         className={`appt status-${a.status}${a.isOutsideWorkingHours ? ' is-outside' : ''}${a.isEmergency ? ' is-emergency' : ''}${h < 50 ? ' is-compact' : ''}`}
                         style={{ top: (start.minutes - gridStart) * PX_PER_MIN, height: h }}
                         draggable={draggable}
