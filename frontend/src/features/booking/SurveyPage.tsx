@@ -105,8 +105,9 @@ export default function SurveyPage() {
           <div className="field">
             <label htmlFor="sv-comment">{t('survey.comment')} <span className="bk-opt">{t('booking.optional')}</span></label>
             <p className="alert alert-warning sv-health" id="sv-health" data-testid="sv-health-warning">{t('survey.noHealthInfo')}</p>
+            <p className="hint sv-anon" id="sv-anon" data-testid="sv-anonymous">{t('survey.anonymous')}</p>
             <textarea id="sv-comment" rows={4} maxLength={MAX_COMMENT} value={comment} onChange={(e) => setComment(e.target.value)}
-              aria-describedby="sv-health sv-count" data-testid="sv-comment" />
+              aria-describedby="sv-health sv-anon sv-count" data-testid="sv-comment" />
             <span className="hint" id="sv-count">{t('survey.chars', { count: comment.length, max: MAX_COMMENT })}</span>
           </div>
           {submit.isError && !code?.startsWith('survey.') && <p className="alert alert-error" role="alert">{t('booking.err.generic')}</p>}

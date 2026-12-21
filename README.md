@@ -78,7 +78,7 @@ xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub 
 
 | Konu | Karar |
 |---|---|
-| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen iç memnuniyet anketi: "Geldi"den 3 saat sonra (21:00 sonrası ise ertesi gün 10:00) tek kullanımlık, 7 gün geçerli bağlantı; 1–5 puan + isteğe bağlı yorum ("sağlık bilgisi yazmayın" uyarısı). Sonuçlar yalnızca panel raporlarında, hiçbir herkese açık uçta yok. |
+| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen iç memnuniyet anketi: "Geldi"den 3 saat sonra (21:00 sonrası ise ertesi gün 10:00) tek kullanımlık, 7 gün geçerli bağlantı; 1–5 puan + isteğe bağlı yorum ("sağlık bilgisi yazmayın" uyarısı); yorum kliniğe isimsiz iletilir. Sonuçlar yalnızca panel raporlarında, hiçbir herkese açık uçta yok. |
 | Fiyat | Herkese açık hiçbir yerde gösterilmez; fiyat yalnızca iç kullanım içindir. |
 | Galeri | Yalnızca klinik/ekip/ortam görselleri; tedavi öncesi-sonrası ve hasta görseli yasak, panelde kalıcı uyarı. |
 | AI içerik | Abartı, garanti, fiyat/indirim, teşekkür/memnuniyet ifadeleri yasak; taslak yönetici onayı olmadan yayına girmez, yasak ifadelere uyarı. |
@@ -362,7 +362,8 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     tekrar tıklamak güvenli, kuyruktaki bildirim atlanır)
   - İç memnuniyet anketi: "Geldi"den 3 saat sonra gider (21:00 sonrasına denk gelirse ertesi gün 10:00), randevu başına bir kez;
     "Geldi" geri alınırsa, ziyaret 7 günden eskiyse veya hastanın e-postası yoksa gitmez; bağlantı 7 gün geçerli ve tek kullanımlık,
-    puan zorunlu (1–5), yorum en fazla 500 karakter; sonuç yalnızca panel raporunda (hekim yalnızca kendi randevuları)
+    puan zorunlu (1–5), yorum en fazla 500 karakter; sonuç yalnızca panel raporunda (hekim yalnızca kendi randevuları), yorumlar
+    isimsiz: rapor ve anket yanıtlarında hasta adı, telefonu, e-postası, hasta/randevu kimliği yok
   - Kontrol hatırlatması onayı (online): klinik açmadıysa sunulmaz ve kaydedilmez; işaretsiz kutu satır yazmaz
   - Özet: 24 saatten uzun süredir onay bekleyen randevular (en eski önce, kaç gündür beklediği) yalnızca yöneticiye
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
@@ -383,7 +384,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `a11y.e2e.js` | Hasta tarafı erişilebilirlik: axe-core (WCAG 2.0/2.1/2.2 A–AA) tanıtım sayfası, galeri, KVKK sayfası, randevu adımları ve hata durumları, kod adımı, sonuç, yönetim (taşıma/iptal), geçersiz bağlantı ve 404'te masaüstü TR + mobil EN; ciddi/kritik bulgu testi düşürür (`A11Y_REPORT=1` yalnızca raporlar). Klavye: ilk Tab'da "İçeriğe geç", randevunun yalnızca klavyeyle alınması, her odak durağında görünür odak, adım geçişlerinde odağın yeni başlığa taşınması. axe sayfanın CSP'sini kapatmadan yüklenir. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket kartı boş durumu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `reminders.e2e.js` | Kontrol hatırlatması ayarı varsayılan kapalı ve açıklaması, personel formunda isteğe bağlı işaretsiz onay kutusu, Özet'te uzun süredir onay bekleyenler uyarısı, e-postadaki "bu hatırlatmaları almak istemiyorum" sayfası (geçersiz bağlantı, başarı, belirteç adreste değil başlıkta ve adres çubuğundan silinir; mobil TR + masaüstü EN). |
-| `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, yorumlar). |
+| `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, "isminiz olmadan iletilir" bilgisi, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, isimsiz yorumlar). |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):

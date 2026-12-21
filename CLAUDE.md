@@ -567,9 +567,13 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `survey.expired`, `survey.alreadyAnswered`, `survey.scoreRequired`, `validation.tooLong`. Audit `survey.respond` (yalnızca puan ve
         `hasComment`; yorum metni audit'e girmez). **Sayfa:** `features/booking/SurveyPage.tsx` (`/anket`), 1–5 radyo grubu (dar ekranda alt
         alta), "sağlık bilgisi yazmayın" uyarısı, karakter sayacı, yayınlanmaz notu. **Rapor:** `ReportDto.Survey` (gönderilen = dönemdeki
-        randevular için Sent anket bildirimi, yanıt, ortalama, yanıt oranı, 5→1 dağılım, son 20 yorum hasta + hekim adıyla); hekim filtresine
-        ve hekim rolüne uyar (hekim yalnızca kendi randevularının yanıtlarını görür). Hiçbir public uçta dönmez. Klinik bazında açma/kapama
-        ayarı yok (Dilara'ya soruldu). Demo verisi geçmiş ziyaretlerin ~%70'ine anket, bunların ~%55'ine yanıt üretir (nötr yorumlar).
+        randevular için Sent anket bildirimi, yanıt, ortalama, yanıt oranı, 5→1 dağılım, son 20 yorum); hekim filtresine ve hekim rolüne uyar
+        (hekim yalnızca kendi randevularının yanıtlarını görür). Hiçbir public uçta dönmez. Klinik bazında açma/kapama ayarı yok.
+        **İsimsiz yorum (4.2 ek karar, onaylı):** `ReportSurveyComment` yalnızca `Date` (randevu günü, klinik saatiyle; saat yok),
+        `DentistName`, `Score`, `Comment` taşır; hasta adı/telefonu/e-postası, hasta ve randevu kimliği, randevu saati, yanıt zamanı hiçbir anket
+        ekranında ve anket API yanıtında dönmez (veri minimizasyonu + dürüst geri bildirim). Anket sayfasında "Yorumunuz ve puanınız kliniğe
+        isminiz olmadan iletilir." bilgisi. Test: `NotificationTests` rapor ve anket başlığı ham JSON'unda ad/telefon/e-posta/kimlik yok;
+        `survey.e2e.js` yorum satırı yalnızca "gün · hekim". Demo verisi geçmiş ziyaretlerin ~%70'ine anket, bunların ~%55'ine yanıt üretir (nötr yorumlar).
         **Saklama:** yorum şikâyet metniyle aynı süreye tabi; temizleme 4.3'te.
         Testler: `SurveyScheduleTests` (birim), `NotificationTests` (anket zamanlaması, tek kullanım, atlama durumları, süre dolumu),
         `DemoSeedTests`; E2E `survey.e2e.js` (mobil TR + masaüstü EN, durumlar, rapor kartı), `a11y.e2e.js` anket sayfası taraması.

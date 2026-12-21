@@ -519,7 +519,14 @@ public class NotificationTests(PlanMiFactory f)
         Assert.Equal([0, 0, 0, 1, 0], sv.GetProperty("scoreCounts").EnumerateArray().Select(x => x.GetInt32()));
         var comment = Assert.Single(sv.GetProperty("comments").EnumerateArray());
         Assert.Equal("Bekleme kısaydı.", comment.GetProperty("comment").GetString());
-        Assert.Equal("Anket Hasta", comment.GetProperty("patientName").GetString());
+        // İsimsiz (4.2 ek karar): yalnızca gün, hekim, puan, yorum. Hasta adı/telefonu/e-postası, hasta/randevu kimliği ve saat dönmez.
+        Assert.Equal(["comment", "date", "dentistName", "score"], comment.EnumerateObject().Select(x => x.Name).Order());
+        var startUtc = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == id).StartUtc);
+        Assert.Equal(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(startUtc, Istanbul)).ToString("yyyy-MM-dd"), comment.GetProperty("date").GetString());
+        var patient = WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id).Select(x => x.Patient!).Single());
+        foreach (var raw in new[] { sv.GetRawText(), headBody.GetRawText() })
+            foreach (var secret in new[] { patient.FullName, patient.Email!, patient.Phone!, patient.Id.ToString(), id.ToString(), "patient" })
+                Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
         // Herkese açık klinik yanıtlarında anket yok (tanıtım sayfası yayında değil → zaten 404; uç noktası panelde).
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/v1/clinic/reports?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).StatusCode);
     }

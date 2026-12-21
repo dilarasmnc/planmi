@@ -7,7 +7,7 @@ import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
 import { ErrorAlert } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
-import { addDays, formatDate, mondayOf, todayIn, utcToZoned, weekdayName } from '../calendar/time'
+import { addDays, formatDate, mondayOf, todayIn, weekdayName } from '../calendar/time'
 import { formatNumber, formatPercent } from '../../i18n/format'
 import './reports.css'
 
@@ -27,7 +27,8 @@ interface Report {
     enabled: boolean; sent: number; responses: number; averageScore: number | null; responseRate: number | null
     /** [0] = 1 puan … [4] = 5 puan */
     scoreCounts: number[]
-    comments: { appointmentId: string; appointmentStartUtc: string; patientName: string; dentistName: string; score: number; comment: string; respondedAtUtc: string }[]
+    /** İsimsiz: hasta adı/iletişim bilgisi API'de de yok. */
+    comments: { date: string; dentistName: string; score: number; comment: string }[]
   }
 }
 
@@ -128,7 +129,7 @@ export function ReportsPage() {
             <Breakdown title={t('reports.sources')} id="sources"
               rows={d.sources.map((x) => ({ key: x.source, label: t(`appointment.sources.${x.source}`), count: x.count }))} />
           </div>
-          <SurveyCard survey={d.survey} tz={tz} />
+          <SurveyCard survey={d.survey} />
           <p className="hint">{t('reports.definitions')}</p>
         </>
       )}
@@ -315,7 +316,7 @@ function Breakdown({ title, id, rows }: { title: string; id: string; rows: { key
  * İç memnuniyet anketi (4.2): yalnızca panelde. Puan dağılımı tek seri yatay çubuk (değer ve yüzde yazılı); yorumlar en yeniden eskiye.
  * Hasta adı yalnızca klinik personeline görünür (düşük puanda geri dönüş için); hiçbir herkese açık yerde yayınlanmaz.
  */
-function SurveyCard({ survey, tz }: { survey: Report['survey']; tz: string }) {
+function SurveyCard({ survey }: { survey: Report['survey'] }) {
   const { t, i18n } = useTranslation()
   const max = Math.max(1, ...survey.scoreCounts)
   return (
@@ -348,14 +349,13 @@ function SurveyCard({ survey, tz }: { survey: Report['survey']; tz: string }) {
           <h3 className="survey-h3">{t('reports.survey.comments')}</h3>
           {survey.comments.length === 0 ? <p className="muted" style={{ margin: 0 }}>{t('reports.survey.noComments')}</p> : (
             <ul className="survey-comments" data-testid="survey-comments">
-              {survey.comments.map((c) => {
-                const d = utcToZoned(c.appointmentStartUtc, tz)
+              {survey.comments.map((c, i) => {
                 return (
-                  <li key={c.appointmentId}>
+                  <li key={i}>
                     <span className={`survey-score score-${c.score}`} aria-label={t('reports.survey.score', { count: c.score })}>{c.score}</span>
                     <div>
                       <p className="survey-comment">{c.comment}</p>
-                      <span className="hint">{formatDate(d.date, i18n.language)} · {c.dentistName} · {c.patientName}</span>
+                      <span className="hint">{formatDate(c.date, i18n.language)} · {c.dentistName}</span>
                     </div>
                   </li>
                 )

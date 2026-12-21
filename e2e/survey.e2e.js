@@ -1,6 +1,6 @@
 // İç memnuniyet anketi (4.2): e-postadaki /anket#t=… sayfası (mobil TR + masaüstü EN): 1–5 puan zorunlu, isteğe bağlı yorum ve
 // "sağlık bilgisi yazmayın" uyarısı, belirteç adresten silinir ve başlıkta gider, gönderim sonrası teşekkür; geçersiz / süresi dolmuş /
-// zaten yanıtlanmış bağlantı. Panel: raporlardaki anket kartı (dağılım, yorumlar). Gönderim zamanlaması, tek kullanımlık bağlantı ve
+// zaten yanıtlanmış bağlantı, "isminiz olmadan iletilir" bilgisi. Panel: raporlardaki anket kartı (dağılım, isimsiz yorumlar). Gönderim zamanlaması, tek kullanımlık bağlantı ve
 // kayıt entegrasyon testlerinde (NotificationTests); 3 saat beklenemeyeceği için burada API yanıtları taklit edilir.
 const { chromium, devices } = require('playwright')
 const { WEB, check, shot, createClinicViaApi, login, watchErrors, run } = require('./lib')
@@ -39,6 +39,8 @@ run('İç memnuniyet anketi', async () => {
     check((await p.locator('.sv-card .muted').textContent()).includes('11.01.2027 10:30') || (await p.locator('.sv-card .muted').textContent()).includes('11/01/2027 10:30'),
       `${tag}: randevu tarihi klinik saatiyle`)
     check(await p.locator('[data-testid=sv-health-warning]').isVisible(), `${tag}: "sağlık bilgisi yazmayın" uyarısı`)
+    check((await p.locator('[data-testid=sv-anonymous]').textContent()) === (lang === 'en'
+      ? 'Your comment and score are shared with the clinic without your name.' : 'Yorumunuz ve puanınız kliniğe isminiz olmadan iletilir.'), `${tag}: "isminiz olmadan iletilir" bilgisi`)
     check(await p.locator('[data-testid^=sv-score-]').count() === 5, `${tag}: 1–5 puan seçenekleri`)
     check(await noOverflow(p), `${tag}: yatay taşma yok`)
     const spill = await p.evaluate(() => {
@@ -87,8 +89,8 @@ run('İç memnuniyet anketi', async () => {
     body.survey = {
       enabled: true, sent: 12, responses: 8, averageScore: 4.25, responseRate: 0.6667, scoreCounts: [0, 1, 1, 1, 5],
       comments: [
-        { appointmentId: 'a1', appointmentStartUtc: `${body.from}T07:00:00Z`, patientName: 'Deniz Yıldız', dentistName: 'Dt. Elif Kaya', score: 5, comment: 'Randevu saatinde başladı.', respondedAtUtc: new Date().toISOString() },
-        { appointmentId: 'a2', appointmentStartUtc: `${body.from}T08:00:00Z`, patientName: 'Can Öz', dentistName: 'Dt. Ali Kaya', score: 2, comment: 'Bekleme süresi uzundu.', respondedAtUtc: new Date().toISOString() },
+        { date: body.from, dentistName: 'Dt. Elif Kaya', score: 5, comment: 'Randevu saatinde başladı.' },
+        { date: body.from, dentistName: 'Dt. Ali Kaya', score: 2, comment: 'Bekleme süresi uzundu.' },
       ],
     }
     await route.fulfill({ response: res, json: body })
@@ -101,6 +103,9 @@ run('İç memnuniyet anketi', async () => {
   const bars = await page.locator('[data-testid=survey-distribution] li').allTextContents()
   check(bars.length === 5 && bars[0].startsWith('5 puan') && bars[0].includes('5 · %63'), 'rapor: puan dağılımı (5 → 1, sayı ve yüzde)')
   check(await page.locator('[data-testid=survey-comments] li').count() === 2, 'rapor: yorumlar listelendi')
+  const metas = await page.locator('[data-testid=survey-comments] li .hint').allTextContents()
+  check(metas.length === 2 && metas.every((m) => m.split(' · ').length === 2) && metas[0].endsWith('Dt. Elif Kaya'), `rapor: yorumlar isimsiz (yalnızca gün · hekim) ${metas.join(' | ')}`)
+  check((await page.locator('[data-testid=survey-card]').textContent()).includes('isimsiz'), 'rapor: isimsiz notu')
   check((await page.locator('[data-testid=survey-card]').textContent()).includes('hiçbir zaman herkese açık yayınlanmaz'), 'rapor: yayınlanmaz notu')
   await page.locator('[data-testid=survey-card]').screenshot({ path: out('4-rapor') })
   check(seen.errors.length === 0, `panel: konsol hatası yok ${seen.errors.join(' | ')}`)
