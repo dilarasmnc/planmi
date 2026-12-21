@@ -725,11 +725,18 @@
     "excludesCancelled": "Cancelled appointments are not counted.",
     "survey": {
       "title": "Internal satisfaction survey",
-      "pending": "Results will appear here once the internal satisfaction survey is connected in stage 4.",
       "sent": "Sent",
       "responses": "Responses",
       "average": "Average score",
-      "privacy": "Survey results are visible inside the clinic only and are never published."
+      "privacy": "Survey results and comments are visible inside the clinic only and are never published. Comments are kept for the same period as complaint texts.",
+      "rate": "response rate {{rate}}",
+      "outOf": "out of 5",
+      "noResponses": "No survey responses in this period yet. The survey is emailed to the patient 3 hours after the appointment is marked \"Attended\".",
+      "distribution": "Score distribution",
+      "score_one": "{{count}} point",
+      "score_other": "{{count}} points",
+      "comments": "Latest comments",
+      "noComments": "No comments in this period."
     },
     "definitions": "Cancellation rate = cancelled / total. No-show rate = no-show / (attended + no-show). Occupancy = time of non-cancelled appointments within working hours / available time (working hours − breaks − leave − holidays). Days follow the clinic time zone."
   },
@@ -1140,5 +1147,32 @@
     "invalidTitle": "Invalid link",
     "invalidText": "This link has expired or is incorrect. To stop reminders, call the clinic or reply to the email.",
     "retry": "Try again"
+  },
+  "survey": {
+    "title": "Satisfaction survey",
+    "heading": "How was your visit to {{clinic}}?",
+    "about": "Your appointment with {{dentist}} on {{date}}.",
+    "question": "Overall, how satisfied were you?",
+    "scale": {
+      "1": "Very dissatisfied",
+      "2": "Dissatisfied",
+      "3": "Neutral",
+      "4": "Satisfied",
+      "5": "Very satisfied"
+    },
+    "scoreRequired": "Please choose a score from 1 to 5.",
+    "comment": "Your short comment",
+    "noHealthInfo": "Please do not write health information (symptoms, diagnosis, medication, treatment details). Share only your view of the service.",
+    "chars": "{{count}} / {{max}} characters",
+    "submit": "Submit",
+    "privacy": "Your answer is seen only by {{clinic}} and is never published. The link can be used once.",
+    "doneTitle": "Your answer has been received",
+    "doneText": "Your feedback has been shared with {{clinic}}. You can close this window.",
+    "answeredTitle": "This survey has already been answered",
+    "answeredText": "Each survey link can be used once.",
+    "expiredTitle": "This survey has expired",
+    "expiredText": "Survey links are valid for 7 days.",
+    "invalidTitle": "Invalid link",
+    "invalidText": "This survey link is incorrect. Make sure you copied the whole link from the email."
   }
 }

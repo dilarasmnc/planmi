@@ -63,6 +63,8 @@ public enum NotificationKind
     Reminder2h = 7,
     NextSessionReminder = 8,
     CheckupReminder = 9,
+    /// <summary>Randevu "Geldi" olunca 3 saat sonra (gece 21:00–10:00 arasına düşerse 10:00'da) iç memnuniyet anketi (4.2).</summary>
+    SatisfactionSurvey = 10,
 }
 
 /// <summary>Skipped: gönderim anında artık geçerli değil (randevu iptal/taşındı, hasta anonimleştirildi, klinik askıda).</summary>

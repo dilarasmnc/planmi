@@ -25,3 +25,18 @@ public class EmailDailyUsageConfiguration : IEntityTypeConfiguration<EmailDailyU
         b.HasKey(x => x.DateUtc);
     }
 }
+
+public class SatisfactionSurveyConfiguration : IEntityTypeConfiguration<SatisfactionSurvey>
+{
+    public void Configure(EntityTypeBuilder<SatisfactionSurvey> b)
+    {
+        b.HasIndex(x => x.AppointmentId).IsUnique(); // randevu başına tek yanıt (eşzamanlı ikinci gönderim de reddedilir)
+        b.HasIndex(x => new { x.ClinicId, x.CreatedAtUtc });
+        b.Property(x => x.Comment).HasMaxLength(SatisfactionSurveyRules.MaxCommentLength);
+        b.ToTable(t => t.HasCheckConstraint("CK_SatisfactionSurveys_Score", "[Score] BETWEEN 1 AND 5"));
+        b.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Patient>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Dentist>().WithMany().HasForeignKey(x => x.DentistId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

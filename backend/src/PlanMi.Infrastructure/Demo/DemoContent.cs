@@ -144,4 +144,14 @@ public static class DemoContent
         "Hasta bir sonraki seans için bilgilendirildi.",
         "Ağız bakımı önerileri verildi.",
     ];
+
+    /// <summary>İç memnuniyet anketi yorumları (yalnızca panelde; nötr, sağlık bilgisi içermez). Puan aralığı ile eşleşir.</summary>
+    public static readonly (int MinScore, string Tr, string En)[] SurveyComments =
+    [
+        (4, "Randevu saatinde alındım, bekleme olmadı.", "I was seen on time with no waiting."),
+        (4, "Hekim yapılacak işlemi adım adım anlattı.", "The dentist explained each step."),
+        (3, "Resepsiyonla iletişim kolaydı.", "It was easy to reach the front desk."),
+        (1, "Bekleme süresi uzundu.", "The waiting time was long."),
+        (1, "Yakında park yeri bulmak zordu.", "Parking nearby was hard to find."),
+    ];
 }

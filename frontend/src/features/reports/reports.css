@@ -72,3 +72,11 @@
 .report-filters input:focus, .report-filters select:focus { border-color: var(--pm-primary); outline: none; box-shadow: 0 0 0 3px rgba(140,124,240,.2); }
 .report-filters .date-input { width: 10.5rem; }
 .report-filters .preset-group { align-self: flex-end; padding-bottom: .1rem; }
+
+/* İç memnuniyet anketi (4.2) */
+.survey-h3 { font-size: .95rem; margin: 1.1rem 0 .4rem; }
+.survey-comments { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.survey-comments li { display: flex; gap: .7rem; align-items: flex-start; }
+.survey-comment { margin: 0 0 .1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.survey-score { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 700;
+  background: var(--pm-surface-2, #F1EFFB); color: var(--pm-text); border: 1px solid var(--pm-border); }

@@ -73,6 +73,33 @@ public static class BookingEmails
         return Build(to, name, a, subject, intro, manageLink);
     }
 
+    /// <summary>
+    /// İç memnuniyet anketi daveti (4.2): tek kullanımlık, 7 gün geçerli bağlantı. Yanıtların yalnızca klinik içinde görüldüğü ve
+    /// yayınlanmadığı belirtilir. Randevu ayrıntısı (tedavi) yazılmaz; yalnızca klinik, tarih ve hekim.
+    /// </summary>
+    public static OutgoingMessage Survey(string to, string name, PatientAppointmentDto a, string surveyLink)
+    {
+        var tr = a.Language == Language.Tr;
+        var hello = tr ? $"Merhaba {name}," : $"Hello {name},";
+        var subject = tr ? $"Ziyaretiniz nasıldı? – {a.ClinicName}" : $"How was your visit? – {a.ClinicName}";
+        var when = Local(a.StartUtc, a);
+        var intro = tr
+            ? $"{when} tarihli {a.DentistName} ile randevunuz için kısa bir memnuniyet anketi: 1–5 arası bir puan ve isteğe bağlı kısa bir yorum (yaklaşık 1 dakika)."
+            : $"A short satisfaction survey about your appointment with {a.DentistName} on {when}: a score from 1 to 5 and an optional short comment (about 1 minute).";
+        var privacy = tr
+            ? $"Yanıtınız yalnızca {a.ClinicName} tarafından hizmet kalitesini iyileştirmek için görülür, hiçbir yerde yayınlanmaz. Katılım isteğe bağlıdır. Bağlantı {Domain.Entities.SatisfactionSurveyRules.LinkValidDays} gün geçerlidir ve bir kez kullanılabilir."
+            : $"Your answer is seen only by {a.ClinicName} to improve its service and is never published. Taking part is optional. The link is valid for {Domain.Entities.SatisfactionSurveyRules.LinkValidDays} days and can be used once.";
+        var button = tr ? "Anketi aç" : "Open the survey";
+        var html = EmailTemplates.Layout($"""
+            <p>{E(hello)}</p>
+            <p>{E(intro)}</p>
+            <p><a href="{E(surveyLink)}" style="background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">{E(button)}</a></p>
+            <p style="color:#6b6b7b;font-size:13px">{E(privacy)}</p>
+            """);
+        var text = $"{hello}\n\n{intro}\n\n{button}: {surveyLink}\n\n{privacy}";
+        return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
+    }
+
     /// <summary>24 saat / 2 saat hatırlatması. Değişiklik süresi geçtiyse bağlantı yerine "kliniği arayın".</summary>
     public static OutgoingMessage Reminder(string to, string name, PatientAppointmentDto a, string? manageLink, bool soon)
     {

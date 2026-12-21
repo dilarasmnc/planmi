@@ -21,4 +21,24 @@ public sealed class PublicPatientLinksController(PatientLinkService links) : Con
         Response.Headers.CacheControl = "no-store";
         return result;
     }
+
+    /// <summary>Memnuniyet anketi başlığı (e-postadaki /anket#t=…). Okuma genel herkese açık limitte.</summary>
+    [HttpGet("surveys")]
+    [EnableRateLimiting(RateLimitPolicies.Public)]
+    public async Task<PatientSurveyDto> Survey([FromHeader(Name = PublicBookingController.TokenHeader)] string? token, CancellationToken ct)
+    {
+        var result = await links.GetSurveyAsync(token ?? "", ct);
+        Response.Headers.CacheControl = "no-store";
+        return result;
+    }
+
+    /// <summary>Anket yanıtı (tek kullanımlık).</summary>
+    [HttpPost("surveys")]
+    public async Task<SurveyThanksDto> SubmitSurvey([FromHeader(Name = PublicBookingController.TokenHeader)] string? token,
+        SubmitSurveyRequest request, CancellationToken ct)
+    {
+        var result = await links.SubmitSurveyAsync(token ?? "", request, ct);
+        Response.Headers.CacheControl = "no-store";
+        return result;
+    }
 }

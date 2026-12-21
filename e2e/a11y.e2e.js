@@ -180,6 +180,20 @@ run('Erişilebilirlik (hasta tarafı)', async () => {
     await page.waitForSelector('[data-testid=unsub-done]')
     await scan(page, `${tag} hatırlatma vazgeçme: tamam`, findings)
     await page.unroute('**/api/v1/public/reminders/unsubscribe')
+    await page.route('**/api/v1/public/surveys', (r) => r.request().method() === 'GET'
+      ? r.fulfill({ json: { clinicName: 'Gülümseme Diş Kliniği', dentistName: 'Dt. Elif Kaya', appointmentStartUtc: '2027-01-11T07:30:00Z', timeZoneId: 'Europe/Istanbul', language: 'Tr' } })
+      : r.fulfill({ json: { clinicName: 'Gülümseme Diş Kliniği' } }))
+    await page.goto('about:blank')
+    await page.goto(`${WEB}/anket${q}#t=ornek`)
+    await page.waitForSelector('[data-testid=sv-form]')
+    await page.click('[data-testid=sv-submit]') // puan hatası görünürken de taranır
+    await page.waitForSelector('#sv-score-err')
+    await scan(page, `${tag} anket: form`, findings)
+    await page.click('[data-testid=sv-score-5]')
+    await page.click('[data-testid=sv-submit]')
+    await page.waitForSelector('[data-testid=sv-done]')
+    await scan(page, `${tag} anket: tamam`, findings)
+    await page.unroute('**/api/v1/public/surveys')
     check(seen.errors.length === 0, `${tag}: konsol hatası yok ${JSON.stringify(seen.errors)}`)
     await ctx.close()
   }

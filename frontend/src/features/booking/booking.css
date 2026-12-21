@@ -163,3 +163,32 @@
   .bk-done-actions { flex-direction: row; justify-content: center; }
   .bk-primary { width: auto; min-width: 260px; }
 }
+
+/* İç memnuniyet anketi (/anket, 4.2) */
+.sv-page { justify-content: flex-start; padding-top: 3rem; }
+.sv-card { width: min(100%, 560px); text-align: left; display: grid; gap: .75rem; padding: 1.5rem; }
+.sv-card h1 { font-size: 1.4rem; margin: 0; }
+.sv-card p { margin: 0; }
+.sv-card > *, .sv-card form > * { min-width: 0; }
+.sv-card textarea { width: 100%; box-sizing: border-box; }
+.sv-scores { border: 0; padding: 0; margin: .25rem 0 0; min-width: 0; min-inline-size: 0; }
+.sv-scores legend { font-weight: 600; margin-bottom: .5rem; padding: 0; }
+.sv-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; }
+.sv-option { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .6rem .25rem;
+  border: 1px solid var(--pm-border); border-radius: 10px; cursor: pointer; min-height: 64px; text-align: center; }
+.sv-option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sv-option:has(input:focus-visible) { outline: 3px solid var(--pm-primary); outline-offset: 2px; }
+.sv-option.is-selected { border-color: var(--pm-primary); background: rgba(91, 79, 209, .08); }
+.sv-num { font-size: 1.3rem; font-weight: 700; }
+.sv-label { font-size: .78rem; color: var(--pm-muted); line-height: 1.2; }
+.sv-health { margin: .25rem 0 .4rem; font-size: .9rem; }
+.sv-submit { justify-self: start; min-height: 44px; }
+@media (max-width: 420px) {
+  .sv-card { padding: 1.1rem; }
+}
+@media (max-width: 520px) {
+  .sv-options { grid-template-columns: 1fr; gap: .4rem; }
+  .sv-option { flex-direction: row; justify-content: flex-start; gap: .75rem; min-height: 48px; padding: .4rem .9rem; }
+  .sv-num { min-width: 1.2rem; text-align: center; }
+  .sv-label { font-size: .9rem; }
+}

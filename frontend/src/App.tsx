@@ -27,6 +27,7 @@ const PublicConsentPage = lazy(() => import('./features/public/PublicConsentPage
 const PublicBookingPage = lazy(() => import('./features/booking/PublicBookingPage'))
 const ManageAppointmentPage = lazy(() => import('./features/booking/ManageAppointmentPage'))
 const UnsubscribePage = lazy(() => import('./features/booking/UnsubscribePage'))
+const SurveyPage = lazy(() => import('./features/booking/SurveyPage'))
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
       <Route path="/randevu/:token" element={<Suspense fallback={null}><ManageAppointmentPage /></Suspense>} />
       <Route path="/randevu" element={<Suspense fallback={null}><ManageAppointmentPage /></Suspense>} />
       <Route path="/hatirlatma-iptal" element={<Suspense fallback={null}><UnsubscribePage /></Suspense>} />
+      <Route path="/anket" element={<Suspense fallback={null}><SurveyPage /></Suspense>} />
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />

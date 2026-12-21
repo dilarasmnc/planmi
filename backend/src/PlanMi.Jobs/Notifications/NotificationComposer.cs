@@ -38,6 +38,7 @@ public static class NotificationComposer
         {
             NotificationKind.NextSessionReminder => await NextSessionAsync(db, n, c, p, to, now, web, ct),
             NotificationKind.CheckupReminder => await CheckupAsync(db, c, p, to, now, web, ct),
+            NotificationKind.SatisfactionSurvey => await SurveyAsync(db, n, c, p, to, now, web, ct),
             _ => await AppointmentAsync(db, n, c, p, to, now, web, ct),
         };
         return result.Message is null ? result : result with { Message = result.Message with { SenderClinicName = c.Name, ReplyTo = c.Email } };
@@ -94,6 +95,27 @@ public static class NotificationComposer
             return ComposedNotification.Skip("kind.unsupported");
         }
         return new(message, null, token);
+    }
+
+    /// <summary>Anket: randevu hâlâ "Geldi" ve henüz yanıtlanmamışsa; tek amaçlı, 7 gün geçerli belirteç (yanıtlanınca iptal edilir).</summary>
+    private static async Task<ComposedNotification> SurveyAsync(IAppDbContext db, Notification n, Clinic c, Patient p, string to,
+        DateTime now, string web, CancellationToken ct)
+    {
+        if (n.AppointmentId is not { } aid) return ComposedNotification.Skip("appointment.missing");
+        var dto = await PatientAppointmentView.LoadAsync(db, aid, c, now, ct);
+        if (dto is null) return ComposedNotification.Skip("appointment.missing");
+        if (dto.Status != AppointmentStatus.Completed) return ComposedNotification.Skip("appointment.notCompleted");
+        if (await db.SatisfactionSurveys.IgnoreQueryFilters().AnyAsync(s => s.ClinicId == c.Id && s.AppointmentId == aid, ct))
+            return ComposedNotification.Skip("survey.answered");
+        var raw = Security.NewToken();
+        var token = new AppointmentAccessToken
+        {
+            ClinicId = c.Id, AppointmentId = aid, Purpose = AccessTokenPurpose.Survey, TokenHash = Security.Hash(raw),
+            ExpiresAtUtc = now.AddDays(SatisfactionSurveyRules.LinkValidDays),
+        };
+        db.AppointmentAccessTokens.Add(token);
+        var link = $"{web}/anket{(dto.Language == Language.En ? "?lang=en" : "")}#t={Uri.EscapeDataString(raw)}";
+        return new(BookingEmails.Survey(to, p.FullName, dto, link), null, token);
     }
 
     private static async Task<ComposedNotification> NextSessionAsync(IAppDbContext db, Notification n, Clinic c, Patient p, string to,

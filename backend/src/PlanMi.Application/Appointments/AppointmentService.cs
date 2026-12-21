@@ -347,6 +347,13 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
                 audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = r.Status.ToString() });
                 if (from == AppointmentStatus.Pending && r.Status == AppointmentStatus.Confirmed)
                     await outbox.EnqueueAsync(a, NotificationKind.AppointmentConfirmed, clock.UtcNow, tc);
+                // İç memnuniyet anketi (4.2): "Geldi" → 3 saat sonra (gece değilse); randevu başına bir kez, yakın tarihli ziyaretlerde.
+                if (r.Status == AppointmentStatus.Completed && a.StartUtc >= clock.UtcNow - SatisfactionSurveyRules.MaxVisitAge)
+                {
+                    var tz = AvailabilityService.TimeZoneFor(await availability.LoadClinicAsync(tc));
+                    await outbox.EnqueueAsync(a, NotificationKind.SatisfactionSurvey, clock.UtcNow, tc,
+                        Notifications.SurveySchedule.DueAtUtc(clock.UtcNow, tz));
+                }
             }
             await db.SaveChangesAsync(tc);
             return a.Id;

@@ -7,7 +7,7 @@ import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
 import { ErrorAlert } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
-import { addDays, formatDate, mondayOf, todayIn, weekdayName } from '../calendar/time'
+import { addDays, formatDate, mondayOf, todayIn, utcToZoned, weekdayName } from '../calendar/time'
 import { formatNumber, formatPercent } from '../../i18n/format'
 import './reports.css'
 
@@ -23,7 +23,12 @@ interface Report {
   dentists: DentistRow[]; units: Occ[]
   treatments: { id: string; name: LocalizedText; count: number }[]
   sources: { source: AppointmentSource; count: number }[]
-  survey: { enabled: boolean; sent: number; responses: number; averageScore: number | null }
+  survey: {
+    enabled: boolean; sent: number; responses: number; averageScore: number | null; responseRate: number | null
+    /** [0] = 1 puan … [4] = 5 puan */
+    scoreCounts: number[]
+    comments: { appointmentId: string; appointmentStartUtc: string; patientName: string; dentistName: string; score: number; comment: string; respondedAtUtc: string }[]
+  }
 }
 
 type Preset = 'week' | 'month' | 'last30' | 'custom'
@@ -123,7 +128,7 @@ export function ReportsPage() {
             <Breakdown title={t('reports.sources')} id="sources"
               rows={d.sources.map((x) => ({ key: x.source, label: t(`appointment.sources.${x.source}`), count: x.count }))} />
           </div>
-          <SurveyCard survey={d.survey} />
+          <SurveyCard survey={d.survey} tz={tz} />
           <p className="hint">{t('reports.definitions')}</p>
         </>
       )}
@@ -306,21 +311,60 @@ function Breakdown({ title, id, rows }: { title: string; id: string; rows: { key
   )
 }
 
-function SurveyCard({ survey }: { survey: Report['survey'] }) {
+/**
+ * İç memnuniyet anketi (4.2): yalnızca panelde. Puan dağılımı tek seri yatay çubuk (değer ve yüzde yazılı); yorumlar en yeniden eskiye.
+ * Hasta adı yalnızca klinik personeline görünür (düşük puanda geri dönüş için); hiçbir herkese açık yerde yayınlanmaz.
+ */
+function SurveyCard({ survey, tz }: { survey: Report['survey']; tz: string }) {
   const { t, i18n } = useTranslation()
+  const max = Math.max(1, ...survey.scoreCounts)
   return (
     <section className="card survey-card" aria-labelledby="survey-title" data-testid="survey-card">
       <h2 id="survey-title" className="sched-h2">{t('reports.survey.title')}</h2>
-      {survey.enabled ? (
-        <div className="stat-row">
-          <div className="stat-tile"><span className="stat-label">{t('reports.survey.sent')}</span><span className="stat-value">{survey.sent}</span></div>
-          <div className="stat-tile"><span className="stat-label">{t('reports.survey.responses')}</span><span className="stat-value">{survey.responses}</span></div>
-          <div className="stat-tile"><span className="stat-label">{t('reports.survey.average')}</span><span className="stat-value">{survey.averageScore === null ? '—' : formatNumber(survey.averageScore, i18n.language)}</span></div>
-        </div>
-      ) : (
-        <p className="muted" style={{ margin: 0 }}>{t('reports.survey.pending')}</p>
+      <div className="stat-row">
+        <div className="stat-tile"><span className="stat-label">{t('reports.survey.sent')}</span><span className="stat-value" data-testid="survey-sent">{survey.sent}</span></div>
+        <div className="stat-tile"><span className="stat-label">{t('reports.survey.responses')}</span>
+          <span className="stat-value" data-testid="survey-responses">{survey.responses}</span>
+          {survey.responseRate !== null && <span className="hint">{t('reports.survey.rate', { rate: pct(survey.responseRate, i18n.language, 0) })}</span>}</div>
+        <div className="stat-tile"><span className="stat-label">{t('reports.survey.average')}</span>
+          <span className="stat-value" data-testid="survey-average">{survey.averageScore === null ? '—' : formatNumber(survey.averageScore, i18n.language)}</span>
+          <span className="hint">{t('reports.survey.outOf')}</span></div>
+      </div>
+      {survey.responses === 0 ? <p className="muted" style={{ margin: '.75rem 0 0' }}>{t('reports.survey.noResponses')}</p> : (
+        <>
+          <h3 className="survey-h3" id="survey-dist">{t('reports.survey.distribution')}</h3>
+          <ul className="hbar-list" aria-labelledby="survey-dist" data-testid="survey-distribution">
+            {[5, 4, 3, 2, 1].map((score) => {
+              const n = survey.scoreCounts[score - 1] ?? 0
+              return (
+                <li key={score}>
+                  <span className="hbar-label">{t('reports.survey.score', { count: score })}</span>
+                  <span className="hbar-track"><span className="hbar-fill" style={{ width: `${(n / max) * 100}%` }} /></span>
+                  <span className="hbar-value">{n}<span className="hint"> · {pct(n / survey.responses, i18n.language, 0)}</span></span>
+                </li>
+              )
+            })}
+          </ul>
+          <h3 className="survey-h3">{t('reports.survey.comments')}</h3>
+          {survey.comments.length === 0 ? <p className="muted" style={{ margin: 0 }}>{t('reports.survey.noComments')}</p> : (
+            <ul className="survey-comments" data-testid="survey-comments">
+              {survey.comments.map((c) => {
+                const d = utcToZoned(c.appointmentStartUtc, tz)
+                return (
+                  <li key={c.appointmentId}>
+                    <span className={`survey-score score-${c.score}`} aria-label={t('reports.survey.score', { count: c.score })}>{c.score}</span>
+                    <div>
+                      <p className="survey-comment">{c.comment}</p>
+                      <span className="hint">{formatDate(d.date, i18n.language)} · {c.dentistName} · {c.patientName}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
       )}
-      <p className="hint" style={{ margin: '.5rem 0 0' }}>{t('reports.survey.privacy')}</p>
+      <p className="hint" style={{ margin: '.75rem 0 0' }}>{t('reports.survey.privacy')}</p>
     </section>
   )
 }

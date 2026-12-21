@@ -251,7 +251,8 @@ run('Takvim ve randevu formu', async () => {
   await page.click('nav >> text=Raporlar')
   await page.waitForSelector('[data-stat=total]')
   check(await page.locator('[aria-checked=true]').textContent() === 'Bu ay', 'rapor varsayılan dönemi "Bu ay"')
-  check((await page.locator('[data-testid=survey-card]').textContent()).includes('4. aşamada'), 'iç memnuniyet anketi yer tutucusu görünüyor')
+  check((await page.locator('[data-testid=survey-card]').textContent()).includes('henüz anket yanıtı yok') && await page.locator('[data-testid=survey-sent]').textContent() === '0',
+    'iç memnuniyet anketi kartı (yanıt yokken)')
   await page.screenshot({ path: out('10-reports-month'), fullPage: true })
   const [fromInput, toInput] = await page.locator('.report-filters .date-text').all()
   await fromInput.fill(trDate(today)); await fromInput.press('Tab')

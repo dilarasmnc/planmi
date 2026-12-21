@@ -33,8 +33,16 @@ public sealed record ReportUnit(Guid Id, string Name, bool IsActive, int Appoint
 public sealed record ReportTreatment(Guid Id, LocalizedText Name, int Count);
 public sealed record ReportSource(AppointmentSource Source, int Count);
 
-/// <summary>İç memnuniyet anketi özeti; anket 4. aşamada bağlanana kadar <c>Enabled=false</c>. Hiçbir public uçta dönmez.</summary>
-public sealed record ReportSurvey(bool Enabled, int Sent, int Responses, double? AverageScore);
+/// <summary>
+/// İç memnuniyet anketi özeti (4.2): seçili aralıktaki randevular için gönderilen anket, yanıt, ortalama puan, puan dağılımı
+/// (<c>ScoreCounts[0]</c> = 1 puan … <c>[4]</c> = 5 puan) ve yorumlu son yanıtlar (en fazla 20, yeniden eskiye). Yalnızca panelde;
+/// hiçbir herkese açık uçta dönmez (hasta yorumu/puanı yayınlanmaz). Hekim yalnızca kendi randevularının yanıtlarını görür.
+/// </summary>
+public sealed record ReportSurvey(bool Enabled, int Sent, int Responses, double? AverageScore, double? ResponseRate,
+    IReadOnlyList<int> ScoreCounts, IReadOnlyList<ReportSurveyComment> Comments);
+
+public sealed record ReportSurveyComment(Guid AppointmentId, DateTime AppointmentStartUtc, string PatientName, string DentistName, int Score,
+    string Comment, DateTime RespondedAtUtc);
 
 public sealed record ReportDto(DateOnly From, DateOnly To, Guid? DentistId, ReportTotals Totals, IReadOnlyList<ReportDay> Daily,
     IReadOnlyList<ReportDentist> Dentists, IReadOnlyList<ReportUnit> Units, IReadOnlyList<ReportTreatment> Treatments,
@@ -131,7 +139,29 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
         var sources = active.GroupBy(a => a.Source).Select(g => new ReportSource(g.Key, g.Count())).OrderByDescending(x => x.Count).ToList();
 
         return new ReportDto(from, to, dentistId, totals, daily, dentistRows, unitRows, treatments, sources,
-            new ReportSurvey(Enabled: false, Sent: 0, Responses: 0, AverageScore: null));
+            await SurveyAsync(rangeStart, rangeEnd, dentistId, ct));
+    }
+
+    public const int MaxSurveyComments = 20;
+
+    private async Task<ReportSurvey> SurveyAsync(DateTime rangeStart, DateTime rangeEnd, Guid? dentistId, CancellationToken ct)
+    {
+        var appts = db.Appointments.AsNoTracking().Where(a => a.StartUtc >= rangeStart && a.StartUtc < rangeEnd);
+        if (dentistId is { } did) appts = appts.Where(a => a.DentistId == did);
+        var ids = appts.Select(a => a.Id);
+        var sent = await db.Notifications.AsNoTracking()
+            .CountAsync(n => n.Kind == NotificationKind.SatisfactionSurvey && n.Status == NotificationStatus.Sent && ids.Contains(n.AppointmentId!.Value), ct);
+        var surveys = db.SatisfactionSurveys.AsNoTracking().Where(s => ids.Contains(s.AppointmentId));
+        var scores = await surveys.GroupBy(s => s.Score).Select(g => new { Score = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var responses = scores.Sum(x => x.Count);
+        var counts = Enumerable.Range(1, 5).Select(i => scores.FirstOrDefault(x => x.Score == i)?.Count ?? 0).ToList();
+        double? average = responses == 0 ? null : Math.Round(scores.Sum(x => x.Score * x.Count) / (double)responses, 2);
+        var comments = await surveys.Where(s => s.Comment != null).OrderByDescending(s => s.CreatedAtUtc).Take(MaxSurveyComments)
+            .Join(db.Appointments.AsNoTracking(), s => s.AppointmentId, a => a.Id, (s, a) => new ReportSurveyComment(
+                a.Id, a.StartUtc, a.Patient!.FullName, a.Dentist!.FullName, s.Score, s.Comment!, s.CreatedAtUtc))
+            .ToListAsync(ct);
+        return new ReportSurvey(true, sent, responses, average, Rate(responses, Math.Max(sent, responses)), counts,
+            comments.OrderByDescending(c => c.RespondedAtUtc).ToList());
     }
 
     private sealed record Appt(Guid DentistId, Guid UnitId, Guid TreatmentTypeId, DateTime StartUtc, DateTime EndUtc,

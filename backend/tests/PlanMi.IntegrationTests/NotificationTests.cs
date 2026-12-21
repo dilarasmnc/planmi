@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -411,4 +412,152 @@ public class NotificationTests(PlanMiFactory f)
         await Scheduler.ScheduleAsync(Monday.AddMonths(6).AddDays(16).ToDateTime(noon, DateTimeKind.Utc), default);
         Assert.Empty(Checkups(otherPatient));
     }
+
+    // ------------------------------------------------------------------ 4.2 memnuniyet anketi
+
+    private static readonly TimeZoneInfo Istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+    /// <summary>Randevuyu geçmişe alır ve "Geldi" işaretler (API ile; sürüm kontrolü dahil).</summary>
+    private async Task<Guid> CompletedVisit(Clinic c, string? email, TimeSpan ago, string name = "Anket Hasta")
+    {
+        var a = await Book(c, At("10:00"), email, name: name);
+        var id = a.GetProperty("id").GetGuid();
+        var start = DateTime.UtcNow - ago;
+        WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id)
+            .ExecuteUpdate(u => u.SetProperty(x => x.StartUtc, start).SetProperty(x => x.EndUtc, start.AddMinutes(30))));
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status",
+            new { version = a.GetProperty("version").GetGuid(), status = "Completed" })).StatusCode);
+        return id;
+    }
+
+    private static HttpRequestMessage SurveyRequest(HttpMethod method, string token, object? body = null)
+    {
+        var req = new HttpRequestMessage(method, "/api/v1/public/surveys");
+        req.Headers.Add("X-Appointment-Token", token);
+        if (body is not null) req.Content = JsonContent.Create(body);
+        return req;
+    }
+
+    [Fact]
+    public async Task Survey_goes_three_hours_after_completion_once_and_can_be_answered_once()
+    {
+        var c = await Setup();
+        var email = NewEmail();
+        var before = DateTime.UtcNow;
+        var id = await CompletedVisit(c, email, TimeSpan.FromHours(1));
+        var n = Assert.Single(NotificationsOf(id), x => x.Kind == NotificationKind.SatisfactionSurvey);
+        Assert.Equal(NotificationStatus.Pending, n.Status); // hemen gitmez
+        Assert.InRange(n.DueAtUtc, SurveySchedule.DueAtUtc(before, Istanbul).AddSeconds(-5), SurveySchedule.DueAtUtc(DateTime.UtcNow, Istanbul));
+        var local = TimeZoneInfo.ConvertTimeFromUtc(n.DueAtUtc, Istanbul).TimeOfDay;
+        Assert.InRange(local, TimeSpan.FromHours(10), TimeSpan.FromHours(21) - TimeSpan.FromTicks(1)); // gece gitmez
+
+        // "Gelmedi" düzeltmesi ve yeniden "Geldi": ikinci anket kuyruğa girmez.
+        foreach (var status in new[] { "NoShow", "Completed" })
+        {
+            var v = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == id).Version);
+            Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status", new { version = v, status })).StatusCode);
+        }
+        Assert.Single(NotificationsOf(id), x => x.Kind == NotificationKind.SatisfactionSurvey);
+
+        // Vakti gelmeden gönderilmez; vakti gelince gider.
+        await Dispatcher.DispatchAsync([n.Id], n.DueAtUtc.AddMinutes(-1), default);
+        Assert.Equal(NotificationStatus.Pending, NotificationsOf(id).Single(x => x.Id == n.Id).Status);
+        await Dispatcher.DispatchAsync([n.Id], n.DueAtUtc, default);
+        Assert.Equal(NotificationStatus.Sent, NotificationsOf(id).Single(x => x.Id == n.Id).Status);
+        var mail = LastTo(email);
+        Assert.Equal($"Ziyaretiniz nasıldı? – {c.Name}", mail.Subject);
+        Assert.Contains("Dt. Bildirim", mail.TextBody);
+        Assert.Contains("hiçbir yerde yayınlanmaz", mail.TextBody);
+        Assert.Contains("7 gün geçerlidir ve bir kez kullanılabilir", mail.TextBody);
+        Assert.Equal(c.Name, mail.SenderClinicName);
+        var m = System.Text.RegularExpressions.Regex.Match(mail.TextBody!, @"Anketi aç: \S+/anket#t=(\S+)");
+        Assert.True(m.Success, mail.TextBody);
+        var token = Uri.UnescapeDataString(m.Groups[1].Value);
+        var t = WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Single(x => x.TokenHash == Security.Hash(token)));
+        Assert.Equal(AccessTokenPurpose.Survey, t.Purpose);
+        Assert.Equal(n.DueAtUtc.AddDays(7), t.ExpiresAtUtc, TimeSpan.FromSeconds(1));
+
+        var anon = f.CreateClient();
+        // Anket belirteci randevuyu yönetemez; anket başlığı yalnızca klinik/hekim/zaman.
+        var manage = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/appointments/manage");
+        manage.Headers.Add("X-Appointment-Token", token);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(manage)).StatusCode);
+        var head = await anon.SendAsync(SurveyRequest(HttpMethod.Get, token));
+        Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+        var headBody = await head.ReadAs<JsonElement>();
+        Assert.Equal(c.Name, headBody.GetProperty("clinicName").GetString());
+        Assert.Equal("Dt. Bildirim", headBody.GetProperty("dentistName").GetString());
+        Assert.Equal("no-store", head.Headers.CacheControl?.ToString());
+        Assert.False(headBody.TryGetProperty("treatment", out _));
+
+        // Doğrulama: puan 1–5 zorunlu, yorum en fazla 500 karakter.
+        foreach (var bad in new object[] { new { score = 0 }, new { score = 6 }, new { comment = "puansız" } })
+            Assert.Equal("survey.scoreRequired", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Post, token, bad))));
+        Assert.Equal(HttpStatusCode.BadRequest, (await anon.SendAsync(SurveyRequest(HttpMethod.Post, token, new { score = 4, comment = new string('a', 501) }))).StatusCode);
+
+        var ok = await anon.SendAsync(SurveyRequest(HttpMethod.Post, token, new { score = 4, comment = "  Bekleme kısaydı.  " }));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal(c.Name, (await ok.ReadAs<JsonElement>()).GetProperty("clinicName").GetString());
+        // Tek kullanımlık: ikinci yanıt ve yeniden açma "zaten yanıtlandı".
+        Assert.Equal("survey.alreadyAnswered", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Post, token, new { score = 1 }))));
+        Assert.Equal("survey.alreadyAnswered", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Get, token))));
+        var survey = WithDb(db => db.SatisfactionSurveys.IgnoreQueryFilters().Single(x => x.AppointmentId == id));
+        Assert.Equal((4, "Bekleme kısaydı."), (survey.Score, survey.Comment));
+        Assert.NotNull(WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Single(x => x.Id == t.Id).RevokedAtUtc));
+        var log = WithDb(db => db.AuditLogs.IgnoreQueryFilters().Single(x => x.Action == "survey.respond" && x.EntityId == id.ToString()));
+        Assert.DoesNotContain("Bekleme", log.Details);
+
+        // Rapor (yalnızca panel): gönderilen, yanıt, ortalama, dağılım, yorum.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Istanbul));
+        var r = await (await c.Admin.GetAsync($"/api/v1/clinic/reports?from={today.AddDays(-1):yyyy-MM-dd}&to={today:yyyy-MM-dd}")).ReadAs<JsonElement>();
+        var sv = r.GetProperty("survey");
+        Assert.True(sv.GetProperty("enabled").GetBoolean());
+        Assert.Equal(1, sv.GetProperty("sent").GetInt32());
+        Assert.Equal(1, sv.GetProperty("responses").GetInt32());
+        Assert.Equal(4, sv.GetProperty("averageScore").GetDouble());
+        Assert.Equal(1, sv.GetProperty("responseRate").GetDouble());
+        Assert.Equal([0, 0, 0, 1, 0], sv.GetProperty("scoreCounts").EnumerateArray().Select(x => x.GetInt32()));
+        var comment = Assert.Single(sv.GetProperty("comments").EnumerateArray());
+        Assert.Equal("Bekleme kısaydı.", comment.GetProperty("comment").GetString());
+        Assert.Equal("Anket Hasta", comment.GetProperty("patientName").GetString());
+        // Herkese açık klinik yanıtlarında anket yok (tanıtım sayfası yayında değil → zaten 404; uç noktası panelde).
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/v1/clinic/reports?from={today:yyyy-MM-dd}&to={today:yyyy-MM-dd}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Survey_is_skipped_for_corrected_old_or_unreachable_visits_and_the_link_expires()
+    {
+        var c = await Setup();
+        // "Geldi"den sonra "Gelmedi" olarak düzeltildiyse gönderim anında atlanır.
+        var email = NewEmail();
+        var id = await CompletedVisit(c, email, TimeSpan.FromHours(1));
+        var v = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == id).Version);
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.PostJson($"/api/v1/clinic/appointments/{id}/status", new { version = v, status = "NoShow" })).StatusCode);
+        var n = Assert.Single(NotificationsOf(id), x => x.Kind == NotificationKind.SatisfactionSurvey);
+        await Dispatcher.DispatchAsync([n.Id], n.DueAtUtc, default);
+        n = NotificationsOf(id).Single(x => x.Id == n.Id);
+        Assert.Equal((NotificationStatus.Skipped, "appointment.notCompleted"), (n.Status, n.LastError));
+
+        // 7 günden eski ziyaret geç işaretlenirse anket yok; e-postası olmayan hastaya satır yok.
+        var old = await CompletedVisit(c, NewEmail(), TimeSpan.FromDays(8), "Eski Ziyaret");
+        Assert.DoesNotContain(NotificationsOf(old), x => x.Kind == NotificationKind.SatisfactionSurvey);
+        var noEmail = await CompletedVisit(c, null, TimeSpan.FromHours(2), "E-postasız");
+        Assert.DoesNotContain(NotificationsOf(noEmail), x => x.Kind == NotificationKind.SatisfactionSurvey);
+
+        // Süresi dolan bağlantı: "süresi doldu" (geçersiz bağlantıdan ayrı mesaj).
+        var email2 = NewEmail();
+        var id2 = await CompletedVisit(c, email2, TimeSpan.FromHours(1), "Süre Hasta");
+        var n2 = Assert.Single(NotificationsOf(id2), x => x.Kind == NotificationKind.SatisfactionSurvey);
+        await Dispatcher.DispatchAsync([n2.Id], n2.DueAtUtc, default);
+        var token = Uri.UnescapeDataString(System.Text.RegularExpressions.Regex.Match(LastTo(email2).TextBody!, @"/anket#t=(\S+)").Groups[1].Value);
+        WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Where(x => x.TokenHash == Security.Hash(token))
+            .ExecuteUpdate(u => u.SetProperty(x => x.ExpiresAtUtc, DateTime.UtcNow.AddMinutes(-1))));
+        var anon = f.CreateClient();
+        Assert.Equal("survey.expired", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Get, token))));
+        Assert.Equal("survey.expired", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Post, token, new { score = 5 }))));
+        Assert.Equal("link.invalid", await ErrorCodeOf(await anon.SendAsync(SurveyRequest(HttpMethod.Get, "gecersiz"))));
+    }
+
+    private static async Task<string?> ErrorCodeOf(HttpResponseMessage res) =>
+        (await res.ReadAs<JsonElement>()).TryGetProperty("errorCode", out var e) ? e.GetString() : null;
 }

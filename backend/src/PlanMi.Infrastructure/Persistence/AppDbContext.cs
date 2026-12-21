@@ -44,6 +44,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<AiContentDraft> AiContentDrafts => Set<AiContentDraft>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<EmailDailyUsage> EmailDailyUsages => Set<EmailDailyUsage>();
+    public DbSet<SatisfactionSurvey> SatisfactionSurveys => Set<SatisfactionSurvey>();
 
     public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {

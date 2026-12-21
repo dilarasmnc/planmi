@@ -38,6 +38,7 @@ public interface IAppDbContext
     DbSet<AiContentDraft> AiContentDrafts { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<EmailDailyUsage> EmailDailyUsages { get; }
+    DbSet<SatisfactionSurvey> SatisfactionSurveys { get; }
 
     /// <summary>
     /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.

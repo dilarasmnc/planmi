@@ -347,8 +347,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
           tablosu yalnızca hekim filtresi yokken). Mesai dışı randevu doluluğa girmez ama sayılarda vardır. Tedavi ve
           kaynak dağılımı iptalleri saymaz. Dönemde randevusu olmayan pasif hekim/ünite listelenmez.
           Günlük grafik: randevu (#5B4FD1) + iptal (#E0703A) yığılmış çubuk (validate_palette geçti), ipucu, tablo
-          görünümü. **İç memnuniyet anketi** bölümü hazır (`survey.enabled=false`); 4. aşamada SatisfactionSurveys
-          bağlanınca gönderilen/yanıt/ortalama puan burada görünür (yalnızca klinik içi).
+          görünümü. **İç memnuniyet anketi** bölümü 4.2'de bağlandı (gönderilen/yanıt/ortalama, dağılım, yorumlar; yalnızca klinik içi).
 
 - [x] 3. aşama: klinik tanıtım sayfası, AI asistanları, hasta randevu akışı (tamamlandı)
   - [x] 3.1 tanıtım sayfası verisi + panel düzenleyici (`/panel/page`, `GET/PUT /clinic/page/*`, yalnızca yönetici yazar,
@@ -521,7 +520,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
   - [x] 4.1 bildirimler. **Kuyruk (outbox):** her hasta e-postası `Notifications` satırıdır (`Domain/Entities/Notification`; Kind, DedupKey
         benzersiz, Recipient, Language, DueAtUtc, Status, Attempts, NextAttemptAtUtc, LockedUntilUtc, LastError). Randevu değişikliğiyle **aynı
         işlemde** yazılır (`Application/Notifications/NotificationOutbox`), commit sonrası hemen gönderilir (`FlushAsync`); gönderim hatası
-        randevuyu asla etkilemez. İçerik gönderim anında güncel veriden üretilir (`Jobs/Notifications/NotificationComposer`); durum değiştiyse
+        randevuyu asla etkilemez. İçerik gönderim anında güncel veriden üretilir (`PlanMi.Jobs/Notifications/NotificationComposer`); durum değiştiyse
         Skipped + neden (`appointment.changed`, `appointment.notConfirmed`, `reminder.late`, `session.booked`, `checkup.hasAppointment`…).
         E-postası olmayan veya anonimleştirilmiş hastaya satır yazılmaz. **Olaylar:** oluşturuldu (online + personel; geçmiş randevuya yok),
         onaylandı (Pending→Confirmed), taşındı, hasta iptali, klinik iptali (seri iptali dahil). **Personelin işlemleri de hastaya e-posta
@@ -556,6 +555,25 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `AppointmentTests` (özet uyarısı); E2E `booking.e2e.js` Mailpit'te gönderen adı, Reply-To ve e-postadaki bağlantıyı denetler,
         `reminders.e2e.js` ayar varsayılanı, personel onay kutusu, özet uyarısı ve vazgeçme sayfası.
         Toplam: 280 birim + 113 entegrasyon + 22 Vitest + 10 E2E betiği.
+  - [x] 4.2 iç memnuniyet anketi. **Tablo:** `SatisfactionSurveys` (`Domain/Entities/SatisfactionSurvey`; ClinicId, AppointmentId benzersiz,
+        PatientId, DentistId, Score 1–5 check constraint, Comment ≤ 500). **Zamanlama:** randevu "Geldi" yapılınca aynı işlemde
+        `NotificationKind.SatisfactionSurvey` kuyruğa girer (DedupKey `survey:{randevu}` → randevu başına bir kez; "Geldi" geri alınıp yeniden
+        verilse de ikinci anket yok). Gönderim anı `SurveySchedule.DueAtUtc`: +3 saat; klinik saatiyle ≥ 21:00 → ertesi gün 10:00; < 10:00 →
+        aynı gün 10:00 (yorum: gece yarısından sonraki saatler de sessiz sayıldı). Randevu başlangıcı 7 günden eskiyse (geç işaretlenen eski
+        ziyaret) anket gönderilmez. Gönderim anında `Composer.SurveyAsync`: randevu artık Completed değilse `appointment.notCompleted`,
+        yanıtlanmışsa `survey.answered` ile atlanır. **Bağlantı:** `AccessTokenPurpose.Survey`,
+        7 gün, `{web}/anket[?lang=en]#t=`; yanıtla birlikte belirteç iptal edilir (tek kullanım), benzersiz index ikinci yanıtı da engeller (409).
+        **Uçlar:** `GET/POST /api/v1/public/surveys` (`X-Appointment-Token`; GET Public, POST Booking limiti). Hatalar: `link.invalid`,
+        `survey.expired`, `survey.alreadyAnswered`, `survey.scoreRequired`, `validation.tooLong`. Audit `survey.respond` (yalnızca puan ve
+        `hasComment`; yorum metni audit'e girmez). **Sayfa:** `features/booking/SurveyPage.tsx` (`/anket`), 1–5 radyo grubu (dar ekranda alt
+        alta), "sağlık bilgisi yazmayın" uyarısı, karakter sayacı, yayınlanmaz notu. **Rapor:** `ReportDto.Survey` (gönderilen = dönemdeki
+        randevular için Sent anket bildirimi, yanıt, ortalama, yanıt oranı, 5→1 dağılım, son 20 yorum hasta + hekim adıyla); hekim filtresine
+        ve hekim rolüne uyar (hekim yalnızca kendi randevularının yanıtlarını görür). Hiçbir public uçta dönmez. Klinik bazında açma/kapama
+        ayarı yok (Dilara'ya soruldu). Demo verisi geçmiş ziyaretlerin ~%70'ine anket, bunların ~%55'ine yanıt üretir (nötr yorumlar).
+        **Saklama:** yorum şikâyet metniyle aynı süreye tabi; temizleme 4.3'te.
+        Testler: `SurveyScheduleTests` (birim), `NotificationTests` (anket zamanlaması, tek kullanım, atlama durumları, süre dolumu),
+        `DemoSeedTests`; E2E `survey.e2e.js` (mobil TR + masaüstü EN, durumlar, rapor kartı), `a11y.e2e.js` anket sayfası taraması.
+        Toplam: 287 birim + 115 entegrasyon + 22 Vitest + 11 E2E betiği.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
@@ -580,6 +598,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): 6 aylık kontrol hatırlatmasının ticari elektronik ileti (İYS) kapsamı; önceden onay
       kutusunun metni ve kaydı (ConsentRecords `CheckupReminder`, aydınlatma sürümüne bağlı), aydınlatma metnine ayrıca madde gerekip gerekmediği,
       İYS'ye kayıt yükümlülüğü.
+- [ ] 4.3: anket yorumlarını (`SatisfactionSurveys.Comment`) şikâyet metniyle aynı saklama süresinde temizle.
 - [ ] 4.3: `Notifications` tablosunda gönderilmiş/başarısız satırların alıcı e-postası 30 gün sonra temizlenecek.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları

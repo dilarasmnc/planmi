@@ -725,11 +725,18 @@
     "excludesCancelled": "İptal edilen randevular sayılmaz.",
     "survey": {
       "title": "İç memnuniyet anketi",
-      "pending": "İç memnuniyet anketi 4. aşamada bağlanınca sonuçlar burada görünecek.",
       "sent": "Gönderilen",
       "responses": "Yanıt",
       "average": "Ortalama puan",
-      "privacy": "Anket sonuçları yalnızca klinik içinde görünür; hiçbir zaman herkese açık yayınlanmaz."
+      "privacy": "Anket sonuçları ve yorumlar yalnızca klinik içinde görünür; hiçbir zaman herkese açık yayınlanmaz. Yorumlar şikâyet metinleriyle aynı süre saklanır.",
+      "rate": "yanıt oranı {{rate}}",
+      "outOf": "5 üzerinden",
+      "noResponses": "Bu dönemde henüz anket yanıtı yok. Anket, randevu \"Geldi\" işaretlendikten 3 saat sonra hastaya e-postayla gider.",
+      "distribution": "Puan dağılımı",
+      "score_one": "{{count}} puan",
+      "score_other": "{{count}} puan",
+      "comments": "Son yorumlar",
+      "noComments": "Bu dönemde yorum bırakılmadı."
     },
     "definitions": "İptal oranı = iptal / toplam randevu. Gelmeme oranı = gelmedi / (geldi + gelmedi). Doluluk = iptal edilmemiş randevuların mesai içindeki süresi / müsait süre (mesai − mola − izin − tatil). Günler klinik saat dilimine göredir."
   },
@@ -1140,5 +1147,32 @@
     "invalidTitle": "Bağlantı geçersiz",
     "invalidText": "Bu bağlantının süresi dolmuş veya bağlantı hatalı. Hatırlatmaları durdurmak için kliniği arayabilir ya da e-postayı yanıtlayabilirsiniz.",
     "retry": "Tekrar dene"
+  },
+  "survey": {
+    "title": "Memnuniyet anketi",
+    "heading": "{{clinic}} ziyaretiniz nasıldı?",
+    "about": "{{date}} tarihli, {{dentist}} ile randevunuz.",
+    "question": "Genel olarak ne kadar memnun kaldınız?",
+    "scale": {
+      "1": "Hiç memnun değilim",
+      "2": "Memnun değilim",
+      "3": "Kararsızım",
+      "4": "Memnunum",
+      "5": "Çok memnunum"
+    },
+    "scoreRequired": "Lütfen 1 ile 5 arasında bir puan seçin.",
+    "comment": "Kısa yorumunuz",
+    "noHealthInfo": "Lütfen sağlık bilgisi (şikâyet, teşhis, ilaç, tedavi ayrıntısı) yazmayın. Yalnızca hizmetle ilgili görüşünüzü paylaşın.",
+    "chars": "{{count}} / {{max}} karakter",
+    "submit": "Gönder",
+    "privacy": "Yanıtınız yalnızca {{clinic}} tarafından görülür, hiçbir yerde yayınlanmaz. Bağlantı bir kez kullanılabilir.",
+    "doneTitle": "Yanıtınız alındı",
+    "doneText": "Görüşünüz {{clinic}} ile paylaşıldı. Bu pencereyi kapatabilirsiniz.",
+    "answeredTitle": "Bu anket zaten yanıtlandı",
+    "answeredText": "Her anket bağlantısı bir kez kullanılabilir.",
+    "expiredTitle": "Anketin süresi doldu",
+    "expiredText": "Anket bağlantıları 7 gün geçerlidir.",
+    "invalidTitle": "Bağlantı geçersiz",
+    "invalidText": "Bu anket bağlantısı hatalı. E-postadaki bağlantıyı tamamen kopyaladığınızdan emin olun."
   }
 }

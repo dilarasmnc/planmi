@@ -44,26 +44,33 @@ public sealed class NotificationOutbox(IAppDbContext db, INotificationDispatcher
     /// Randevu olayı için bildirim. Hastanın e-postası yoksa veya hasta anonimleştirildiyse yazılmaz. Tekrar anahtarı
     /// olay başına: randevunun her değişikliği yeni <c>Version</c> alır, aynı değişiklik iki kez kuyruğa girmez.
     /// </summary>
-    public async Task EnqueueAsync(Appointment a, NotificationKind kind, DateTime nowUtc, CancellationToken ct)
+    /// <param name="dueAtUtc">Gönderim zamanı (varsayılan: hemen). İleri tarihli bildirim zamanlanmış işle gider.</param>
+    public async Task EnqueueAsync(Appointment a, NotificationKind kind, DateTime nowUtc, CancellationToken ct, DateTime? dueAtUtc = null)
     {
         // Aynı işlemde yeni eklenen hasta henüz veritabanında değildir: önce izlenen kayda bakılır.
         var p = db.Patients.Local.Where(x => x.Id == a.PatientId).Select(x => new { x.Email, x.PreferredLanguage, x.IsAnonymized }).FirstOrDefault()
                 ?? await db.Patients.IgnoreQueryFilters().AsNoTracking()
                     .Where(x => x.Id == a.PatientId).Select(x => new { x.Email, x.PreferredLanguage, x.IsAnonymized }).FirstOrDefaultAsync(ct);
         if (p is null || p.IsAnonymized || string.IsNullOrWhiteSpace(p.Email)) return;
+        var key = EventKey(kind, a);
+        // Olay başına bir kez (ör. "Geldi" → "Gelmedi" → "Geldi" düzeltmesinde ikinci anket yok); benzersiz indeks son güvence.
+        if (db.Notifications.Local.Any(x => x.DedupKey == key)
+            || await db.Notifications.IgnoreQueryFilters().AnyAsync(x => x.DedupKey == key, ct)) return;
+        var due = dueAtUtc ?? nowUtc;
         var n = new Notification
         {
             ClinicId = a.ClinicId, Kind = kind, AppointmentId = a.Id, PatientId = a.PatientId, AppointmentStartUtc = a.StartUtc,
-            Recipient = p.Email!, Language = p.PreferredLanguage, DueAtUtc = nowUtc, DedupKey = EventKey(kind, a),
+            Recipient = p.Email!, Language = p.PreferredLanguage, DueAtUtc = due, DedupKey = key,
         };
         db.Notifications.Add(n);
-        _pending.Add(n.Id);
+        if (due <= nowUtc) _pending.Add(n.Id);
     }
 
     public static string EventKey(NotificationKind kind, Appointment a) => kind switch
     {
         NotificationKind.AppointmentBooked => $"booked:{a.Id:N}",
         NotificationKind.AppointmentCancelledByPatient or NotificationKind.AppointmentCancelledByClinic => $"cancelled:{a.Id:N}",
+        NotificationKind.SatisfactionSurvey => $"survey:{a.Id:N}",
         _ => $"{kind}:{a.Id:N}:{a.Version:N}",
     };
 

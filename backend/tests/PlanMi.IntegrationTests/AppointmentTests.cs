@@ -549,7 +549,11 @@ public class AppointmentTests(PlanMiFactory f)
         Assert.Equal(2, units.Count);
         Assert.Equal(90, units.Sum(u => u.GetProperty("bookedMinutes").GetInt32())); // 3 × 30 dk açılış saatleri içinde
         Assert.Equal(4, r.GetProperty("treatments")[0].GetProperty("count").GetInt32());
-        Assert.False(r.GetProperty("survey").GetProperty("enabled").GetBoolean());
+        var survey = r.GetProperty("survey");
+        Assert.True(survey.GetProperty("enabled").GetBoolean());
+        Assert.Equal(0, survey.GetProperty("sent").GetInt32());              // henüz "Geldi" yok → anket gönderilmedi
+        Assert.Equal(0, survey.GetProperty("responses").GetInt32());
+        Assert.Equal(JsonValueKind.Null, survey.GetProperty("averageScore").ValueKind);
 
         // Gelmedi oranı: biri geldi, biri gelmedi → 0.5
         var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");

@@ -70,6 +70,7 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.AiContentDrafts.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.Notifications.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
+        await db.SatisfactionSurveys.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.Faqs.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.GalleryImages.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.ClinicSocialLinks.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
@@ -113,7 +114,7 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
         typeof(AppointmentStatusHistory), typeof(TreatmentSeriesSession), typeof(Appointment), typeof(TreatmentSeries), typeof(Patient),
         typeof(ConsentText), typeof(ReservedBlock), typeof(TimeOff), typeof(WorkingHour), typeof(BreakTime), typeof(DentistTreatmentType),
         typeof(TreatmentTypeUnit), typeof(Dentist), typeof(Unit), typeof(TreatmentType), typeof(ClinicOpeningHour), typeof(RefreshToken),
-        typeof(PasswordResetToken), typeof(AuditLog), typeof(User), typeof(Clinic), typeof(Notification),
+        typeof(PasswordResetToken), typeof(AuditLog), typeof(User), typeof(Clinic), typeof(Notification), typeof(SatisfactionSurvey),
         typeof(EmailDailyUsage), // platform sayacı: klinik verisi değil, silinmez
     ];
 
@@ -352,6 +353,31 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
                     else t = t.AddMinutes(30);
                 }
             }
+        }
+
+        // İç memnuniyet anketi (4.2): geçmiş "Geldi" randevularının çoğuna anket gitmiş, bir kısmı yanıtlanmış
+        // (raporlardaki anket kartı demoda dolu görünsün). Yalnızca panelde görünür.
+        foreach (var a in appointments.Where(a => a.Status == AppointmentStatus.Completed && a.EndUtc.AddHours(3) <= now).ToList())
+        {
+            if (rnd.NextDouble() > 0.7) continue;
+            var p = patients.Single(x => x.Id == a.PatientId);
+            var sentAt = a.EndUtc.AddHours(3);
+            db.Notifications.Add(new Notification
+            {
+                ClinicId = clinic.Id, Kind = NotificationKind.SatisfactionSurvey, Channel = NotificationChannel.Email, DedupKey = $"survey:{a.Id:N}",
+                AppointmentId = a.Id, PatientId = p.Id, AppointmentStartUtc = a.StartUtc, Recipient = p.Email!, Language = p.PreferredLanguage,
+                DueAtUtc = sentAt, Status = NotificationStatus.Sent, Attempts = 1, SentAtUtc = sentAt, CreatedAtUtc = a.EndUtc,
+            });
+            if (rnd.NextDouble() > 0.55) continue;
+            var score = Pick(rnd, (0.55, 5), (0.25, 4), (0.10, 3), (0.06, 2), (0.04, 1));
+            var options = DemoContent.SurveyComments.Where(c => score >= 4 ? c.MinScore >= 3 : c.MinScore <= 3).ToArray();
+            var comment = rnd.Next(3) == 0 ? options[rnd.Next(options.Length)] : default;
+            db.SatisfactionSurveys.Add(new SatisfactionSurvey
+            {
+                ClinicId = clinic.Id, AppointmentId = a.Id, PatientId = p.Id, DentistId = a.DentistId, Score = score,
+                Comment = comment.Tr is null ? null : p.PreferredLanguage == Language.En ? comment.En : comment.Tr,
+                CreatedAtUtc = Min(now, sentAt.AddHours(rnd.Next(1, 30))),
+            });
         }
 
         // Tanıtım sayfası (yayında), bölümler, SSS, görseller

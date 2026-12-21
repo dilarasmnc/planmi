@@ -7,7 +7,7 @@ güvenli bağlantıdan yönetir. Klinik ise takvimini, hekimlerini, ünitelerini
 yönetir. Tüm ekranlar Türkçe ve İngilizcedir; sağlık tanıtım mevzuatı ve KVKK baştan tasarıma dahil edilmiştir.
 
 > **Durum:** Faz 1'in 1–3. aşamaları tamamlandı (altyapı, randevu motoru, tanıtım sayfası, AI asistanları, hasta randevu akışı).
-> Sıradaki: 4. aşama (bildirimler, memnuniyet anketi, KVKK saklama işleri, Azure deploy). Ayrıntılar: [CLAUDE.md](CLAUDE.md).
+> Sıradaki: 4. aşamanın kalanı (KVKK saklama işleri, Azure deploy; bildirimler ve iç memnuniyet anketi tamam). Ayrıntılar: [CLAUDE.md](CLAUDE.md).
 
 ## Öne çıkan özellikler
 
@@ -78,7 +78,7 @@ xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub 
 
 | Konu | Karar |
 |---|---|
-| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen memnuniyet anketi (4. aşama). |
+| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen iç memnuniyet anketi: "Geldi"den 3 saat sonra (21:00 sonrası ise ertesi gün 10:00) tek kullanımlık, 7 gün geçerli bağlantı; 1–5 puan + isteğe bağlı yorum ("sağlık bilgisi yazmayın" uyarısı). Sonuçlar yalnızca panel raporlarında, hiçbir herkese açık uçta yok. |
 | Fiyat | Herkese açık hiçbir yerde gösterilmez; fiyat yalnızca iç kullanım içindir. |
 | Galeri | Yalnızca klinik/ekip/ortam görselleri; tedavi öncesi-sonrası ve hasta görseli yasak, panelde kalıcı uyarı. |
 | AI içerik | Abartı, garanti, fiyat/indirim, teşekkür/memnuniyet ifadeleri yasak; taslak yönetici onayı olmadan yayına girmez, yasak ifadelere uyarı. |
@@ -311,6 +311,7 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 - **Birim testleri (AI içerik asistanı):** yasak ifade denetimi (garanti, %100, en iyi, fiyat/indirim/kampanya, ağrısız, teşekkür/memnuniyet,
   öncesi-sonrası; TR/EN, Türkçe karakter/ek farkları, yanlış alarm olmaması; liste `Application/Ai/ProhibitedPhrases.cs`), AI'a giden
   bilgi bloğu (yalnızca klinik/hekim bilgisi, `<`/`>` etkisiz), çıktı doğrulaması (yalnızca JSON, SSS soru+cevap, uzunluk sınırı kelime sınırında).
+- **Birim testleri (anket zamanı):** +3 saat, 21:00 sonrası ertesi gün 10:00, 10:00 öncesi aynı gün 10:00 (klinik saat dilimiyle).
 - **Birim testleri (e-posta):** görünen ad ve Reply-To (satır sonu/boşluk temizliği, geçersiz Reply-To eklenmez), SMTP hatalarının
   geçici (421/452, bağlantı, kimlik doğrulama) ve kalıcı (550/554) ayrımı ve hata kodunda adres olmaması, hatırlatma e-postasında
   değişiklik süresi geçtiyse bağlantı yerine "kliniği arayın", davet e-postaları.
@@ -359,6 +360,9 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     seansa randevu verilmişse gitmez), 6 aylık kontrol (ayar varsayılan kapalı, yalnızca onay veren hastaya, 6–7 ay aralığı,
     anonimleştirilmiş hastaya yok; e-postadaki tek tık vazgeçme bağlantısı yalnızca bu amaçla çalışır, randevuyu yönetemez,
     tekrar tıklamak güvenli, kuyruktaki bildirim atlanır)
+  - İç memnuniyet anketi: "Geldi"den 3 saat sonra gider (21:00 sonrasına denk gelirse ertesi gün 10:00), randevu başına bir kez;
+    "Geldi" geri alınırsa, ziyaret 7 günden eskiyse veya hastanın e-postası yoksa gitmez; bağlantı 7 gün geçerli ve tek kullanımlık,
+    puan zorunlu (1–5), yorum en fazla 500 karakter; sonuç yalnızca panel raporunda (hekim yalnızca kendi randevuları)
   - Kontrol hatırlatması onayı (online): klinik açmadıysa sunulmaz ve kaydedilmez; işaretsiz kutu satır yazmaz
   - Özet: 24 saatten uzun süredir onay bekleyen randevular (en eski önce, kaç gündür beklediği) yalnızca yöneticiye
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
@@ -377,8 +381,9 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `booking.e2e.js` | Hasta online randevu ekranları (mobil + masaüstü, TR + EN, her adımın ekran görüntüsü): tedavi → hekim / "fark etmez" → gün ve saat → bilgiler + KVKK (aydınlatma zorunlu, açık rıza isteğe bağlı, rıza yoksa şikâyet kapalı) → e-posta kodu (Mailpit'ten, konu satırında kod yok) → sonuç (onay e-postasında gönderen adı klinik adıyla, Reply-To kliniğin e-postası; mobilde e-postadaki bağlantı açılır ve belirteç adres çubuğundan silinir) → yönetim bağlantısı (saat değiştirme, iptal, yenileme). **Panel tarafı:** hastanın taşıdığı ve iptal ettiği randevu yöneticinin takviminde görünür (iptal "İptalleri göster" ile, gerekçe ve "Hasta / sistem" geçmişiyle). Hata durumları: eksik bilgi, yanlış kod (kalan hak), seçilen saat bu arada doldu (kod ve bilgiler korunur), yeni KVKK sürümü (onaylar sıfırlanır), süresi dolmuş kod, hasta başına randevu sınırı, onay bekleyen randevu, geçersiz bağlantı; tedavi kartından gelince tedavi seçili. İptal süresi uyarısı (yeni randevu + taşıma). **AI (sahte sağlayıcı):** şikâyet paneli (rıza yoksa kilitli; aydınlatma ve açık rıza metni rıza kutusundan önce okunabilir), fırçalarken kanama + "ateşim yok" acil değil, öneri → "Önerilen" rozeti → 4. adıma taşınması, AI onayı olmadan acil uyarısı + telefon, AI servis hatasında acil uyarısı + elle seçim, acil belirtili randevunun sonuç ekranı. |
 | `content.e2e.js` | AI içerik asistanı (sahte sağlayıcı): elle yazılan yasak ifadeye uyarı (kayıt engellenmez), Hakkımızda taslağı (klinik bilgilerinden; nottaki telefon temizlenir), taslağın forma/sayfaya kendiliğinden girmemesi, düzenle → "Uygula" (forma) → "Kaydet" (sayfaya), AI taslağındaki yasak ifadeye uyarı ve "Vazgeç", EN SEO açıklaması, SSS (soru + cevap), tedavi açıklaması (EN), hekim özgeçmişi, herkese açık sayfada yalnızca kaydedilen metin, mobil EN. |
 | `a11y.e2e.js` | Hasta tarafı erişilebilirlik: axe-core (WCAG 2.0/2.1/2.2 A–AA) tanıtım sayfası, galeri, KVKK sayfası, randevu adımları ve hata durumları, kod adımı, sonuç, yönetim (taşıma/iptal), geçersiz bağlantı ve 404'te masaüstü TR + mobil EN; ciddi/kritik bulgu testi düşürür (`A11Y_REPORT=1` yalnızca raporlar). Klavye: ilk Tab'da "İçeriğe geç", randevunun yalnızca klavyeyle alınması, her odak durağında görünür odak, adım geçişlerinde odağın yeni başlığa taşınması. axe sayfanın CSP'sini kapatmadan yüklenir. |
-| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
+| `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket kartı boş durumu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `reminders.e2e.js` | Kontrol hatırlatması ayarı varsayılan kapalı ve açıklaması, personel formunda isteğe bağlı işaretsiz onay kutusu, Özet'te uzun süredir onay bekleyenler uyarısı, e-postadaki "bu hatırlatmaları almak istemiyorum" sayfası (geçersiz bağlantı, başarı, belirteç adreste değil başlıkta ve adres çubuğundan silinir; mobil TR + masaüstü EN). |
+| `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, yorumlar). |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):
