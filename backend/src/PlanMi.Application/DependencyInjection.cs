@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<Pages.PublicPageService>();
         services.AddScoped<Consent.ConsentTextService>();
         services.AddScoped<Booking.OnlineBookingService>();
+        services.AddScoped<Booking.PatientLinkService>();
         services.AddScoped<Ai.TreatmentSuggester>();
         services.AddScoped<Pages.ContentDraftService>();
         services.AddScoped<Clinics.AvailabilityBlocksService>();

@@ -67,3 +67,7 @@
   .stat-tile { flex-direction: row; justify-content: space-between; align-items: center; padding: .7rem 1rem; }
   .stat-value { font-size: 1.6rem; }
 }
+
+/* Özet: uzun süredir onay bekleyen randevular (4.1) */
+.stale-list { margin: 0; padding-left: 1.1rem; }
+.stale-list li { margin: .2rem 0; }

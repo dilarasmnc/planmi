@@ -98,35 +98,43 @@ public static class BookingEmails
         return Invite(to, name, lang, clinicName, clinicPhone, subject, intro, bookingLink);
     }
 
-    /// <summary>Son tamamlanan randevudan 6 ay sonra kontrol hatırlatması (yalnızca klinik ayarı açıksa).</summary>
-    public static OutgoingMessage Checkup(string to, string name, Language lang, string clinicName, string? clinicPhone, string? bookingLink)
+    /// <summary>
+    /// Son tamamlanan randevudan 6 ay sonra kontrol hatırlatması (klinik ayarı açık ve hasta onay vermişse). Altında tek tıkla
+    /// "bu hatırlatmaları almak istemiyorum" bağlantısı (<paramref name="unsubscribeLink"/>).
+    /// </summary>
+    public static OutgoingMessage Checkup(string to, string name, Language lang, string clinicName, string? clinicPhone, string? bookingLink,
+        string unsubscribeLink)
     {
         var tr = lang == Language.Tr;
         var subject = tr ? $"Kontrol zamanınız geldi – {clinicName}" : $"Time for your check-up – {clinicName}";
         var intro = tr
             ? "Son ziyaretinizin üzerinden yaklaşık 6 ay geçti. Düzenli kontrol için uygun bir zamanda randevu alabilirsiniz."
             : "About 6 months have passed since your last visit. You can book a routine check-up at a convenient time.";
-        return Invite(to, name, lang, clinicName, clinicPhone, subject, intro, bookingLink);
+        return Invite(to, name, lang, clinicName, clinicPhone, subject, intro, bookingLink, unsubscribeLink);
     }
 
     private static OutgoingMessage Invite(string to, string name, Language lang, string clinicName, string? clinicPhone, string subject,
-        string intro, string? bookingLink)
+        string intro, string? bookingLink, string? unsubscribeLink = null)
     {
         var tr = lang == Language.Tr;
         var hello = tr ? $"Merhaba {name}," : $"Hello {name},";
         var call = clinicPhone is null ? null : tr ? $"Telefonla randevu için: {clinicPhone}" : $"To book by phone: {clinicPhone}";
         var button = tr ? "Randevu al" : "Book an appointment";
-        var optOut = tr
-            ? "Bu e-postayı kliniğinizdeki randevu kaydınız nedeniyle aldınız. Bu tür hatırlatmalar istemiyorsanız bu e-postayı yanıtlayarak kliniğe bildirebilirsiniz."
-            : "You received this email because of your appointment record at the clinic. If you do not want such reminders, reply to this email to let the clinic know.";
+        var optOut = unsubscribeLink is not null
+            ? (tr ? "Bu e-postayı, randevu alırken kontrol hatırlatması istediğiniz için aldınız." : "You received this email because you asked for check-up reminders when booking.")
+            : tr
+                ? "Bu e-postayı kliniğinizdeki randevu kaydınız nedeniyle aldınız. Bu tür hatırlatmalar istemiyorsanız bu e-postayı yanıtlayarak kliniğe bildirebilirsiniz."
+                : "You received this email because of your appointment record at the clinic. If you do not want such reminders, reply to this email to let the clinic know.";
+        var unsubscribeText = tr ? "Bu hatırlatmaları almak istemiyorum" : "I do not want these reminders";
         var html = EmailTemplates.Layout($"""
             <p>{E(hello)}</p>
             <p>{E(intro)}</p>
             {(bookingLink is null ? "" : $"<p><a href=\"{E(bookingLink)}\" style=\"background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block\">{E(button)}</a></p>")}
             {(call is null ? "" : $"<p>{E(call)}</p>")}
-            <p style="color:#6b6b7b;font-size:13px">{E(optOut)}</p>
+            <p style="color:#6b6b7b;font-size:13px">{E(optOut)}{(unsubscribeLink is null ? "" : $" <a href=\"{E(unsubscribeLink)}\" style=\"color:#5B4FD1\">{E(unsubscribeText)}</a>")}</p>
             """);
-        var text = $"{hello}\n\n{intro}" + (bookingLink is null ? "" : $"\n\n{button}: {bookingLink}") + (call is null ? "" : $"\n{call}") + $"\n\n{optOut}";
+        var text = $"{hello}\n\n{intro}" + (bookingLink is null ? "" : $"\n\n{button}: {bookingLink}") + (call is null ? "" : $"\n{call}") + $"\n\n{optOut}"
+                   + (unsubscribeLink is null ? "" : $"\n{unsubscribeText}: {unsubscribeLink}");
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
     }
 

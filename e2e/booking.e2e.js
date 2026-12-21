@@ -112,6 +112,7 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   await page.waitForSelector('[data-testid=bk-step-4]:visible')
   check(await page.locator('[data-testid=bk-complaint-locked]').isVisible() && await page.locator('#bk-complaint').count() === 0,
     `${tag}: açık rıza olmadan şikâyet alanı kapalı`)
+  check(await page.locator('[data-testid=bk-checkup]').count() === 0, `${tag}: kontrol hatırlatması klinikte kapalıyken onay kutusu sunulmuyor`)
   check(await page.locator('[data-testid=bk-deadline-warning]').count() === 0, `${tag}: süre dışındaki saatte iptal süresi uyarısı yok`)
   await page.screenshot({ path: out(`${tag}-4-bilgiler`), fullPage: !mobile })
   const email = `hasta-${tag}-${Date.now()}@example.com`

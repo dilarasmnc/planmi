@@ -323,6 +323,7 @@ function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone,
   const { t } = useTranslation()
   const [f, setF] = useState<PatientForm>(() => loadDraft())
   const [notice, setNotice] = useState(false)
+  const [checkup, setCheckup] = useState(false)
   const { explicit, complaint } = assist
   const setExplicit = (v: boolean) => onAssist({ ...assist, explicit: v, aiConsent: v && assist.aiConsent })
   const setComplaint = (v: string) => onAssist({ ...assist, complaint: v })
@@ -380,6 +381,7 @@ function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone,
         consents: {
           informationNoticeTextId: o.consentTexts.informationNoticeTextId, informationNoticeAcknowledged: notice,
           explicitConsentTextId: o.consentTexts.explicitConsentTextId, explicitConsent: explicit, aiTransfer: aiUsed && explicit,
+          checkupReminder: o.checkupReminderOffered && checkup,
         },
       },
     }),
@@ -443,7 +445,8 @@ function Details({ o, slot, treatmentId, lang, assist, aiUsed, onAssist, onDone,
 
         <ConsentBlock slug={o.slug} lang={lang} notice={notice} explicit={explicit} complaint={complaint} changed={consentChanged}
           noticeError={touched && !!errors.notice} aiSent={aiUsed && explicit}
-          onNotice={(v) => { setNotice(v); setConsentChanged(false) }} onExplicit={setExplicit} onComplaint={setComplaint} />
+          onNotice={(v) => { setNotice(v); setConsentChanged(false) }} onExplicit={setExplicit} onComplaint={setComplaint}
+          checkupOffered={o.checkupReminderOffered} checkup={checkup} onCheckup={setCheckup} />
 
         {send.error && !(send.error instanceof ApiError && send.error.errorCode === 'otp.resendTooSoon') && (
           <p className="alert alert-error" role="alert" data-testid="bk-send-error">{sendErrorText(send.error, t)}</p>
@@ -540,9 +543,11 @@ function CreateError({ e, phone }: { e: unknown; phone: string | null }) {
 }
 
 /** Aydınlatma (zorunlu, "okudum, bilgilendirildim") + açık rıza (isteğe bağlı; yoksa şikâyet alanı kapalı). */
-function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, noticeError, aiSent, onNotice, onExplicit, onComplaint }: {
+function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, noticeError, aiSent, onNotice, onExplicit, onComplaint,
+  checkupOffered, checkup, onCheckup }: {
   slug: string; lang: 'tr' | 'en'; notice: boolean; explicit: boolean; complaint: string; changed: boolean; noticeError: boolean; aiSent: boolean
   onNotice: (v: boolean) => void; onExplicit: (v: boolean) => void; onComplaint: (v: string) => void
+  checkupOffered: boolean; checkup: boolean; onCheckup: (v: boolean) => void
 }) {
   const { t } = useTranslation()
   const kvkkHref = `/klinik/${slug}/kvkk${lang === 'en' ? '?lang=en' : ''}`
@@ -571,6 +576,14 @@ function ConsentBlock({ slug, lang, notice, explicit, complaint, changed, notice
           {aiSent && <span className="hint" data-testid="bk-ai-sent">{t('booking.aiSentNote')}</span>}
         </div>
       ) : <p className="hint bk-locked" data-testid="bk-complaint-locked">{t('booking.complaintLocked')}</p>}
+      {/* Kontrol hatırlatması: ticari ileti sayılabilir → önceden onay; isteğe bağlı, varsayılan işaretsiz (4.1). */}
+      {checkupOffered && (
+        <label className="bk-check">
+          <input type="checkbox" checked={checkup} onChange={(e) => onCheckup(e.target.checked)} data-testid="bk-checkup" />
+          <span>{t('booking.checkupReminder')} <span className="bk-opt">{t('booking.optional')}</span><br />
+            <span className="hint">{t('booking.checkupReminderHint')}</span></span>
+        </label>
+      )}
       <p className="hint">{t('booking.kvkkMore')} <Link to={kvkkHref} target="_blank" rel="noopener">{t('booking.kvkkPage')}</Link></p>
     </fieldset>
   )

@@ -27,7 +27,8 @@ public class Clinic : Entity
     public int PatientChangeDeadlineHours { get; set; } = 24;
     public bool Reminder2hEnabled { get; set; } = true;
     /// <summary>Son tamamlanan randevudan 6 ay sonra "kontrol zamanı" e-postası (4.1).</summary>
-    public bool CheckupReminderEnabled { get; set; } = true;
+    /// Varsayılan kapalı; açıkken bile yalnızca onay veren hastalara gider (ConsentKind.CheckupReminder).
+    public bool CheckupReminderEnabled { get; set; }
     /// <summary>Online randevu en az bu kadar saat sonrası için alınabilir.</summary>
     public int OnlineBookingMinLeadHours { get; set; } = 2;
     /// <summary>Online randevu en fazla bu kadar gün sonrası için alınabilir.</summary>

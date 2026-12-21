@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PlanMi.Application.Abstractions;
 using PlanMi.Application.Booking;
 using PlanMi.Application.Common;
+using PlanMi.Application.Consent;
 using PlanMi.Application.Emails;
 using PlanMi.Domain.Entities;
 using PlanMi.Domain.Enums;
@@ -20,6 +21,8 @@ public sealed record ComposedNotification(OutgoingMessage? Message, string? Skip
 /// </summary>
 public static class NotificationComposer
 {
+    public const int UnsubscribeLinkDays = 365;
+
     public static async Task<ComposedNotification> ComposeAsync(IAppDbContext db, Notification n, DateTime now, string publicWebUrl, CancellationToken ct)
     {
         var c = await db.Clinics.AsNoTracking().FirstOrDefaultAsync(x => x.Id == n.ClinicId, ct);
@@ -120,8 +123,23 @@ public static class NotificationComposer
         var hasFuture = await db.Appointments.IgnoreQueryFilters().AnyAsync(a => a.ClinicId == c.Id && a.PatientId == p.Id && a.StartUtc > now
             && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed), ct);
         if (hasFuture) return ComposedNotification.Skip("checkup.hasAppointment");
+        if (!await CheckupConsent.HasAsync(db, c.Id, p.Id, ct)) return ComposedNotification.Skip("checkup.noConsent");
+        var lastVisit = await db.Appointments.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.ClinicId == c.Id && a.PatientId == p.Id && a.Status == AppointmentStatus.Completed)
+            .OrderByDescending(a => a.StartUtc).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct);
+        if (lastVisit is not { } visitId) return ComposedNotification.Skip("checkup.noVisit");
         var link = await BookingLinkAsync(db, c, p.PreferredLanguage, web, null, ct);
-        return new(BookingEmails.Checkup(to, p.FullName, p.PreferredLanguage, c.Name, c.Phone, link), null);
+
+        // Tek tıkla "bu hatırlatmaları almak istemiyorum": ayrı amaçlı belirteç (randevuyu yönetemez), 1 yıl geçerli.
+        var raw = Security.NewToken();
+        var token = new AppointmentAccessToken
+        {
+            ClinicId = c.Id, AppointmentId = visitId, Purpose = AccessTokenPurpose.Unsubscribe, TokenHash = Security.Hash(raw),
+            ExpiresAtUtc = now.AddDays(UnsubscribeLinkDays),
+        };
+        db.AppointmentAccessTokens.Add(token);
+        var unsubscribe = $"{web}/hatirlatma-iptal{(p.PreferredLanguage == Language.En ? "?lang=en" : "")}#t={Uri.EscapeDataString(raw)}";
+        return new(BookingEmails.Checkup(to, p.FullName, p.PreferredLanguage, c.Name, c.Phone, link, unsubscribe), null, token);
     }
 
     /// <summary>Online randevu bağlantısı yalnızca tanıtım sayfası yayındaysa (yayında değilse e-postada yalnızca telefon).</summary>

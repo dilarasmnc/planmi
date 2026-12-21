@@ -83,9 +83,13 @@ public class NotificationEmailTests
             new DateOnly(2027, 1, 11), "http://web/klinik/demo/randevu?tedavi=1");
         Assert.Contains("Kanal tedavisi tedavinizin 2/3. seansı 11.01.2027", withLink.TextBody);
         Assert.Contains("http://web/klinik/demo/randevu?tedavi=1", withLink.TextBody);
-        var checkup = BookingEmails.Checkup("h@example.com", "Jane", Language.En, "Papatya", "0216", null);
+        Assert.Contains("yanıtlayarak", withLink.TextBody); // sonraki seans: tedaviye bağlı, yanıtla notu
+        var checkup = BookingEmails.Checkup("h@example.com", "Jane", Language.En, "Papatya", "0216", null, "http://web/hatirlatma-iptal?lang=en#t=abc");
         Assert.Equal("Time for your check-up – Papatya", checkup.Subject);
         Assert.Contains("0216", checkup.TextBody);
-        Assert.Contains("reply to this email", checkup.TextBody);
+        // Kontrol hatırlatması: "yanıtla" değil, tek tıkla bağlantı.
+        Assert.DoesNotContain("reply to this email", checkup.TextBody);
+        Assert.Contains("I do not want these reminders: http://web/hatirlatma-iptal?lang=en#t=abc", checkup.TextBody);
+        Assert.Contains("href=\"http://web/hatirlatma-iptal?lang=en#t=abc\"", checkup.HtmlBody);
     }
 }

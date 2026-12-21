@@ -84,6 +84,7 @@ xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub 
 | AI içerik | Abartı, garanti, fiyat/indirim, teşekkür/memnuniyet ifadeleri yasak; taslak yönetici onayı olmadan yayına girmez, yasak ifadelere uyarı. |
 | Hastadan alınan veri | Yalnızca ad, telefon, e-posta. Hasta hesabı yok; e-posta kodla doğrulanır. |
 | Onaylar | Aydınlatma (zorunlu), açık rıza (isteğe bağlı; şikâyet/sağlık verisi için) ve yurt dışı AI aktarımı (ayrı, varsayılan kapalı) **ayrı ayrı**, metin sürümüyle ve zaman damgalı kaydedilir. |
+| Kontrol hatırlatması | Ticari ileti sayılabileceği için klinikte varsayılan kapalı; açıkken yalnızca randevu alırken isteğe bağlı kutuyu işaretleyen hastaya gider (onay ayrı kaydedilir). E-postada tek tıkla vazgeçme bağlantısı. |
 | AI'a giden veri | Ad/telefon/e-posta asla gitmez; şikâyet metni yalnızca AI onayıyla ve kişisel veri temizlenerek gider. Acil belirti kontrolü AI'dan bağımsızdır. |
 | Görünürlük | Randevu notları ve şikâyetler yalnızca o kliniğin personeline görünür; herkese açık yanıtlarda iç alan yoktur (testli). |
 | Saklama | Klinik bazında saklama süreleri; şikâyet metinleri süre sonunda silinir, hasta talebiyle anonimleştirme (4. aşama işleri). |
@@ -354,8 +355,12 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     Reply-To kliniğin e-postası, e-postası olmayan hastaya kayıt yok), taşımada yönetim bağlantısı süresinin uzaması,
     geçici hata (sayılmadan yeniden deneme) ve kalıcı hata (3 deneme), günlük sınır ve ertesi güne erteleme, 24 saat / 2 saat
     hatırlatmasının bir kez gitmesi ve taşınan randevuyu izlemesi (son 24 saatte alınan randevuya 24 saat hatırlatması yok,
-    2 saat kapalıysa yok, iptalde yok), sonraki seans daveti (yalnızca gündüz, yayında değilse bağlantısız), 6 aylık kontrol
-    (6–7 ay aralığı, ayar kapalıysa yok, anonimleştirilmiş hastaya yok)
+    2 saat kapalıysa yok, iptalde yok; 2 saat hatırlatması yine gider), sonraki seans daveti (yalnızca gündüz, yayında değilse bağlantısız,
+    seansa randevu verilmişse gitmez), 6 aylık kontrol (ayar varsayılan kapalı, yalnızca onay veren hastaya, 6–7 ay aralığı,
+    anonimleştirilmiş hastaya yok; e-postadaki tek tık vazgeçme bağlantısı yalnızca bu amaçla çalışır, randevuyu yönetemez,
+    tekrar tıklamak güvenli, kuyruktaki bildirim atlanır)
+  - Kontrol hatırlatması onayı (online): klinik açmadıysa sunulmaz ve kaydedilmez; işaretsiz kutu satır yazmaz
+  - Özet: 24 saatten uzun süredir onay bekleyen randevular (en eski önce, kaç gündür beklediği) yalnızca yöneticiye
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
 
 ### Uçtan uca (E2E) testler — `e2e/`
@@ -373,6 +378,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `content.e2e.js` | AI içerik asistanı (sahte sağlayıcı): elle yazılan yasak ifadeye uyarı (kayıt engellenmez), Hakkımızda taslağı (klinik bilgilerinden; nottaki telefon temizlenir), taslağın forma/sayfaya kendiliğinden girmemesi, düzenle → "Uygula" (forma) → "Kaydet" (sayfaya), AI taslağındaki yasak ifadeye uyarı ve "Vazgeç", EN SEO açıklaması, SSS (soru + cevap), tedavi açıklaması (EN), hekim özgeçmişi, herkese açık sayfada yalnızca kaydedilen metin, mobil EN. |
 | `a11y.e2e.js` | Hasta tarafı erişilebilirlik: axe-core (WCAG 2.0/2.1/2.2 A–AA) tanıtım sayfası, galeri, KVKK sayfası, randevu adımları ve hata durumları, kod adımı, sonuç, yönetim (taşıma/iptal), geçersiz bağlantı ve 404'te masaüstü TR + mobil EN; ciddi/kritik bulgu testi düşürür (`A11Y_REPORT=1` yalnızca raporlar). Klavye: ilk Tab'da "İçeriğe geç", randevunun yalnızca klavyeyle alınması, her odak durağında görünür odak, adım geçişlerinde odağın yeni başlığa taşınması. axe sayfanın CSP'sini kapatmadan yüklenir. |
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket yer tutucusu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
+| `reminders.e2e.js` | Kontrol hatırlatması ayarı varsayılan kapalı ve açıklaması, personel formunda isteğe bağlı işaretsiz onay kutusu, Özet'te uzun süredir onay bekleyenler uyarısı, e-postadaki "bu hatırlatmaları almak istemiyorum" sayfası (geçersiz bağlantı, başarı, belirteç adreste değil başlıkta ve adres çubuğundan silinir; mobil TR + masaüstü EN). |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):

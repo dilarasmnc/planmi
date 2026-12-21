@@ -174,6 +174,15 @@
       "pendingOwn": "Awaiting confirmation",
       "weekCancelled": "Cancelled this week",
       "weekCancelledOwn": "Cancelled this week"
+    },
+    "stalePending": {
+      "title_one": "{{count}} appointment has been awaiting confirmation for more than 24 hours",
+      "title_other": "{{count}} appointments have been awaiting confirmation for more than 24 hours",
+      "body": "Reminders are not sent for unconfirmed appointments. Confirm them in the calendar or contact the patient.",
+      "waiting_one": "waiting for {{count}} day",
+      "waiting_other": "waiting for {{count}} days",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more"
     }
   },
   "errors": {
@@ -450,7 +459,9 @@
     "kvkkTitle": "Privacy (KVKK)",
     "explicitConsent": "The patient gave explicit consent (optional).",
     "explicitConsentHint": "The complaint (health data) is recorded only with the patient's explicit consent. Without it, the appointment is still created.",
-    "complaintNeedsConsent": "The complaint field opens once the patient gives explicit consent."
+    "complaintNeedsConsent": "The complaint field opens once the patient gives explicit consent.",
+    "checkupConsent": "The patient would like an email reminder when a check-up is due (optional).",
+    "checkupConsentHint": "Tick only if the patient explicitly asks. The patient can opt out with the link in the email."
   },
   "series": {
     "title": "Treatment series",
@@ -632,7 +643,7 @@
     "reminder2h": "Send a reminder 2 hours before",
     "reminder2hHint": "the 24-hour reminder is always sent (unless the appointment was booked within the last 24 hours)",
     "checkupReminder": "Send a check-up reminder 6 months after the last visit",
-    "checkupReminderHint": "once, to patients with an email address and no upcoming appointment; patients can opt out by replying",
+    "checkupReminderHint": "off by default; when on, sent once only to patients who ticked that they want check-up reminders when booking and have no upcoming appointment. The email has a one-click opt-out link",
     "retention": "KVKK retention periods",
     "retentionHint": "Data is deleted or anonymised automatically when the period ends. Confirm with your legal advisor before going live.",
     "patientRetention": "Patient data retention",
@@ -1043,7 +1054,9 @@
     "emergencyCall": "Call for an urgent appointment: {{phone}}",
     "emergencyContinue": "If it isn't urgent, you can still book a regular appointment below.",
     "chooseTreatment": "Choose a treatment",
-    "aiSentNote": "With your consent, your complaint was sent to the AI service, with personal details removed, to suggest an appointment type."
+    "aiSentNote": "With your consent, your complaint was sent to the AI service, with personal details removed, to suggest an appointment type.",
+    "checkupReminder": "I would like an email reminder when my check-up is due.",
+    "checkupReminderHint": "Sent once about 6 months after your last visit. You can opt out at any time with the link in the email."
   },
   "manage": {
     "title": "Your appointment",
@@ -1117,5 +1130,15 @@
     },
     "saveFirst": "Save first to use an AI draft; it is prepared from the saved details (name, duration).",
     "saveFirstDentist": "Save first to use an AI draft; it is prepared from the saved details (name, title, specialty, education, experience)."
+  },
+  "unsubscribe": {
+    "title": "Check-up reminders",
+    "doneTitle": "Check-up reminders stopped",
+    "doneText": "{{clinic}} will no longer send you check-up reminder emails.",
+    "stillSent": "When you book an appointment, you will still receive confirmation, change and appointment reminder emails.",
+    "changeMind": "If you change your mind, you can ask again at your next booking or call the clinic:",
+    "invalidTitle": "Invalid link",
+    "invalidText": "This link has expired or is incorrect. To stop reminders, call the clinic or reply to the email.",
+    "retry": "Try again"
   }
 }

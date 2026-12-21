@@ -25,7 +25,8 @@ public sealed record BookingConsentTextsDto(Guid InformationNoticeTextId, int In
     Guid ExplicitConsentTextId, int ExplicitConsentVersion);
 public sealed record BookingOptionsDto(string Slug, string Name, string? Phone, string TimeZoneId, int MinLeadHours,
     int MaxDaysAhead, int ChangeDeadlineHours, DateTime EarliestStartUtc, DateTime LatestStartUtc,
-    IReadOnlyList<BookingTreatmentDto> Treatments, IReadOnlyList<BookingDentistDto> Dentists, BookingConsentTextsDto ConsentTexts);
+    IReadOnlyList<BookingTreatmentDto> Treatments, IReadOnlyList<BookingDentistDto> Dentists, BookingConsentTextsDto ConsentTexts,
+    bool CheckupReminderOffered);
 
 public sealed record BookingSlotDto(DateTime StartUtc, DateTime EndUtc, Guid DentistId);
 
@@ -38,7 +39,7 @@ public sealed record OnlinePatientInput(string FullName, string Phone, string Em
 /// Açık rıza ve AI aktarımı isteğe bağlı; AI aktarımı açık rıza olmadan verilemez.
 /// </summary>
 public sealed record BookingConsentInput(Guid InformationNoticeTextId, bool InformationNoticeAcknowledged,
-    Guid ExplicitConsentTextId, bool ExplicitConsent, bool AiTransfer);
+    Guid ExplicitConsentTextId, bool ExplicitConsent, bool AiTransfer, bool CheckupReminder = false);
 public sealed record CreateOnlineAppointmentRequest(Guid TreatmentTypeId, Guid? DentistId, DateTimeOffset Start,
     OnlinePatientInput Patient, string Code, BookingConsentInput Consents, string? ComplaintText, string? Website);
 
@@ -99,7 +100,7 @@ public sealed class OnlineBookingService(
         var texts = await CurrentTextsAsync(c.Id, ct);
         var (earliest, latest) = Window(c);
         return new BookingOptionsDto(c.Slug, c.Name, c.Phone, c.TimeZoneId, c.OnlineBookingMinLeadHours, c.OnlineBookingMaxDaysAhead,
-            c.PatientChangeDeadlineHours, earliest, latest, treatmentDtos, dentistDtos, texts);
+            c.PatientChangeDeadlineHours, earliest, latest, treatmentDtos, dentistDtos, texts, c.CheckupReminderEnabled);
     }
 
     public async Task<IReadOnlyList<BookingSlotDto>> GetSlotsAsync(string slug, Guid treatmentTypeId, Guid? dentistId,
@@ -268,6 +269,10 @@ public sealed class OnlineBookingService(
             });
             db.ConsentRecords.AddRange(ConsentTextService.Records(c.Id, patient.Id, a.Id, ConsentChannel.Online, null, tenant.IpAddress,
                 texts.InformationNoticeTextId, texts.ExplicitConsentTextId, consents.ExplicitConsent, consents.AiTransfer));
+            // Kontrol hatırlatması onayı (isteğe bağlı, varsayılan işaretsiz): yalnızca işaretlenince ayrı satır.
+            if (consents.CheckupReminder && c.CheckupReminderEnabled)
+                db.ConsentRecords.Add(CheckupConsent.Record(c.Id, patient.Id, a.Id, ConsentChannel.Online, null, tenant.IpAddress,
+                    texts.InformationNoticeTextId, granted: true));
 
             var code = await db.EmailVerificationCodes.FirstAsync(x => x.Id == codeId, tc);
             if (code.ConsumedAtUtc is not null) throw Bad("code", "otp.expired"); // aynı kodla eşzamanlı ikinci istek
@@ -283,6 +288,7 @@ public sealed class OnlineBookingService(
             {
                 a.DentistId, a.StartUtc, a.EndUtc, status = a.Status.ToString(), hasComplaint = complaint is not null,
                 explicitConsent = consents.ExplicitConsent, aiTransfer = consents.AiTransfer,
+                checkupReminder = consents.CheckupReminder && c.CheckupReminderEnabled,
             });
             await outbox.EnqueueAsync(a, NotificationKind.AppointmentBooked, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);

@@ -55,6 +55,8 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
   const [note, setNote] = useState('')
   const [consent, setConsent] = useState(false)
   const [explicitConsent, setExplicitConsent] = useState(false)
+  const [checkupConsent, setCheckupConsent] = useState(false)
+  const checkupOffered = !!settings?.checkupReminderEnabled
   const [source, setSource] = useState<'Phone' | 'WalkIn' | 'Staff'>('Phone')
 
   const activeTreatments = treatments.filter((x) => x.isActive)
@@ -92,6 +94,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
         durationMinutes: duration === '' ? null : duration,
         isEmergency, allowOutsideWorkingHours, source,
         complaintText: (explicitConsent && complaint.trim()) || null, note: note || null, informationNoticeConfirmed: consent, explicitConsent,
+        checkupReminderConsent: checkupOffered && checkupConsent,
       },
     }),
     onSuccess: (d) => {
@@ -256,6 +259,12 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
               <span className="hint">{t('appointment.complaintHint')}</span>
             </div>
           ) : <p className="hint" style={{ margin: 0 }} data-testid="complaint-locked">{t('appointment.complaintNeedsConsent')}</p>}
+          {checkupOffered && (
+            <label className="consent">
+              <input type="checkbox" checked={checkupConsent} onChange={(e) => setCheckupConsent(e.target.checked)} data-testid="staff-checkup" />
+              <span>{t('appointment.checkupConsent')}<br /><span className="hint">{t('appointment.checkupConsentHint')}</span></span>
+            </label>
+          )}
         </fieldset>
         <div className="field">
           <label htmlFor="nt">{t('appointment.note')}</label>

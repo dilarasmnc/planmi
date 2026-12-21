@@ -149,7 +149,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 ## İş kuralı varsayılanları (onaylı)
 - Online randevu durumu klinik ayarı (varsayılan otomatik onay). Slot adımı 15 dk (klinik ayarı).
 - "Fark etmez" → en erken boş hekim. Ünite hastaya sorulmaz, uygun olan atanır (TreatmentTypeUnits boşsa tümü).
-- Hatırlatma: 24 saat + 2 saat (2 saat klinik ayarıyla kapatılabilir), 6 ay kontrol, sonraki seans.
+- Hatırlatma: 24 saat + 2 saat (2 saat klinik ayarıyla kapatılabilir), 6 ay kontrol (varsayılan kapalı, yalnızca onay veren hastaya), sonraki seans.
 - Hasta iptal/değişiklik sınırı klinik ayarı, varsayılan 24 saat.
 - Çok seanslı tedavi: seri oluşturulur; seanslar hemen veya sonradan randevuya bağlanır; randevusuz seans
   yaklaşınca "sonraki seansınızı planlayın" hatırlatması.
@@ -269,6 +269,17 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   README'de Azure bütçe uyarısı kurma adımı. Refresh token'ın cookie'ye taşınması gerçek kliniklere geçişe kalır (Yapılacaklar).
 - **AI anahtarları:** Groq ve Gemini anahtarlarını Azure ayarlarına Dilara girer (sohbette paylaşılmaz).
 - **Hukukçu teyidi:** demo için gerekmez; **gerçek hasta verisi girilmeden önce zorunlu** (Yapılacaklar).
+- **4.1 ek kararlar (onaylı):**
+  - **6 aylık kontrol hatırlatması** ticari elektronik ileti sayılabileceği için **önceden onay** gerekir: klinik ayarı **varsayılan kapalı**;
+    açıkken bile yalnızca randevu alırken "Kontrol zamanım geldiğinde e-posta ile hatırlatılmak istiyorum" kutusunu (isteğe bağlı,
+    varsayılan işaretsiz) işaretleyen hastalara. Aynı kutu personel formunda. Onay `ConsentRecords`'a ayrı satır (`CheckupReminder`).
+    E-postada tek tıkla "bu hatırlatmaları almak istemiyorum" bağlantısı (yanıtla değil). Hukukçu listesinde kalır.
+  - Hatırlatma yalnızca onaylı randevulara; **Özet sayfasında 24 saatten uzun süredir onay bekleyenler için yöneticiye uyarı.**
+  - Son 24 saatte alınan randevuya 24 saat hatırlatması yok, **2 saat hatırlatması gider** (testle doğrulandı).
+  - Sonraki seans daveti 7 gün kala, yalnızca o seansa henüz randevu verilmemişse. Personel işlemlerinde e-posta: ayar yok.
+  - **Kuyruktaki alıcı adresi:** gönderilmiş/başarısız bildirim satırlarında 30 gün sonra temizlenir (4.3).
+  - **Azure'da demo (4.4'te ayrıntı):** `seed-demo` yalnızca ayrı bir ortam değişkeniyle açıkça izin verilen ortamda çalışır; demo hesap
+    şifreleri repodaki sabit değerden değil ortam değişkeninden gelir (repo public).
 
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
@@ -524,15 +535,27 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         sınırında durur, kalanlar ertesi UTC günü 00:05'e ertelenir (`quota.daily`).
         **Zamanlayıcı** (`NotificationScheduler`, yalnızca aktif klinikler): 24 sa hatırlatma (Confirmed, başlangıca 2–24 sa; saat en az 24 sa
         önce belirlenmişse — son Created/Rescheduled geçmişine göre), 2 sa (`Reminder2hEnabled`, 0–2 sa; saat en az 2 sa önce belirlenmişse),
-        sonraki seans (aktif seride randevusuz seans, planlanan gün 7 gün içinde, klinik saatiyle 10:00–20:00), 6 ay kontrol
-        (`Clinic.CheckupReminderEnabled`, **varsayılan açık**, ayarlar ekranında; son Completed ziyaret 6–7 ay önce, gelecek aktif randevu yok,
-        10:00–20:00; davet e-postasında "istemiyorsanız yanıtlayın" notu). Hatırlatmalar yalnızca Confirmed randevulara.
+        sonraki seans (aktif seride randevusuz seans, planlanan gün 7 gün içinde, klinik saatiyle 10:00–20:00; e-postada "yanıtlayın"
+        notu), 6 ay kontrol (`Clinic.CheckupReminderEnabled`, **varsayılan kapalı**, ayarlar ekranında; yalnızca **onayı yürürlükte**
+        hastalar — `Application/Consent/CheckupConsent`: en son `CheckupReminder` satırı Granted; son Completed ziyaret 6–7 ay önce, gelecek
+        aktif randevu yok, 10:00–20:00). Hatırlatmalar yalnızca Confirmed randevulara.
+        **Kontrol onayı:** online formda (`checkupReminderOffered` ise) ve personel formunda (`checkupReminderConsent`) isteğe bağlı,
+        işaretsiz kutu; işaretlenince ayrı satır (Granted=true, kanal Online/Staff, metin = yürürlükteki aydınlatma sürümü). İşaretsiz kutu
+        satır yazmaz (tercihi değiştirmez). **Tek tıkla vazgeçme:** kontrol e-postasında `{web}/hatirlatma-iptal#t=…`; belirteç ayrı amaçlı
+        (`AccessTokenPurpose.Unsubscribe`, son ziyaret randevusuna bağlı, 1 yıl, randevuyu yönetemez). Sayfa açılınca bir kez
+        `POST /api/v1/public/reminders/unsubscribe` (başlıkta belirteç, `Booking` limiti; `Booking/PatientLinkService`): Granted=false satırı +
+        audit `patient.checkupReminder.optOut`; tekrar tıklamak güvenli. Kuyruktaki kontrol bildirimi gönderim anında `checkup.noConsent`
+        ile atlanır. Migration `CheckupReminderConsent` tüm klinikleri kapalıya alır.
+        **Özet uyarısı:** `DashboardDto.StalePending` (yalnızca yönetici): 24 saatten uzun süredir Pending, başlangıcı gelmemiş randevular
+        (en eski önce, en fazla 20; `PendingDays`), her satır o günün takvimine gider.
         DedupKey'ler: `r24:{id}:{başlangıç}`, `r2:…` (taşınan randevuya yeni hatırlatma), `ns:{seans}:{gün}`, `cu:{hasta}:{son ziyaret}`.
         **Gönderici:** `SmtpEmailSender.Compose`: From adı `{Klinik} · {Email__FromName}` (satır sonu temizlenir), adres `Email__FromAddress`,
         Reply-To kliniğin e-postası (geçersiz/boşsa yok). **Çalıştırıcılar:** `PlanMi.Functions` (isolated, Timer `0 */15 * * * *` →
         `NotificationJob`) ve API içi `InProcessJobRunner` (`Jobs__InProcessIntervalSeconds`; Development 60 sn, varsayılan kapalı).
-        Testler: `NotificationTests` (entegrasyon, 8), `NotificationEmailTests` (birim); E2E `booking.e2e.js` Mailpit'te gönderen adı,
-        Reply-To ve e-postadaki bağlantıyı denetler. Toplam: 280 birim + 111 entegrasyon + 22 Vitest + 9 E2E betiği.
+        Testler: `NotificationTests` (entegrasyon, 8), `NotificationEmailTests` (birim), `OnlineBookingTests` (kontrol onayı),
+        `AppointmentTests` (özet uyarısı); E2E `booking.e2e.js` Mailpit'te gönderen adı, Reply-To ve e-postadaki bağlantıyı denetler,
+        `reminders.e2e.js` ayar varsayılanı, personel onay kutusu, özet uyarısı ve vazgeçme sayfası.
+        Toplam: 280 birim + 113 entegrasyon + 22 Vitest + 10 E2E betiği.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
@@ -554,9 +577,10 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
 - [ ] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** (kişisel veri) de anonimleştirme/saklama
       süresine dahil edilecek.
-- [ ] **Dilara'ya soruldu (4.1):** 6 aylık kontrol hatırlatması ticari elektronik ileti (İYS) sayılır mı? Şimdilik varsayılan açık,
-      klinik ayarıyla kapatılabilir, e-postada "istemiyorsanız yanıtlayın" notu var. Hukukçu teyidiyle birlikte netleşecek.
-- [ ] 4.3: `Notifications` tablosundaki alıcı e-postası (kişisel veri) eski kayıtlarda temizlenecek/anonimleştirilecek.
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): 6 aylık kontrol hatırlatmasının ticari elektronik ileti (İYS) kapsamı; önceden onay
+      kutusunun metni ve kaydı (ConsentRecords `CheckupReminder`, aydınlatma sürümüne bağlı), aydınlatma metnine ayrıca madde gerekip gerekmediği,
+      İYS'ye kayıt yükümlülüğü.
+- [ ] 4.3: `Notifications` tablosunda gönderilmiş/başarısız satırların alıcı e-postası 30 gün sonra temizlenecek.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.

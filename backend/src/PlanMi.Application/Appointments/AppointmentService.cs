@@ -18,12 +18,13 @@ public sealed record PatientDto(Guid Id, string FullName, string? Phone, string?
 /// <c>UnitId</c> boşsa uygun ilk ünite atanır.
 /// KVKK (online akışla aynı kurallar): <c>InformationNoticeConfirmed</c> "Hastaya aydınlatma metni bildirildi" — zorunlu
 /// (bilgilendirmedir, rıza değil). <c>ExplicitConsent</c> "Hasta açık rıza verdi" — isteğe bağlı; şikâyet yalnızca açık rızayla girilir.
+/// <c>CheckupReminderConsent</c>: hasta kontrol hatırlatması istedi (isteğe bağlı; işaretlenince ayrı onay satırı, 4.1).
 /// </summary>
 public sealed record CreateAppointmentRequest(
     Guid? PatientId, PatientInput? Patient, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId,
     DateTimeOffset Start, int? DurationMinutes, bool IsEmergency, bool AllowOutsideWorkingHours,
     AppointmentSource? Source, string? ComplaintText, string? Note, bool InformationNoticeConfirmed, Guid? SeriesSessionId = null,
-    bool ExplicitConsent = false);
+    bool ExplicitConsent = false, bool CheckupReminderConsent = false);
 
 public sealed record UpdateAppointmentRequest(
     Guid Version, Guid TreatmentTypeId, Guid DentistId, Guid? UnitId, DateTimeOffset Start, int? DurationMinutes,
@@ -45,9 +46,14 @@ public sealed record AppointmentListItem(
 /// Özet sayfası: klinik saat dilimindeki bugün. <c>PendingCount</c> = başlangıcı gelmemiş "onay bekliyor" randevular;
 /// <c>WeekCancelledCount</c> = bu hafta (pazartesi–pazar) için planlanmışken iptal edilen randevular.
 /// Hekim yalnızca kendi randevularını görür (sayılar dahil).
+/// <c>StalePending</c> (yalnızca yönetici): 24 saatten uzun süredir onay bekleyen, başlangıcı gelmemiş randevular (en eski önce, en fazla
+/// 20; <c>StalePendingCount</c> toplam). Hatırlatma yalnızca onaylı randevulara gittiği için yönetici uyarılır (4.1).
 /// </summary>
 public sealed record DashboardDto(DateOnly Today, int TodayCount, int PendingCount, int WeekCancelledCount,
-    IReadOnlyList<AppointmentListItem> TodayAppointments);
+    IReadOnlyList<AppointmentListItem> TodayAppointments, int StalePendingCount, IReadOnlyList<StalePendingItem> StalePending);
+
+/// <param name="PendingDays">Kaç tam gündür bekliyor (panelde "x gündür bekliyor").</param>
+public sealed record StalePendingItem(AppointmentListItem Appointment, DateTime PendingSinceUtc, int PendingDays);
 
 public sealed record AppointmentNoteDto(Guid Id, Guid AuthorUserId, string AuthorName, string Body, DateTime CreatedAtUtc);
 
@@ -98,6 +104,9 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         return await q.AsNoTracking().OrderBy(a => a.StartUtc).Select(ListProjection).ToListAsync(ct);
     }
 
+    public static readonly TimeSpan StalePendingAfter = TimeSpan.FromHours(24);
+    public const int MaxStalePending = 20;
+
     public async Task<DashboardDto> DashboardAsync(CancellationToken ct)
     {
         var q = (await ScopedAsync(ct)).AsNoTracking();
@@ -114,7 +123,24 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             .OrderBy(a => a.StartUtc).Select(ListProjection).ToListAsync(ct);
         var pending = await q.CountAsync(a => a.Status == AppointmentStatus.Pending && a.StartUtc >= now, ct);
         var cancelled = await q.CountAsync(a => a.Status == AppointmentStatus.Cancelled && a.StartUtc >= weekStart && a.StartUtc < weekEnd, ct);
-        return new DashboardDto(today, todayList.Count, pending, cancelled, todayList);
+
+        var staleCount = 0;
+        List<StalePendingItem> stale = [];
+        if (access.IsAdmin)
+        {
+            var cutoff = now - StalePendingAfter;
+            var staleQ = q.Where(a => a.Status == AppointmentStatus.Pending && a.StartUtc >= now && a.CreatedAtUtc <= cutoff);
+            staleCount = await staleQ.CountAsync(ct);
+            if (staleCount > 0)
+            {
+                var since = await staleQ.OrderBy(a => a.CreatedAtUtc).Take(MaxStalePending)
+                    .Select(a => new { a.Id, a.CreatedAtUtc }).ToListAsync(ct);
+                var ids = since.Select(x => x.Id).ToList();
+                var items = await q.Where(a => ids.Contains(a.Id)).Select(ListProjection).ToListAsync(ct);
+                stale = since.Select(x => new StalePendingItem(items.First(i => i.Id == x.Id), x.CreatedAtUtc, (int)(now - x.CreatedAtUtc).TotalDays)).ToList();
+            }
+        }
+        return new DashboardDto(today, todayList.Count, pending, cancelled, todayList, staleCount, stale);
     }
 
     public async Task<AppointmentDetail> GetAsync(Guid id, CancellationToken ct)
@@ -214,10 +240,14 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
             // Online akışla aynı: üç ayrı satır (aydınlatma, açık rıza, AI aktarımı — personel akışında AI sorulmaz → verilmedi).
             db.ConsentRecords.AddRange(Consent.ConsentTextService.Records(access.ClinicId, patientId, a.Id, ConsentChannel.Staff,
                 RequireUser(), null, noticeId, consentId, explicitConsent: r.ExplicitConsent, aiTransfer: false));
+            if (r.CheckupReminderConsent)
+                db.ConsentRecords.Add(Consent.CheckupConsent.Record(access.ClinicId, patientId, a.Id, ConsentChannel.Staff, RequireUser(), null,
+                    noticeId, granted: true));
             AuditBackdated(a, start);
             if (note is not null) db.AppointmentNotes.Add(new AppointmentNote { AppointmentId = a.Id, AuthorUserId = RequireUser(), Body = note });
             audit.Add("appointment.create", nameof(Appointment), a.Id.ToString(),
-                new { a.DentistId, a.UnitId, a.StartUtc, a.EndUtc, a.IsEmergency, outsideWorkingHours = outside, source = source.ToString() });
+                new { a.DentistId, a.UnitId, a.StartUtc, a.EndUtc, a.IsEmergency, outsideWorkingHours = outside, source = source.ToString(),
+                    checkupReminder = r.CheckupReminderConsent });
             // Hastanın e-postası varsa onay e-postası + yönetim bağlantısı (geriye dönük/başlamış randevu için gönderimde atlanır).
             if (start > clock.UtcNow) await outbox.EnqueueAsync(a, NotificationKind.AppointmentBooked, clock.UtcNow, tc);
             await db.SaveChangesAsync(tc);

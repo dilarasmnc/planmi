@@ -472,6 +472,46 @@ public class AppointmentTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Dashboard_warns_admin_about_appointments_pending_for_more_than_a_day()
+    {
+        var c = await Setup();
+        var old = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("09:00"))));
+        var older = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("10:00"))));
+        var fresh = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("11:00"))));
+        var confirmed = await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, c.DentistA, At("12:00"))));
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
+            async Task Set(JsonElement a, PlanMi.Domain.Enums.AppointmentStatus status, TimeSpan age)
+            {
+                var id = IdOf(a);
+                await db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id).ExecuteUpdateAsync(u => u
+                    .SetProperty(x => x.Status, status).SetProperty(x => x.CreatedAtUtc, DateTime.UtcNow - age));
+            }
+            await Set(old, PlanMi.Domain.Enums.AppointmentStatus.Pending, TimeSpan.FromHours(30));
+            await Set(older, PlanMi.Domain.Enums.AppointmentStatus.Pending, TimeSpan.FromDays(3));
+            await Set(fresh, PlanMi.Domain.Enums.AppointmentStatus.Pending, TimeSpan.FromHours(20));
+            await Set(confirmed, PlanMi.Domain.Enums.AppointmentStatus.Confirmed, TimeSpan.FromDays(5));
+        }
+
+        var d = await (await c.Admin.GetAsync("/api/v1/clinic/dashboard")).ReadAs<JsonElement>();
+        Assert.Equal(3, d.GetProperty("pendingCount").GetInt32());
+        Assert.Equal(2, d.GetProperty("stalePendingCount").GetInt32());
+        // En uzun bekleyen önce; bekleme başlangıcı panelde "x gündür" olarak gösterilir.
+        var stale = d.GetProperty("stalePending").EnumerateArray().ToList();
+        Assert.Equal([IdOf(older), IdOf(old)], stale.Select(e => e.GetProperty("appointment").GetProperty("id").GetGuid()));
+        Assert.True(stale[0].GetProperty("pendingSinceUtc").GetDateTime() < DateTime.UtcNow.AddDays(-2));
+        Assert.Equal([3, 1], stale.Select(e => e.GetProperty("pendingDays").GetInt32()));
+
+        // Uyarı yalnızca yöneticiye.
+        var receptionistUser = await _api.CreateStaff(c.Admin, "Receptionist");
+        var receptionist = await _api.As(receptionistUser.Email, receptionistUser.Password);
+        var rd = await (await receptionist.GetAsync("/api/v1/clinic/dashboard")).ReadAs<JsonElement>();
+        Assert.Equal(0, rd.GetProperty("stalePendingCount").GetInt32());
+        Assert.Equal(0, rd.GetProperty("stalePending").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Reports_count_rates_and_occupancy_and_respect_roles()
     {
         var c = await Setup();

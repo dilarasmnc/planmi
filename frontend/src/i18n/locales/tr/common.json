@@ -174,6 +174,15 @@
       "pendingOwn": "Onay bekleyen",
       "weekCancelled": "Bu haftaki iptal",
       "weekCancelledOwn": "Bu haftaki iptal"
+    },
+    "stalePending": {
+      "title_one": "{{count}} randevu 24 saatten uzun süredir onay bekliyor",
+      "title_other": "{{count}} randevu 24 saatten uzun süredir onay bekliyor",
+      "body": "Onaylanmayan randevulara hatırlatma gitmez. Takvimden onaylayın veya hastayla iletişime geçin.",
+      "waiting_one": "{{count}} gündür bekliyor",
+      "waiting_other": "{{count}} gündür bekliyor",
+      "more_one": "ve {{count}} randevu daha",
+      "more_other": "ve {{count}} randevu daha"
     }
   },
   "errors": {
@@ -450,7 +459,9 @@
     "kvkkTitle": "KVKK",
     "explicitConsent": "Hasta açık rıza verdi (isteğe bağlı).",
     "explicitConsentHint": "Şikâyet (sağlık verisi) yalnızca hastanın açık rızasıyla kaydedilir. Rıza yoksa randevu yine oluşur.",
-    "complaintNeedsConsent": "Şikâyet alanı, hasta açık rıza verirse açılır."
+    "complaintNeedsConsent": "Şikâyet alanı, hasta açık rıza verirse açılır.",
+    "checkupConsent": "Hasta kontrol zamanı geldiğinde e-posta ile hatırlatılmak istiyor (isteğe bağlı).",
+    "checkupConsentHint": "Yalnızca hasta açıkça isterse işaretleyin. Hasta e-postadaki bağlantıyla vazgeçebilir."
   },
   "series": {
     "title": "Tedavi serisi",
@@ -632,7 +643,7 @@
     "reminder2h": "Randevudan 2 saat önce hatırlatma gönder",
     "reminder2hHint": "24 saat önceki hatırlatma her zaman gönderilir (randevu son 24 saat içinde alınmadıysa)",
     "checkupReminder": "Son ziyaretten 6 ay sonra kontrol hatırlatması gönder",
-    "checkupReminderHint": "gelecekte randevusu olmayan, e-postası kayıtlı hastalara bir kez; hasta istemezse e-postayı yanıtlayarak bildirebilir",
+    "checkupReminderHint": "varsayılan kapalı; açıkken yalnızca randevu alırken kontrol hatırlatması istediğini işaretleyen hastalara, gelecekte randevusu yoksa bir kez gider. E-postada tek tıkla vazgeçme bağlantısı vardır",
     "retention": "KVKK saklama süreleri",
     "retentionHint": "Süre dolunca veriler otomatik silinir veya anonimleştirilir. Canlıya geçmeden önce hukuk danışmanınızla teyit edin.",
     "patientRetention": "Hasta verisi saklama süresi",
@@ -1043,7 +1054,9 @@
     "emergencyCall": "Acil randevu için ara: {{phone}}",
     "emergencyContinue": "Acil değilse aşağıdan normal randevu alabilirsiniz.",
     "chooseTreatment": "Tedaviyi seçin",
-    "aiSentNote": "Randevu türü önerisi için şikâyetiniz, onayınızla, kişisel bilgiler çıkarılarak yapay zekâ hizmetine gönderildi."
+    "aiSentNote": "Randevu türü önerisi için şikâyetiniz, onayınızla, kişisel bilgiler çıkarılarak yapay zekâ hizmetine gönderildi.",
+    "checkupReminder": "Kontrol zamanım geldiğinde e-posta ile hatırlatılmak istiyorum.",
+    "checkupReminderHint": "Son ziyaretinizden yaklaşık 6 ay sonra bir kez gönderilir. E-postadaki bağlantıyla istediğiniz zaman vazgeçebilirsiniz."
   },
   "manage": {
     "title": "Randevunuz",
@@ -1117,5 +1130,15 @@
     },
     "saveFirst": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, süre) hazırlanır.",
     "saveFirstDentist": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, unvan, uzmanlık, eğitim, deneyim) hazırlanır."
+  },
+  "unsubscribe": {
+    "title": "Kontrol hatırlatmaları",
+    "doneTitle": "Kontrol hatırlatmaları durduruldu",
+    "doneText": "{{clinic}} size artık kontrol hatırlatması e-postası göndermeyecek.",
+    "stillSent": "Randevu aldığınızda onay, değişiklik ve randevu hatırlatması e-postaları gelmeye devam eder.",
+    "changeMind": "Fikrinizi değiştirirseniz bir sonraki randevunuzda yeniden isteyebilir veya kliniği arayabilirsiniz:",
+    "invalidTitle": "Bağlantı geçersiz",
+    "invalidText": "Bu bağlantının süresi dolmuş veya bağlantı hatalı. Hatırlatmaları durdurmak için kliniği arayabilir ya da e-postayı yanıtlayabilirsiniz.",
+    "retry": "Tekrar dene"
   }
 }

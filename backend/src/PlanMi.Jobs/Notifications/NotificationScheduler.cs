@@ -117,8 +117,10 @@ public sealed class NotificationScheduler(IServiceScopeFactory scopes, IClock cl
             .Where(a => a.ClinicId == c.Id && ids.Contains(a.PatientId) && a.StartUtc > now
                         && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed))
             .Select(a => a.PatientId).Distinct().ToListAsync(ct);
+        // Yalnızca kontrol hatırlatmasına onay veren (en son tercihi "evet" olan) hastalar.
+        var consenting = Application.Consent.CheckupConsent.ConsentingPatients(db, c.Id);
         var patients = await db.Patients.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => p.ClinicId == c.Id && ids.Contains(p.Id) && p.Email != null && !p.IsAnonymized)
+            .Where(p => p.ClinicId == c.Id && ids.Contains(p.Id) && p.Email != null && !p.IsAnonymized && consenting.Contains(p.Id))
             .Select(p => new { p.Id, p.Email, p.PreferredLanguage }).ToListAsync(ct);
         var last = lastVisits.ToDictionary(x => x.PatientId, x => x.Last);
         return patients.Where(p => !busy.Contains(p.Id)).Select(p => new Notification

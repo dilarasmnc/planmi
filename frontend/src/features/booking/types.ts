@@ -8,6 +8,8 @@ export interface BookingOptions {
   treatments: { id: string; name: LocalizedText; description: LocalizedText; durationMinutes: number; isMultiSession: boolean; dentistIds: string[] }[]
   dentists: { id: string; fullName: string; title: string | null; photoUrl: string | null; specialty: LocalizedText }[]
   consentTexts: { informationNoticeTextId: string; informationNoticeVersion: number; explicitConsentTextId: string; explicitConsentVersion: number }
+  /** Klinik 6 aylık kontrol hatırlatmasını açtıysa hastaya isteğe bağlı onay kutusu sunulur. */
+  checkupReminderOffered: boolean
 }
 
 export interface BookingSlot { startUtc: string; endUtc: string; dentistId: string }

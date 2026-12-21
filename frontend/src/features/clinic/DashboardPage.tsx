@@ -6,12 +6,14 @@ import type { AppointmentItem, Dentist } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { ErrorAlert } from '../../components/ui'
 import { useClinicData, useLocalized } from '../calendar/data'
-import { formatDay, hhmm, utcToZoned } from '../calendar/time'
+import { formatDate, formatDay, hhmm, utcToZoned } from '../calendar/time'
 import '../calendar/calendar.css'
 import './settings.css'
 
 interface Dashboard {
   today: string; todayCount: number; pendingCount: number; weekCancelledCount: number; todayAppointments: AppointmentItem[]
+  /** Yalnızca yöneticiye dolu gelir: 24 saatten uzun süredir onay bekleyenler (en eski önce, en fazla 20). */
+  stalePendingCount: number; stalePending: { appointment: AppointmentItem; pendingSinceUtc: string; pendingDays: number }[]
 }
 
 export function DashboardPage() {
@@ -54,6 +56,7 @@ export function DashboardPage() {
       )}
       {setupPending && steps && <SetupSteps steps={steps} />}
       <ErrorAlert error={dash.error} />
+      {dash.data && dash.data.stalePendingCount > 0 && <StalePending data={dash.data} />}
       {dash.data && <TodayOverview data={dash.data} own={isDentist} dentists={dentists ?? []} />}
     </div>
   )
@@ -115,6 +118,39 @@ function TodayOverview({ data, own, dentists }: { data: Dashboard; own: boolean;
         </div>
       </section>
     </>
+  )
+}
+
+/**
+ * Hatırlatmalar yalnızca onaylı randevulara gittiği için uzun süre onay bekleyen randevu hastaya hatırlatılmaz:
+ * yöneticiye uyarı (4.1). Her satır o günün takvimine gider; onay takvimdeki randevu penceresinden verilir.
+ */
+function StalePending({ data }: { data: Dashboard }) {
+  const { t, i18n } = useTranslation()
+  const loc = useLocalized()
+  const { settings } = useClinicData()
+  const tz = settings?.timeZoneId ?? 'Europe/Istanbul'
+  return (
+    <section className="alert alert-warning" role="status" aria-labelledby="stale-title" data-testid="stale-pending">
+      <strong id="stale-title">{t('dashboard.stalePending.title', { count: data.stalePendingCount })}</strong>
+      <p style={{ margin: '.25rem 0 .5rem' }}>{t('dashboard.stalePending.body')}</p>
+      <ul className="stale-list">
+        {data.stalePending.map(({ appointment: a, pendingDays }) => {
+          const s = utcToZoned(a.startUtc, tz)
+          return (
+            <li key={a.id} data-testid="stale-item">
+              <Link to={`/panel/calendar?date=${s.date}`}>
+                <strong>{a.patientName}</strong> · {loc(a.treatmentName)} · {formatDate(s.date, i18n.language)} {hhmm(s.minutes)}
+              </Link>
+              <span className="hint"> · {t('dashboard.stalePending.waiting', { count: pendingDays })}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {data.stalePendingCount > data.stalePending.length && (
+        <p className="hint" style={{ margin: '.35rem 0 0' }}>{t('dashboard.stalePending.more', { count: data.stalePendingCount - data.stalePending.length })}</p>
+      )}
+    </section>
   )
 }
 

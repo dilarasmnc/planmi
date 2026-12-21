@@ -29,11 +29,13 @@ public enum ConsentTextKind { InformationNotice = 1, ExplicitConsent = 2 }
 /// <summary>
 /// Ayrı ayrı kaydedilen onaylar: aydınlatma metninin okunması (zorunlu bilgilendirme, rıza değil), şikâyet/sağlık
 /// verisi için açık rıza (isteğe bağlı) ve şikâyetin yurt dışındaki AI hizmetine aktarımı için açık rıza (isteğe bağlı).
+/// <c>CheckupReminder</c>: 6 aylık kontrol hatırlatması e-postası için önceden onay (ticari elektronik ileti sayılabilir; 4.1).
+/// Hastanın güncel tercihi en son kaydıdır: işaretlenince Granted=true, e-postadaki "istemiyorum" bağlantısıyla Granted=false.
 /// </summary>
-public enum ConsentKind { InformationNoticeAcknowledged = 1, ExplicitConsent = 2, AiTransfer = 3 }
+public enum ConsentKind { InformationNoticeAcknowledged = 1, ExplicitConsent = 2, AiTransfer = 3, CheckupReminder = 4 }
 
-/// <summary>Hasta erişim bağlantısının tek amacı.</summary>
-public enum AccessTokenPurpose { Manage = 1, Survey = 2 }
+/// <summary>Hasta erişim bağlantısının tek amacı. Unsubscribe: kontrol hatırlatmalarını tek tıkla durdurma (4.1).</summary>
+public enum AccessTokenPurpose { Manage = 1, Survey = 2, Unsubscribe = 3 }
 
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 

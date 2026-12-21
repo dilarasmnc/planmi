@@ -41,7 +41,8 @@ public class OnlineBookingTests(PlanMiFactory f)
         return new Clinic(admin, slug, a, b, exam, id);
     }
 
-    private static async Task UpdateSettings(HttpClient admin, bool autoConfirm = true, int minLead = 0, int maxDays = 60, int deadline = 24)
+    private static async Task UpdateSettings(HttpClient admin, bool autoConfirm = true, int minLead = 0, int maxDays = 60, int deadline = 24,
+        bool? checkup = null)
     {
         var s = await (await admin.GetAsync("/api/v1/clinic/settings")).ReadAs<JsonElement>();
         var res = await admin.PutJson("/api/v1/clinic/settings", new
@@ -49,7 +50,7 @@ public class OnlineBookingTests(PlanMiFactory f)
             name = s.GetProperty("name").GetString(), defaultLanguage = "Tr", phone = "0216 000 00 00", email = "info@klinik.example",
             address = "Moda Cd. 1", city = "İstanbul", district = "Kadıköy", slotStepMinutes = 15, onlineBookingAutoConfirm = autoConfirm,
             patientChangeDeadlineHours = deadline, reminder2hEnabled = true, patientDataRetentionMonths = 120, complaintRetentionDays = 365,
-            onlineBookingMinLeadHours = minLead, onlineBookingMaxDaysAhead = maxDays,
+            onlineBookingMinLeadHours = minLead, onlineBookingMaxDaysAhead = maxDays, checkupReminderEnabled = checkup,
         });
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
     }
@@ -104,7 +105,7 @@ public class OnlineBookingTests(PlanMiFactory f)
 
     private static object Request(JsonElement options, Guid treatmentId, string start, string email, string code,
         Guid? dentistId = null, string name = "Ayşe Işık", bool notice = true, bool explicitConsent = true, bool ai = false,
-        string? complaint = "Sol alt dişimde ağrı var", string? website = null, Guid? noticeId = null)
+        string? complaint = "Sol alt dişimde ağrı var", string? website = null, Guid? noticeId = null, bool checkup = false)
     {
         var texts = options.GetProperty("consentTexts");
         return new
@@ -115,6 +116,7 @@ public class OnlineBookingTests(PlanMiFactory f)
             {
                 informationNoticeTextId = noticeId ?? texts.GetProperty("informationNoticeTextId").GetGuid(), informationNoticeAcknowledged = notice,
                 explicitConsentTextId = texts.GetProperty("explicitConsentTextId").GetGuid(), explicitConsent, aiTransfer = ai,
+                checkupReminder = checkup,
             },
         };
     }
@@ -140,6 +142,30 @@ public class OnlineBookingTests(PlanMiFactory f)
     }
 
     // ------------------------------------------------------------------ seçenekler ve slotlar
+
+    [Fact]
+    public async Task Checkup_reminder_consent_is_offered_only_when_enabled_and_recorded_only_when_ticked()
+    {
+        var c = await Setup();
+        await UpdateSettings(c.Admin, checkup: true);
+        var o = await Options(c);
+        Assert.True(o.GetProperty("checkupReminderOffered").GetBoolean());
+
+        var ticked = NewEmail();
+        Assert.Equal(HttpStatusCode.Created, (await Book(c, Request(o, c.Exam, At("10:00"), ticked, await Code(c, ticked), checkup: true))).StatusCode);
+        var plain = NewEmail();
+        Assert.Equal(HttpStatusCode.Created, (await Book(c, Request(o, c.Exam, At("11:00"), plain, await Code(c, plain), name: "Zeynep Ak"))).StatusCode);
+
+        var rows = WithDb(db => db.ConsentRecords.IgnoreQueryFilters()
+            .Where(x => x.ClinicId == c.ClinicId && x.Kind == ConsentKind.CheckupReminder).ToList());
+        var row = Assert.Single(rows); // işaretsiz kutu satır yazmaz
+        Assert.True(row.Granted);
+        Assert.Equal(ConsentChannel.Online, row.Channel);
+        Assert.Null(row.RecordedByUserId);
+        Assert.Equal(o.GetProperty("consentTexts").GetProperty("informationNoticeTextId").GetGuid(), row.ConsentTextId);
+        Assert.Equal(ticked.ToUpperInvariant(), WithDb(db => db.Patients.IgnoreQueryFilters().Single(p => p.Id == row.PatientId).NormalizedEmail));
+    }
+
 
     [Fact]
     public async Task Options_list_only_online_bookable_items_without_internal_fields()
@@ -254,7 +280,9 @@ public class OnlineBookingTests(PlanMiFactory f)
         Assert.Equal("otp.invalid", wrongBody.GetProperty("errorCode").GetString());
         Assert.Equal(4, wrongBody.GetProperty("attemptsLeft").GetInt32());
 
-        var res = await Book(c, Request(o, c.Exam, At("10:00"), email, code, ai: true));
+        // Kontrol hatırlatması klinikte kapalı (varsayılan): kutu sunulmaz, işaretli gelse de kaydedilmez (aşağıda yalnızca 3 satır).
+        Assert.False(o.GetProperty("checkupReminderOffered").GetBoolean());
+        var res = await Book(c, Request(o, c.Exam, At("10:00"), email, code, ai: true, checkup: true));
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         var body = await res.ReadAs<JsonElement>();
         var dto = body.GetProperty("appointment");

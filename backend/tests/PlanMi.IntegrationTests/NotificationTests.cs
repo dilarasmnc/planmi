@@ -57,12 +57,15 @@ public class NotificationTests(PlanMiFactory f)
         return new Clinic(admin, id, s.GetProperty("name").GetString()!, dentist, Type("Muayene"), Type("Kanal tedavisi"));
     }
 
-    private static async Task<JsonElement> Book(Clinic c, string start, string? email, Guid? treatment = null, string name = "Bildirim Hasta")
+    private static async Task<JsonElement> Book(Clinic c, string start, string? email, Guid? treatment = null, string name = "Bildirim Hasta",
+        bool checkupConsent = false, Guid? seriesSessionId = null, Guid? patientId = null)
     {
         var res = await c.Admin.PostJson("/api/v1/clinic/appointments", new
         {
-            patient = new { fullName = name, phone = "0532 000 00 00", email, language = "Tr" },
+            patientId,
+            patient = patientId is null ? new { fullName = name, phone = "0532 000 00 00", email, language = "Tr" } : null,
             treatmentTypeId = treatment ?? c.Exam, dentistId = c.Dentist, start, source = "Phone", informationNoticeConfirmed = true,
+            checkupReminderConsent = checkupConsent, seriesSessionId,
         });
         Assert.Equal(HttpStatusCode.Created, res.StatusCode);
         return (await res.ReadAs<JsonElement>()).GetProperty("appointment");
@@ -252,7 +255,8 @@ public class NotificationTests(PlanMiFactory f)
     public async Task No_24h_reminder_when_the_time_was_set_within_a_day_and_none_for_cancelled()
     {
         var c = await Setup();
-        var a = await Book(c, At("10:00"), NewEmail());
+        var email = NewEmail();
+        var a = await Book(c, At("10:00"), email);
         var id = a.GetProperty("id").GetGuid();
         var start = Utc("10:00");
         // Randevu başlangıcından 10 saat önce alınmış gibi: hasta onay e-postasını zaten aldı.
@@ -261,7 +265,12 @@ public class NotificationTests(PlanMiFactory f)
         await Scheduler.ScheduleAsync(start.AddHours(-9), default);
         Assert.DoesNotContain(NotificationsOf(id), n => n.Kind == NotificationKind.Reminder24h);
         await Scheduler.ScheduleAsync(start.AddHours(-1), default);
-        Assert.Single(NotificationsOf(id), n => n.Kind == NotificationKind.Reminder2h);
+        // 2 saat hatırlatması yine gider (son 24 saatte alınan randevuda yalnızca 24 saat hatırlatması atlanır).
+        var r2 = Assert.Single(NotificationsOf(id), n => n.Kind == NotificationKind.Reminder2h);
+        await Dispatcher.DispatchAsync([r2.Id], start.AddHours(-1), default);
+        Assert.Equal(NotificationStatus.Sent, NotificationsOf(id).Single(n => n.Id == r2.Id).Status);
+        Assert.StartsWith("Randevu hatırlatması", LastTo(email).Subject);
+        Assert.Contains("birazdan", LastTo(email).TextBody);
 
         // Klinik 2 saat hatırlatmasını kapattıysa gönderilmez.
         var late = await Book(c, At("16:00"), NewEmail(), name: "Ayarlı Hasta");
@@ -302,48 +311,104 @@ public class NotificationTests(PlanMiFactory f)
         Assert.Contains("2/3", mail.TextBody);
         Assert.Contains("0216 000 00 00", mail.TextBody);
         Assert.DoesNotContain("/klinik/", mail.TextBody); // tanıtım sayfası yayında değil: online randevu bağlantısı yok
+
+        // Yalnızca henüz randevu verilmemiş seansa: 3. seans kuyruğa girdikten sonra randevuya bağlanırsa gönderilmez,
+        // randevusu olan seans için de yeni davet oluşmaz.
+        await Scheduler.ScheduleAsync(Utc("12:00", 10), default);
+        var n3 = Assert.Single(Of(s3));
+        await Book(c, At("11:00", 14), email, c.Canal, "Seri Hasta", seriesSessionId: s3, patientId: first.GetProperty("patientId").GetGuid());
+        await Dispatcher.DispatchAsync([n3.Id], Utc("12:00", 10), default);
+        var skipped = Assert.Single(Of(s3));
+        Assert.Equal(NotificationStatus.Skipped, skipped.Status);
+        Assert.Equal("session.booked", skipped.LastError);
+        await Scheduler.ScheduleAsync(Utc("12:00", 11), default);
+        Assert.Single(Of(s3));
     }
 
     [Fact]
-    public async Task Checkup_reminder_six_months_after_last_visit_only_when_enabled()
+    public async Task Checkup_reminder_only_with_consent_when_enabled_and_one_click_unsubscribe()
     {
         var c = await Setup();
+        // Varsayılan kapalı.
+        Assert.False(WithDb(db => db.Clinics.Single(x => x.Id == c.ClinicId).CheckupReminderEnabled));
         var email = NewEmail();
-        var a = await Book(c, At("10:00"), email);
+        var a = await Book(c, At("10:00"), email, checkupConsent: true);
         var id = a.GetProperty("id").GetGuid();
         var patientId = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == id).PatientId);
-        WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id).ExecuteUpdate(u => u.SetProperty(x => x.Status, AppointmentStatus.Completed)));
-        List<Notification> Checkups() => WithDb(db => db.Notifications.IgnoreQueryFilters()
-            .Where(n => n.PatientId == patientId && n.Kind == NotificationKind.CheckupReminder).ToList());
+        var consent = WithDb(db => db.ConsentRecords.IgnoreQueryFilters().Single(x => x.AppointmentId == id && x.Kind == ConsentKind.CheckupReminder));
+        Assert.True(consent.Granted);
+        Assert.Equal(ConsentChannel.Staff, consent.Channel);
+        Assert.NotNull(consent.RecordedByUserId);
+        // Onay vermeyen hasta (kutu işaretsiz): onay satırı yok.
+        var noConsent = await Book(c, At("11:00"), NewEmail(), name: "Onaysız Hasta");
+        var nid = noConsent.GetProperty("id").GetGuid();
+        var noConsentPatient = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == nid).PatientId);
+        Assert.False(WithDb(db => db.ConsentRecords.IgnoreQueryFilters().Any(x => x.AppointmentId == nid && x.Kind == ConsentKind.CheckupReminder)));
+        WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id || x.Id == nid)
+            .ExecuteUpdate(u => u.SetProperty(x => x.Status, AppointmentStatus.Completed)));
+        List<Notification> Checkups(Guid patient) => WithDb(db => db.Notifications.IgnoreQueryFilters()
+            .Where(n => n.PatientId == patient && n.Kind == NotificationKind.CheckupReminder).ToList());
 
         var noon = new TimeOnly(9, 0); // UTC 09:00 = İstanbul 12:00
         var fiveMonths = Monday.AddMonths(5).ToDateTime(noon, DateTimeKind.Utc);
         var sixAndHalf = Monday.AddMonths(6).AddDays(15).ToDateTime(noon, DateTimeKind.Utc);
         var eightMonths = Monday.AddMonths(8).ToDateTime(noon, DateTimeKind.Utc);
 
-        await Scheduler.ScheduleAsync(fiveMonths, default);
-        Assert.Empty(Checkups());
-        // Klinik ayarı kapalıyken gönderilmez.
-        WithDb(db => db.Clinics.Where(x => x.Id == c.ClinicId).ExecuteUpdate(u => u.SetProperty(x => x.CheckupReminderEnabled, false)));
+        // Klinik ayarı kapalıyken (varsayılan) onaylı hastaya da gitmez.
         await Scheduler.ScheduleAsync(sixAndHalf, default);
-        Assert.Empty(Checkups());
+        Assert.Empty(Checkups(patientId));
         WithDb(db => db.Clinics.Where(x => x.Id == c.ClinicId).ExecuteUpdate(u => u.SetProperty(x => x.CheckupReminderEnabled, true)));
+        await Scheduler.ScheduleAsync(fiveMonths, default);
+        Assert.Empty(Checkups(patientId));
         await Scheduler.ScheduleAsync(sixAndHalf, default);
         await Scheduler.ScheduleAsync(sixAndHalf.AddDays(1), default);
-        var n = Assert.Single(Checkups());
+        var n = Assert.Single(Checkups(patientId));
+        Assert.Empty(Checkups(noConsentPatient)); // ayar açık olsa da onaysız hastaya yok
         await Dispatcher.DispatchAsync([n.Id], sixAndHalf, default);
-        Assert.StartsWith("Kontrol zamanınız geldi", LastTo(email).Subject);
-        Assert.Contains("yanıtlayarak", LastTo(email).TextBody); // istemeyen hasta kliniğe bildirebilir
+        var mail = LastTo(email);
+        Assert.StartsWith("Kontrol zamanınız geldi", mail.Subject);
+        Assert.DoesNotContain("yanıtlayarak", mail.TextBody);
+        var m = System.Text.RegularExpressions.Regex.Match(mail.TextBody!, @"Bu hatırlatmaları almak istemiyorum: \S+/hatirlatma-iptal#t=(\S+)");
+        Assert.True(m.Success, mail.TextBody);
+        var token = Uri.UnescapeDataString(m.Groups[1].Value);
+
+        // Tek tıkla abonelikten çıkma: belirteç randevuyu yönetemez; iki kez tıklamak güvenli; yeni satır Granted=false.
+        var anon = f.CreateClient();
+        var manage = new HttpRequestMessage(HttpMethod.Get, "/api/v1/public/appointments/manage");
+        manage.Headers.Add("X-Appointment-Token", token);
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(manage)).StatusCode);
+        for (var i = 0; i < 2; i++)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/public/reminders/unsubscribe");
+            req.Headers.Add("X-Appointment-Token", token);
+            var res = await anon.SendAsync(req);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            Assert.Equal(c.Name, (await res.ReadAs<JsonElement>()).GetProperty("clinicName").GetString());
+        }
+        var records = WithDb(db => db.ConsentRecords.IgnoreQueryFilters().Where(x => x.PatientId == patientId && x.Kind == ConsentKind.CheckupReminder)
+            .OrderBy(x => x.CreatedAtUtc).ToList());
+        Assert.Equal([true, false], records.Select(r => r.Granted));
+        Assert.Equal(ConsentChannel.Online, records[1].Channel);
+        Assert.True(WithDb(db => db.AuditLogs.IgnoreQueryFilters().Any(x => x.Action == "patient.checkupReminder.optOut" && x.EntityId == patientId.ToString())));
+        var bad = new HttpRequestMessage(HttpMethod.Post, "/api/v1/public/reminders/unsubscribe");
+        bad.Headers.Add("X-Appointment-Token", "gecersiz");
+        Assert.Equal(HttpStatusCode.NotFound, (await anon.SendAsync(bad)).StatusCode);
+
+        // Onayını geri alan hastaya sonraki ziyaretinden sonra da gitmez; kuyruktaki bekleyen bildirim atlanır.
+        WithDb(db => db.Notifications.IgnoreQueryFilters().Where(x => x.Id == n.Id)
+            .ExecuteUpdate(u => u.SetProperty(x => x.Status, NotificationStatus.Pending).SetProperty(x => x.DedupKey, "test:" + Guid.NewGuid())));
+        await Dispatcher.DispatchAsync([n.Id], sixAndHalf, default);
+        Assert.Equal("checkup.noConsent", Checkups(patientId).Single(x => x.Id == n.Id).LastError);
 
         // 7 aydan eski ziyaret için toplu geriye dönük e-posta yok; anonimleştirilmiş hastaya hiç yok.
-        var other = await Book(c, At("11:00"), NewEmail(), name: "Eski Hasta");
+        var other = await Book(c, At("12:00"), NewEmail(), name: "Eski Hasta", checkupConsent: true);
         var oid = other.GetProperty("id").GetGuid();
         var otherPatient = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == oid).PatientId);
         WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == oid).ExecuteUpdate(u => u.SetProperty(x => x.Status, AppointmentStatus.Completed)));
         await Scheduler.ScheduleAsync(eightMonths, default);
-        Assert.Empty(WithDb(db => db.Notifications.IgnoreQueryFilters().Where(x => x.PatientId == otherPatient && x.Kind == NotificationKind.CheckupReminder).ToList()));
+        Assert.Empty(Checkups(otherPatient));
         WithDb(db => db.Patients.IgnoreQueryFilters().Where(x => x.Id == otherPatient).ExecuteUpdate(u => u.SetProperty(x => x.IsAnonymized, true)));
         await Scheduler.ScheduleAsync(Monday.AddMonths(6).AddDays(16).ToDateTime(noon, DateTimeKind.Utc), default);
-        Assert.Empty(WithDb(db => db.Notifications.IgnoreQueryFilters().Where(x => x.PatientId == otherPatient && x.Kind == NotificationKind.CheckupReminder).ToList()));
+        Assert.Empty(Checkups(otherPatient));
     }
 }
