@@ -1,0 +1,183 @@
+name: Deploy (Azure)
+
+# Canlıya dağıtım (4.4, docs/azure-deploy.md). Kimlik doğrulama OIDC ile (federated credential): repoda uzun ömürlü parola,
+# publish profile veya Static Web Apps token'ı saklanmaz.
+#
+# Ne zaman çalışır?
+#  - main'de "E2E (Playwright)" başarıyla bitince (E2E her push'ta çalışır) ve aynı commit'in Backend / Frontend / Repo hygiene
+#    çalıştırmaları (koştuysa) başarılıysa; ya da elle (Actions → Deploy (Azure) → Run workflow).
+#  - YALNIZCA repo değişkeni AZURE_DEPLOY_ENABLED = true iken. Değişken yokken tüm işler "skipped" olur: CI kırmızıya dönmez.
+#
+# Gerekenler (docs/azure-deploy.md → "GitHub ayarları"):
+#  - Repo değişkeni (Settings → Secrets and variables → Actions → Variables): AZURE_DEPLOY_ENABLED=true
+#  - "production" ortamının secret'ları: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#  - "production" ortamının değişkenleri: AZURE_API_APP_NAME, AZURE_FUNCTIONS_APP_NAME, AZURE_STATIC_WEB_APP_NAME,
+#    AZURE_RESOURCE_GROUP, API_BASE_URL, WEB_URL, CSP_IMG_SOURCES, (isteğe bağlı) MAP_TILE_URL, MAP_TILE_ATTRIBUTION, MAP_PROVIDER_NAME
+on:
+  workflow_run:
+    workflows: ["E2E (Playwright)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  gate:
+    name: Ön kontrol
+    if: >-
+      vars.AZURE_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - id: sha
+        run: echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+      - name: Aynı commit'in diğer CI iş akışları başarılı mı?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          set -euo pipefail
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --commit "$SHA" --limit 50 --json name,status,conclusion)
+          echo "$runs"
+          for wf in "Backend (API)" "Frontend (Web)" "Repo hygiene" "E2E (Playwright)"; do
+            # Yol filtresi yüzünden koşmamış iş akışı sorun değildir; koştuysa son çalıştırması başarılı olmalı.
+            c=$(echo "$runs" | jq -r --arg n "$wf" '[.[] | select(.name == $n)][0] | if . == null then "none" else (.status + "/" + (.conclusion // "")) end')
+            echo "$wf: $c"
+            case "$c" in none|completed/success) ;; *) echo "::error::$wf bu commit için başarılı değil ($c); deploy yapılmadı."; exit 1;; esac
+          done
+
+  api:
+    name: API (App Service)
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.gate.outputs.sha }}" }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - run: dotnet publish backend/src/PlanMi.Api/PlanMi.Api.csproj -c Release -o publish/api
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_API_APP_NAME }}
+          package: publish/api
+      - name: Sağlık kontrolü (F1 soğuk başlangıç + ilk migration birkaç dakika sürebilir)
+        env: { API: "${{ vars.API_BASE_URL }}" }
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 20 "$API/health"; then echo; echo "API ayakta"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::API $API/health yanıt vermedi. Portal → App Service → Log stream'e bakın (ör. eksik ortam değişkeni)."
+          exit 1
+
+  functions:
+    name: Zamanlanmış işler (Functions)
+    needs: [gate, api]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.gate.outputs.sha }}" }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - run: dotnet publish backend/src/PlanMi.Functions/PlanMi.Functions.csproj -c Release -o publish/functions
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Flex Consumption: OIDC ile plan türünü action kendisi bulur; .NET önceden derlendiği için uzak derleme gerekmez.
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.AZURE_FUNCTIONS_APP_NAME }}
+          package: publish/functions
+
+  web:
+    name: Web (Static Web Apps)
+    needs: [gate, api]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { id-token: write, contents: read }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.gate.outputs.sha }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: CSP'ye girecek adresler gerçek https adresleri mi?
+        env:
+          API: ${{ vars.API_BASE_URL }}
+          WEB: ${{ vars.WEB_URL }}
+          IMG: ${{ vars.CSP_IMG_SOURCES }}
+          TILES: ${{ vars.MAP_TILE_URL }}
+        run: |
+          set -euo pipefail
+          bad=0
+          for u in "$API" "$WEB" $IMG ${TILES:+"$TILES"}; do
+            case "$u" in
+              https://localhost*|https://127.*|*.local|*.local/*|*tile.openstreetmap.org*) echo "::error::Canlıda izin verilmeyen adres: $u"; bad=1;;
+              https://*) echo "ok: $u";;
+              *) echo "::error::https değil veya boş: '$u'"; bad=1;;
+            esac
+          done
+          [ -n "$IMG" ] || { echo "::error::CSP_IMG_SOURCES boş (Blob adresi gerekli)"; bad=1; }
+          exit $bad
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_CSP_IMG_SOURCES: ${{ vars.CSP_IMG_SOURCES }}
+          VITE_MAP_TILE_URL: ${{ vars.MAP_TILE_URL }}
+          VITE_MAP_TILE_ATTRIBUTION: ${{ vars.MAP_TILE_ATTRIBUTION }}
+          VITE_MAP_PROVIDER_NAME: ${{ vars.MAP_PROVIDER_NAME }}
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Dağıtım anahtarı her çalıştırmada OIDC oturumuyla okunur (repoda saklanmaz) ve loglarda maskelenir.
+      - id: swa
+        run: |
+          token=$(az staticwebapp secrets list --name "${{ vars.AZURE_STATIC_WEB_APP_NAME }}" \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
+          action: upload
+          app_location: frontend/dist
+          skip_app_build: true
+          skip_api_build: true
+      - name: Yayındaki site ve güvenlik başlıkları
+        env: { WEB: "${{ vars.WEB_URL }}", API: "${{ vars.API_BASE_URL }}" }
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 12); do curl -fsS -o /dev/null "$WEB/" && break; sleep 10; done
+          headers=$(curl -fsSI "$WEB/")
+          echo "$headers" | grep -i "content-security-policy" | grep -q "connect-src 'self' ${API%/}" \
+            || { echo "::error::CSP'de API adresi yok"; echo "$headers"; exit 1; }
+          echo "$headers" | grep -iq "strict-transport-security" || { echo "::error::HSTS başlığı yok"; exit 1; }
+          echo "Web ayakta, CSP yalnızca $API ve izinli görsel kökenlerine açık."

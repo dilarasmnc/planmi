@@ -291,7 +291,9 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Email__DailyLimit` | Sağlayıcının günlük gönderim sınırı (Brevo ücretsiz: `300`; `0` = sınırsız, varsayılan). Sayaç UTC gününe göre tutulur; kod ve şifre sıfırlama e-postaları da sayılır |
 | `Email__ImmediateReserve` | Günlük sınırın kod/şifre sıfırlama ve anlık randevu e-postaları için ayrılan kısmı (varsayılan `20`). Kuyruktaki hatırlatmalar bu payı tüketmez; sınır dolunca ertesi güne ertelenir, randevu işlemleri etkilenmez |
 | `Jobs__InProcessIntervalSeconds` | Bildirim işini API içinde çalıştırma aralığı (sn). `0` (varsayılan) = kapalı; Azure'da işi Azure Functions çalıştırır. Development ayarında `60` |
-| `Jobs__AllowManualKvkkRun` | `true` ise süper admin panelindeki "Şimdi çalıştır" KVKK gece işini gerçekten çalıştırır. Varsayılan `false` (yalnızca Development'ta açık); kuru çalıştırma her ortamda serbesttir |
+| `Jobs__AllowManualKvkkRun` | `true` ise "Şimdi çalıştır" / `kvkk-job` KVKK gece işini gerçekten çalıştırır. Varsayılan `false`; canlıda API sunucusunda `true` ise API açılmaz (yalnızca cron'daki `kvkk-job` komutuna verilebilir). Kuru çalıştırma her ortamda serbesttir |
+| `Demo__AllowSeed`, `Demo__Password` | `seed-demo` Development dışında yalnızca `Demo__AllowSeed=true` + `Demo__Password` (politikaya uygun, repodaki geliştirme şifresi değil) ile çalışır; kurulumdan sonra bayrak silinir. Development'ta şifre verilmezse geliştirme şifresi |
+| `NotificationsSchedule` | **Yalnızca Function App.** Bildirim işinin NCRONTAB zamanı (UTC). Demo/ücretsiz veritabanı: `0 5 0,6 * * *`; gerçek klinik: `0 */15 * * * *` |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -323,6 +325,7 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 ```
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
+- **Birim testleri (canlı ortam, 4.4):** `ProductionSettingsTests` — CORS/web adresi yalnızca https ve localhost/joker/yol olmadan, web adresi CORS listesinde, örnek JWT anahtarı ve `Jobs__AllowManualKvkkRun=true` reddedilir (Development/Testing hariç); `seed-demo` Development dışında yalnızca `Demo__AllowSeed` + politikaya uygun `Demo__Password` ile, repodaki geliştirme şifresi reddedilir.
 - **Birim testleri (KVKK şablonları):** şablonların yalnızca tanımlı alanları kullanması ve tamamen doldurulması,
   boş değerlerin "—" olması, Türkçe karakterli yanlış alan adlarının (`{klinik_adı}`) yakalanması, boş EN'in TR'ye düşmesi.
 - **Birim testleri (KVKK/online randevu):** AI'a gidecek şikâyet metninden telefon, e-posta, bağlantı, tarih, IBAN, uzun numara ve
@@ -442,54 +445,64 @@ node run.js onboarding                       # yalnızca biri
 
 ## Azure'a deploy
 
-Önerilen kaynak grubu: `rg-planmi-prod`, bölge: **West Europe** veya **Germany West Central**. Kaynakların hepsi aynı bölgede olmalı.
+**Adım adım, ekran ekran rehber: [docs/azure-deploy.md](docs/azure-deploy.md)** (hesap → bütçe uyarısı → kaynak grubu → SQL → Storage →
+App Service → Functions → Static Web Apps → Brevo → ortam değişkenleri → OIDC → ilk deploy → doğrulama). Tüm ortam değişkenlerinin
+tablosu (ad, nereye girileceği, örnek biçim) rehberin 10. adımındadır. Özet:
 
-### 1) Azure SQL Database
-> **Yedek saklama süresi (KVKK):** Azure SQL otomatik yedekleri (point-in-time restore) varsayılan **7 gün** tutulur. KVKK metni
-> "silinen veriler yedeklerden en geç 7 gün içinde kalkar" der (`DataRetention.BackupRetentionDays`). Bu yüzden **Backups → Retention
-> policies**'te PITR süresini 7 günde bırakın ve **uzun süreli yedeklemeyi (LTR) açmayın**; değiştirilirse KVKK metni ve
-> `DataRetention.BackupRetentionDays` birlikte güncellenmeli (hukukçu teyidi listesinde).
+| Parça | Hizmet / plan | Not |
+|---|---|---|
+| Bölge | **West Europe** | Tüm kaynaklar `rg-planmi-prod` içinde |
+| Veritabanı | Azure SQL **ücretsiz teklif**, "Auto-pause the database until next month" | Ayda 100.000 vCore saniyesi; 15 dk boşta kalınca kendiliğinden duraklar (sabit). Kota dolunca ücret yazmaz, ay sonuna kadar duraklar |
+| Görseller | Storage account (Standard LRS), kapsayıcı `planmi-public` (Blob erişimi) | Yalnızca logo/kapak/galeri/hekim fotoğrafı |
+| API | App Service **F1**, Linux, .NET 10 | Aşağıdaki kısıtlar |
+| Zamanlanmış işler | Azure Functions **Flex Consumption** (512 MB, always ready 0) | Önerilen sunucusuz plan; eski Linux Consumption 30.09.2028'de kapanır ve .NET 10 almaz (gerekçe rehberde) |
+| Web | Static Web Apps **Free** | Yerleşik auth kullanılmaz |
+| E-posta | Brevo ücretsiz (300/gün) | Aşağıda |
 
-1. Azure Portal → **SQL databases → Create**. Yeni bir sunucu oluşturun ve kimlik doğrulama olarak *SQL authentication* seçin.
-2. "Apply free offer" seçeneğini işaretleyin (ücretsiz teklif; aylık vCore saniyesi sınırı vardır).
-3. **Networking:** "Allow Azure services and resources to access this server" seçeneğini açın.
-4. Bağlantı dizesini (ADO.NET) kopyalayın. Bu değer App Service'te `ConnectionStrings__Default` olarak kullanılacak.
+**Yedek saklama süresi (KVKK):** Azure SQL otomatik yedekleri (point-in-time restore) **7 gün** tutulur; ücretsiz teklifte bu süre
+sabittir ve uzun süreli yedekleme (LTR) sunulmaz. KVKK metni "silinen veriler yedeklerden en geç 7 gün içinde kalkar" der
+(`DataRetention.BackupRetentionDays`). Kurulumda portalda **Backups → Retention policies** ekranından PITR 7 gün, LTR kapalı olduğu
+doğrulanır (rehber 4a). Süre farklıysa veya ücretli plana geçişte değişirse KVKK metni ve `DataRetention.BackupRetentionDays` birlikte
+güncellenir; **LTR açılmaz**.
 
-### 2) Azure Blob Storage
-1. **Storage accounts → Create** (Standard, LRS).
-2. **Configuration** bölümünde "Allow Blob anonymous access" seçeneğini açın. Logo, hekim fotoğrafı ve galeri gibi herkese açık görseller için gereklidir. Hasta verisi blob'a yazılmaz.
-3. **Access keys** bölümünden bağlantı dizesini kopyalayın. App Service ayarları:
-   - `Storage__Provider=AzureBlob`
-   - `Storage__AzureBlob__ConnectionString=...`
-   - `Storage__AzureBlob__Container=planmi-public`
+**Dağıtım (`.github/workflows/deploy.yml`):** GitHub Actions Azure'a **OIDC (federated credential)** ile bağlanır; repoda publish
+profile, Static Web Apps token'ı veya parola saklanmaz (SWA dağıtım anahtarı her çalıştırmada OIDC oturumuyla okunur ve maskelenir).
+main'de E2E başarıyla bitince ve aynı commit'in Backend/Frontend/Repo hygiene çalıştırmaları yeşilse API → Functions + Web dağıtılır;
+ardından `/health`, web sitesi ve CSP/HSTS başlıkları denetlenir. Repo değişkeni `AZURE_DEPLOY_ENABLED=true` girilene kadar işler
+"skipped" olur, CI kırmızıya dönmez. Gerekenler: `production` ortamında secret'lar `AZURE_CLIENT_ID/TENANT_ID/SUBSCRIPTION_ID`,
+değişkenler `AZURE_RESOURCE_GROUP`, `AZURE_API_APP_NAME`, `AZURE_FUNCTIONS_APP_NAME`, `AZURE_STATIC_WEB_APP_NAME`, `API_BASE_URL`,
+`WEB_URL`, `CSP_IMG_SOURCES` (+ isteğe bağlı harita).
 
-### 3) Azure App Service (API)
-1. **App Services → Create → Web App:** Publish: *Code*, Runtime: *.NET 10 (LTS)*, OS: *Linux*, Plan: **F1 (Free)**.
-2. **Settings → Environment variables** bölümüne `.env.example`'daki backend değişkenlerini girin. `Seed__SuperAdminEmail` ve `Seed__SuperAdminPassword` için gerçek ve güçlü değerler zorunludur; ilk girişten sonra şifre değişkenini silin. Ek olarak:
-   - `ASPNETCORE_ENVIRONMENT=Production`
-   - `ForwardedHeaders__Enabled=true`
-   - `Cors__AllowedOrigins=https://<static-web-app-adresi>`
-   - `App__PublicWebUrl=https://<static-web-app-adresi>`
-3. **Deployment:** Overview → *Download publish profile*. GitHub'da:
-   - Secret: `AZURE_WEBAPP_PUBLISH_PROFILE` (dosyanın içeriği)
-   - Variable: `AZURE_WEBAPP_NAME` (uygulamanın adı)
-4. `main` dalına push yapıldığında `.github/workflows/backend.yml` testleri çalıştırır ve API'yi deploy eder.
+**Canlı ortam denetimi:** `ASPNETCORE_ENVIRONMENT` Development/Testing değilse API açılırken
+- `Cors__AllowedOrigins` ve `App__PublicWebUrl`'ün yalnızca https, localhost/joker olmayan adresler olduğunu, web adresinin CORS
+  listesinde olduğunu,
+- `Jwt__SigningKey`'in örnek değer olmadığını,
+- `Jobs__AllowManualKvkkRun=false` olduğunu
+denetler (`Infrastructure/ProductionSettings`). Bunlar e-posta/AI/süper admin denetimlerine eklenir; biri hatalıysa veritabanına
+dokunmadan, hangi değişkenin yanlış olduğunu yazarak durur. Web'in CSP'si derlemede yalnızca `API_BASE_URL`, `CSP_IMG_SOURCES` ve
+harita kökeninden oluşur; deploy iş akışı bunların https ve localhost olmadığını (OSM karo sunucusu da yasak) ayrıca denetler.
+Varsayılan süper admin yoktur (`Seed__SuperAdmin*` ilk açılışta zorunlu, sonra şifre satırı silinir). `seed-demo` canlıda yalnızca
+geçici `Demo__AllowSeed=true` ve `Demo__Password` (repodaki geliştirme şifresi reddedilir) ile çalışır.
 
-> F1 planının günlük CPU kotası vardır ve "Always On" özelliği yoktur, bu yüzden ilk istek yavaş gelebilir (cold start). Gerçek kullanıma geçerken plan **B1**'e yükseltilmelidir. Kodda değişiklik gerekmez.
+### App Service F1 kısıtları ve B1'e geçiş
 
-### 4) Azure Static Web Apps (frontend)
-1. **Static Web Apps → Create**, Plan: *Free*, Deployment source: *Other*. Workflow'u kendimiz yönetiyoruz.
-2. **Manage deployment token** ile token'ı kopyalayıp GitHub'a ekleyin:
-   - Secret: `AZURE_STATIC_WEB_APPS_API_TOKEN`
-   - Variable: `API_BASE_URL=https://<app-service-adı>.azurewebsites.net`
-3. `main` dalına push yapıldığında `.github/workflows/frontend.yml` önce i18n kontrolü, lint ve build adımlarını çalıştırır, sonra deploy eder.
-4. SPA yönlendirmesi ve güvenlik başlıkları `frontend/public/staticwebapp.config.json` dosyasında. Static Web Apps'in yerleşik auth özelliği **kullanılmıyor**.
-5. **Harita karoları:** repo değişkenleri `MAP_TILE_URL`, `MAP_TILE_ATTRIBUTION`, `MAP_PROVIDER_NAME` (build'e gömülür).
-   Ticari kullanıma uygun bir sağlayıcı seçin; anahtar karo adresinde görünür, sağlayıcı panelinde web alan adınıza
-   kısıtlayın. Tanımlanmazsa sayfada harita olmaz, "Yol tarifi al" çalışmaya devam eder.
-6. **Arama motorları:** klinik sayfaları `https://<web-adresi>/klinik/{slug}` (İngilizcesi `?lang=en`). `robots.txt` paneli
-   dizin dışı tutar. Site haritası API'dedir: `https://<api-adresi>/api/v1/public/sitemap.xml` (adresler `App__PublicWebUrl`
-   ile üretilir). Google Search Console'da web sitesini doğrulayıp bu site haritası adresini ekleyin.
+F1 (Free) demo içindir:
+- **Always On yok:** uygulama ~20 dakika istek gelmezse durdurulur; sonraki ilk istek **soğuk başlangıç** ile 20–60 saniye sürebilir
+  (duraklamış ücretsiz veritabanının uyanması da buna eklenir). Bu yüzden zamanlanmış işler API'de değil Azure Functions'tadır
+  (`Jobs__InProcessIntervalSeconds=0`).
+- **Günlük CPU kotası** (günde 60 CPU dakikası): dolunca uygulama ertesi güne kadar 403 "quota exceeded" verir. Health check ve
+  sürekli ping bu kotayı harcar; açılmaz.
+- 1 GB disk, 1 GB bellek, ölçekleme ve deployment slot yok, özel alan adına TLS yok, SLA yok.
+
+**Gerçek kliniğe geçişte B1'e (Basic) yükseltin** (App Service plan → **Scale up** → B1; kod değişmez). B1 sürekli çalışır, Always On
+açılabilir, CPU kotası yoktur ve özel alan adı + yönetilen sertifika destekler. Aynı geçişte veritabanı ücretli plana alınır ve
+`NotificationsSchedule` 15 dakikaya döndürülür (rehber 16).
+
+### Arama motorları ve harita
+- Klinik sayfaları `https://<web-adresi>/klinik/{slug}` (İngilizcesi `?lang=en`). `robots.txt` paneli dizin dışı tutar. Site haritası
+  API'dedir: `https://<api-adresi>/api/v1/public/sitemap.xml` (adresler `App__PublicWebUrl` ile üretilir); Google Search Console'a eklenir.
+- Harita karoları: `MAP_TILE_URL`, `MAP_TILE_ATTRIBUTION`, `MAP_PROVIDER_NAME` (build'e gömülür). Ticari kullanıma uygun sağlayıcı
+  seçilene kadar boş kalır; sayfada harita olmaz, "Yol tarifi al" çalışır.
 
 ### 5) E-posta (Brevo)
 
@@ -546,17 +559,26 @@ hatırlatmaları ertesi güne erteler; kalan pay kod ve anlık randevu e-postala
 
 ### 6) Azure Functions (zamanlanmış bildirimler ve KVKK gece işi)
 
-`backend/src/PlanMi.Functions` (isolated worker, .NET 10). `KvkkNightly` her gece **03:00 İstanbul** (`0 0 0 * * *` UTC; Türkiye sabit UTC+3)
-KVKK işini çalıştırır: saklama süresi ön bildirimi ve anonimleştirme, şikâyet/anket yorumu temizliği, eski bildirim alıcıları, süresi
-dolmuş kod ve bağlantılar, silme talebi hatırlatmaları (7. gün yönetici, 20. gün süper admin). Her çalıştırma `JobRuns`'a yazılır ve
-süper admin panelinde (**Zamanlanmış işler**) görünür; oradaki "Kuru çalıştır" hiçbir şeyi değiştirmez. Geliştirmede elle:
-`dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run` (veya `--dry-run` olmadan gerçek çalıştırma, yalnızca Development).
-`Notifications` fonksiyonu 15 dakikada bir
-(`0 */15 * * * *`, UTC) çalışır ve `PlanMi.Jobs` içindeki işi tetikler: hatırlatmaları kuyruğa ekler, kuyruğu gönderir.
-Function App, API ile **aynı** `ConnectionStrings__Default`, `App__PublicWebUrl` ve `Email__*` ayarlarını kullanır;
-JWT/CORS/AI ayarları gerekmez. Ayrıntılı kurulum 4.4'teki rehberde. Azure dışında aynı iş API içinde
-`Jobs__InProcessIntervalSeconds` ile çalıştırılabilir (tek API örneği varken; birden fazla örnekte de kuyruk kilidi
-sayesinde aynı e-posta iki kez gitmez).
+`backend/src/PlanMi.Functions` (isolated worker, .NET 10; Flex Consumption):
+- **`KvkkNightly`** her gece **03:00 İstanbul**'da (`0 0 0 * * *` UTC; Türkiye sabit UTC+3) KVKK işini çalıştırır:
+  - saklama süresi ön bildirimi ve anonimleştirme;
+  - şikâyet ve anket yorumu temizliği;
+  - eski bildirim alıcılarının, süresi dolmuş kodların ve bağlantıların temizliği;
+  - silme talebi hatırlatmaları (7. gün yöneticiye, 20. gün süper admine).
+
+  Her çalıştırma `JobRuns`'a yazılır ve süper admin panelinde (**Zamanlanmış işler**) görünür; oradaki "Kuru çalıştır" hiçbir şeyi
+  değiştirmez. Geliştirmede elle: `dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run` (`--dry-run` olmadan gerçek
+  çalıştırma, yalnızca Development).
+- **`Notifications`** hatırlatmaları kuyruğa ekler ve kuyruğu gönderir. Zamanı uygulama ayarından gelir: `NotificationsSchedule`
+  (NCRONTAB, UTC).
+  - **Demoda `0 5 0,6 * * *`** (03:05 ve 09:05 İstanbul). Ücretsiz veritabanı 15 dakikalık işle hiç duraklamaz ve aylık kotası
+    2–3 günde biter.
+  - Gerçek klinikte, ücretli veritabanıyla, `0 */15 * * * *`.
+  - Kod, onay, değişiklik ve iptal e-postaları bu işi beklemez.
+
+Function App, API ile **aynı** `ConnectionStrings__Default`, `App__PublicWebUrl` ve `Email__*` ayarlarını kullanır; JWT, CORS ve AI
+ayarları gerekmez. Azure dışında aynı iş API içinde `Jobs__InProcessIntervalSeconds` ile çalıştırılabilir. Tek API örneği varken
+sorun yoktur; birden fazla örnekte de kuyruk kilidi sayesinde aynı e-posta iki kez gitmez.
 
 ---
 
@@ -568,7 +590,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 |---|---|---|
 | `IFileStorage` | `AzureBlobFileStorage` | `LocalDiskFileStorage` (hazır). S3/MinIO için yeni bir sınıf yazıp `Storage__Provider` ile seçin |
 | `INotificationSender` | — (zaten SMTP) | Herhangi bir SMTP sunucusu; ileride SMS için yeni bir sınıf |
-| Zamanlanmış işler | Azure Functions Timer (`PlanMi.Functions`) | Aynı `PlanMi.Jobs` kodu API içinde (`Jobs__InProcessIntervalSeconds`, hazır), Hangfire veya cron ile çalıştırılabilir; KVKK gece işi için cron her gece 03:00'te `dotnet PlanMi.Api.dll kvkk-job` çağırır (Development dışında `Jobs__AllowManualKvkkRun=true` gerekir) |
+| Zamanlanmış işler | Azure Functions Timer (`PlanMi.Functions`) | Aynı `PlanMi.Jobs` kodu API içinde (`Jobs__InProcessIntervalSeconds`, hazır), Hangfire veya cron ile çalıştırılabilir; KVKK gece işi için cron her gece 03:00'te `Jobs__AllowManualKvkkRun=true dotnet PlanMi.Api.dll kvkk-job` çağırır (bayrak yalnızca bu komuta verilir; API sunucusunun ayarında `true` ise canlıda API açılmaz) |
 
 ### Adım adım (ör. Hetzner / DigitalOcean / Türkiye'de bir VPS, Docker ile)
 1. **Veritabanını taşıyın:** Azure SQL'den bir `.bacpac` dışa aktarın (Portal → Export) ve hedef SQL Server'a içe aktarın (`SqlPackage /Action:Import`). Alternatif olarak boş bir SQL Server'da uygulamayı başlatın; migration'lar şemayı kendisi kurar, ardından veriyi taşırsınız.

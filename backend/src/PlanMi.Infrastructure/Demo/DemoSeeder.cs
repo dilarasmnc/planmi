@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PlanMi.Application.Abstractions;
@@ -16,22 +17,22 @@ namespace PlanMi.Infrastructure.Demo;
 public sealed record DemoSeedResult(Guid ClinicId, int Appointments, int Patients, bool Replaced);
 
 /// <summary>
-/// Demo kliniği (<c>dotnet run --project backend/src/PlanMi.Api -- seed-demo</c>). <b>Yalnızca Development</b>: başka ortamda
-/// <see cref="InvalidOperationException"/> fırlatır ve hiçbir şeye dokunmaz. Tekrar çalıştırılınca slug'ı <c>demo</c> olan kliniği tüm
+/// Demo kliniği (<c>dotnet run --project backend/src/PlanMi.Api -- seed-demo</c>). Development'ta veya açık izinle (<c>Demo__AllowSeed=true</c>
+/// + <c>Demo__Password</c>, <see cref="DemoSeedPolicy"/>); aksi halde <see cref="InvalidOperationException"/> fırlatır ve hiçbir şeye dokunmaz. Tekrar çalıştırılınca slug'ı <c>demo</c> olan kliniği tüm
 /// verisiyle siler ve bugüne göre yeniden kurar (son 3 hafta + gelecek 3 hafta randevu).
 /// Veri doğrudan yazılır (servis katmanı geçmişe randevu yazmaya izin vermez); çift randevu olmaması seeder'ın kendi doluluk
 /// takibiyle sağlanır ve entegrasyon testiyle denetlenir. Rastgelelik sabit tohumludur: aynı gün aynı veri.
 /// </summary>
-public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordHasher<User> hasher, IFileStorage storage,
+public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IConfiguration config, IPasswordHasher<User> hasher, IFileStorage storage,
     IClock clock, ILogger<DemoSeeder> log)
 {
     private static readonly TimeOnly WorkStart = new(9, 0), WorkEnd = new(18, 0), BreakStart = new(12, 30), BreakEnd = new(13, 30);
     private static readonly TimeOnly SaturdayEnd = new(14, 0);
+    private string password = DemoContent.DevPassword;
 
     public async Task<DemoSeedResult> RunAsync(CancellationToken ct = default)
     {
-        if (!env.IsDevelopment())
-            throw new InvalidOperationException($"seed-demo yalnızca Development ortamında çalışır (şu an: {env.EnvironmentName}).");
+        password = DemoSeedPolicy.ResolvePassword(env.IsDevelopment(), config.GetValue("Demo:AllowSeed", false), config["Demo:Password"]);
 
         db.DisableTenantGuard();
         var replaced = await ResetAsync(DemoContent.Slug, ct);
@@ -143,7 +144,7 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
         User NewUser(string name, string email, UserRole role)
         {
             var u = new User { ClinicId = clinic.Id, FullName = name, Email = email, NormalizedEmail = Security.NormalizeEmail(email), Role = role };
-            u.PasswordHash = hasher.HashPassword(u, DemoContent.Password);
+            u.PasswordHash = hasher.HashPassword(u, password);
             db.Users.Add(u);
             return u;
         }

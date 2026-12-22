@@ -34,7 +34,7 @@ public class DemoSeedTests(PlanMiFactory f)
     }
 
     private static DemoSeeder Seeder(IServiceProvider sp, string env) => new(
-        sp.GetRequiredService<AppDbContext>(), new Env(env), sp.GetRequiredService<IPasswordHasher<User>>(),
+        sp.GetRequiredService<AppDbContext>(), new Env(env), sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(), sp.GetRequiredService<IPasswordHasher<User>>(),
         sp.GetRequiredService<IFileStorage>(), sp.GetRequiredService<IClock>(), NullLogger<DemoSeeder>.Instance);
 
     private async Task<DemoSeedResult> Seed(string env = "Development")
@@ -152,7 +152,7 @@ public class DemoSeedTests(PlanMiFactory f)
         foreach (var (email, role) in new[] { (DemoContent.AdminEmail, "ClinicAdmin"), (DemoContent.DentistEmail, "Dentist"),
                      (DemoContent.ReceptionistEmail, "Receptionist") })
         {
-            var login = await (await f.CreateClient().PostJson("/api/v1/auth/login", new { email, password = DemoContent.Password })).ReadAs<JsonElement>();
+            var login = await (await f.CreateClient().PostJson("/api/v1/auth/login", new { email, password = DemoContent.DevPassword })).ReadAs<JsonElement>();
             Assert.Equal(role, login.GetProperty("user").GetProperty("role").GetString());
         }
         Assert.Contains(data.Dentists, d => d.UserId is not null);

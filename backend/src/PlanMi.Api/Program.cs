@@ -88,12 +88,19 @@ app.MapHealthChecks("/health");
 _ = app.Services.GetRequiredService<IOptions<EmailOptions>>().Value;
 _ = app.Services.GetRequiredService<IOptions<PlanMi.Infrastructure.Ai.AiOptions>>().Value;
 
-// Demo kliniği: `dotnet run --project backend/src/PlanMi.Api -- seed-demo`. Yalnızca Development; sunucu başlatılmaz.
+// Demo kliniği: `dotnet run --project backend/src/PlanMi.Api -- seed-demo`. Development'ta veya açık izinle (Demo__AllowSeed=true +
+// Demo__Password; DemoSeedPolicy). Sunucu başlatılmaz.
 if (args.Contains("seed-demo"))
 {
-    if (!app.Environment.IsDevelopment())
+    string demoPassword;
+    try
     {
-        Console.Error.WriteLine($"seed-demo yalnızca Development ortamında çalışır (şu an: {app.Environment.EnvironmentName}). Hiçbir şey değiştirilmedi.");
+        demoPassword = PlanMi.Infrastructure.Demo.DemoSeedPolicy.ResolvePassword(app.Environment.IsDevelopment(),
+            config.GetValue("Demo:AllowSeed", false), config["Demo:Password"]);
+    }
+    catch (InvalidOperationException e)
+    {
+        Console.Error.WriteLine($"{e.Message} (ortam: {app.Environment.EnvironmentName}). Hiçbir şey değiştirilmedi.");
         return 1;
     }
     await DbInitializer.InitializeAsync(app.Services);
@@ -107,7 +114,7 @@ if (args.Contains("seed-demo"))
       Yönetici        : {PlanMi.Infrastructure.Demo.DemoContent.AdminEmail}
       Hekim           : {PlanMi.Infrastructure.Demo.DemoContent.DentistEmail}
       Sekreter        : {PlanMi.Infrastructure.Demo.DemoContent.ReceptionistEmail}
-      Şifre (hepsi)   : {PlanMi.Infrastructure.Demo.DemoContent.Password}
+      Şifre (hepsi)   : {(demoPassword == PlanMi.Infrastructure.Demo.DemoContent.DevPassword ? demoPassword : "Demo__Password değeri")}
     """);
     return 0;
 }
@@ -128,6 +135,14 @@ if (args.Contains("kvkk-job"))
         .RunAsync(PlanMi.Domain.Enums.JobTrigger.Manual, dry, null, CancellationToken.None);
     Console.WriteLine($"KVKK işi ({(dry ? "kuru çalıştırma" : "çalıştırma")}): {run.CountsJson}; hata: {run.ErrorCount}{(run.Errors is null ? "" : " — " + run.Errors)}");
     return run.ErrorCount == 0 ? 0 : 2;
+}
+
+// Canlı ortam ayar denetimi (CORS/adres https, örnek JWT anahtarı, panelden KVKK çalıştırma kapalı): web sunucusu, veritabanına
+// dokunmadan durur. CLI komutları (yukarıda) bu denetimden geçmez.
+if (ProductionSettings.Applies(app.Environment.EnvironmentName) && ProductionSettings.Problems(config) is { Count: > 0 } problems)
+{
+    Console.Error.WriteLine("Canlı ortam ayarları eksik veya hatalı:\n - " + string.Join("\n - ", problems));
+    return 1;
 }
 
 if (config.GetValue("Database:InitializeOnStartup", true))

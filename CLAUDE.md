@@ -138,6 +138,8 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
 - İlk süper admin: Development'ta boşsa `admin@planmi.local` geliştirme hesabı; diğer ortamlarda
   `Seed__SuperAdminEmail/Password` zorunlu, geliştirme varsayılanları reddedilir ve uygulama başlamaz
   (`SuperAdminSeedPolicy`).
+- Canlı ortamda API, CORS/web adresi https değilse, örnek JWT anahtarıyla veya `Jobs__AllowManualKvkkRun=true` ile açılmaz
+  (`ProductionSettings`, 4.4). Deploy yalnızca OIDC ile; repoda dağıtım parolası/token'ı yok.
 
 ## Veritabanı (özet)
 Platform: Clinics, Users, RefreshTokens, PasswordResetTokens, AuditLogs
@@ -303,6 +305,31 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   - **Yedekler:** Azure SQL otomatik yedekleri anonimleştirilen veriyi yedek saklama süresi dolana kadar tutar. KVKK şablonuna (2026.3)
     "yedeklerden en geç {yedek_saklama_gun} gün içinde kalkar" cümlesi; süre `DataRetention.BackupRetentionDays` (7) = Azure SQL PITR
     saklama süresi, uzun süreli yedek (LTR) kapalı. Hukukçu listesinde.
+  - **4.3 ek karar (onaylı):** "veri silme talebi" nedeniyle (`dataRequest.approved`) iptal edilen randevular **iptal oranına katılmaz**
+    (pay ve paydadan çıkar; günlük ve hekim iptal sayılarında da yok); raporda ayrı satır: "Veri silme nedeniyle iptal: X"
+    (`ReportTotals.DataRequestCancelled`, yalnızca > 0 ise görünür). `Total` tüm randevuları sayar.
+- **4.4 kararları (onaylı):** önce yalnızca hazırlık; Azure adımlarını Dilara `docs/azure-deploy.md`'den kendisi uygular, gizli değerleri
+  portala ve GitHub Secrets'a kendisi girer (sohbette sorulmaz, repoya yazılmaz).
+  - **Functions planı: Flex Consumption** (512 MB, always ready 0). Gerekçe: Microsoft'un önerdiği sunucusuz plan; Linux Consumption
+    "legacy", 30.09.2028'de kapanıyor ve .NET 10 almıyor; on-demand modunda aylık ücretsiz kota var.
+  - **Azure SQL ücretsiz teklif:** "Auto-pause the database until next month" (ücretli devam değil). Ücretsiz veritabanı 15 dk boşta
+    kalınca duraklar (sabit) ve ayda 100.000 vCore saniyesi var → 15 dakikalık bildirim işi veritabanını hiç duraklatmaz, kota 2–3 günde
+    biter. Bu yüzden bildirim zamanı uygulama ayarı **`NotificationsSchedule`** (Function App); demoda `0 5 0,6 * * *` (03:05 ve 09:05
+    İstanbul), gerçek klinikte ücretli veritabanıyla `0 */15 * * * *`. KVKK işi sabit 03:00. Anlık e-postalar bu işi beklemez.
+    Ücretsiz teklifte PITR 7 gün sabit, LTR yok (KVKK metniyle uyumlu; rehberde portaldan doğrulama adımı).
+  - **Deploy:** `.github/workflows/deploy.yml`, **OIDC** (user-assigned managed identity + federated credential, `production` ortamı,
+    rol: kaynak grubunda Contributor); publish profile / SWA token'ı repoda yok (SWA anahtarı her çalıştırmada `az staticwebapp secrets
+    list` ile okunur, maskelenir). Tetik: main'de E2E başarılı + aynı commit'in Backend/Frontend/Repo hygiene'ı (koştuysa) başarılı, veya
+    elle. Repo değişkeni `AZURE_DEPLOY_ENABLED=true` olmadan işler atlanır (CI kırmızıya dönmez). Sıra: API (`/health` beklenir) →
+    Functions + Web (CSP adresleri https/localhost değil/OSM değil denetimi; yayından sonra CSP ve HSTS başlığı denetimi).
+    backend.yml/frontend.yml'deki eski publish profile deploy işleri kaldırıldı.
+  - **Canlı ortam denetimi** (`Infrastructure/ProductionSettings`, Development/Testing dışında web sunucusu başlamadan; CLI komutları
+    hariç): CORS ve `App__PublicWebUrl` yalnızca https, localhost/`.local`/joker yok, öğe yalnızca köken, web adresi CORS listesinde;
+    `Jwt__SigningKey` örnek değer değil; `Jobs__AllowManualKvkkRun=false`. Hata → veritabanına dokunmadan çıkış kodu 1 ve değişken adı.
+  - **Demo verisi canlıda:** `seed-demo` Development dışında yalnızca `Demo__AllowSeed=true` + `Demo__Password` ile (`DemoSeedPolicy`;
+    repodaki geliştirme şifresi `DemoContent.DevPassword` reddedilir, şifre politikası); kurulumdan sonra bayrak silinir. Varsayılan süper
+    admin yok (`SuperAdminSeedPolicy`, değişmedi).
+  - App Service F1 kısıtları ve B1'e geçiş README'de; health check kapalı (CPU kotası).
 
 ## Kişisel veri envanteri (tek liste)
 Anonimleştirme/silmenin kapsadığı her yer. Yeni kişisel veri alanı eklenirse **önce bu tabloya** yazılır ve `PatientAnonymizer`/`KvkkJob`
@@ -540,12 +567,13 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         Testler: `ContentCheckerTests`, `ContentAssistantTests` + entegrasyon `ContentDraftTests`; E2E `content.e2e.js`.
   - [x] 3.8 demo, uçtan uca hasta yolculuğu, erişilebilirlik, güvenlik, vitrin README.
         **Demo verisi:** `dotnet run --project backend/src/PlanMi.Api -- seed-demo` (`Infrastructure/Demo/DemoSeeder` + `DemoContent`).
-        **Yalnızca Development** (başka ortamda hiçbir şeye dokunmadan çıkış kodu 1; seeder da ayrıca reddeder). Slug `demo`, "Papatya Diş
+        Development'ta; başka ortamda yalnızca `Demo__AllowSeed=true` + `Demo__Password` ile (4.4; aksi halde hiçbir şeye dokunmadan
+        çıkış kodu 1, seeder da ayrıca reddeder). Slug `demo`, "Papatya Diş
         Kliniği"; tekrar çalıştırınca yalnızca bu klinik (tüm tablolar, depodaki dosyalar) silinip yeniden kurulur (`ResetCoveredTypes`; modele
         tablo eklenince test düşer). İçerik: 3 hekim (biri Salı/Perşembe/Cumartesi), 2 ünite, mesai + mola, gelecek hafta bir hekim izni,
         14 gün acil blok, bugün −21…+21 gün ~430 randevu (geçmiş: geldi/gelmedi/iptal; gelecek: onaylı/bekleyen/iptal; kaynak online/telefon/
         personel; şikâyet yalnızca açık rızayla), çok seanslı kanal serisi, yayında TR/EN sayfa + SSS + görseller ("temsili görsel"), demo
-        hesapları (yönetici/hekim/sekreter, şifre `Demo-Sifre-2026`). Randevular servisler yerine doğrudan yazılır (geçmiş tarih) ama aynı
+        hesapları (yönetici/hekim/sekreter, şifre geliştirmede `Demo-Sifre-2026`, canlıda `Demo__Password`). Randevular servisler yerine doğrudan yazılır (geçmiş tarih) ama aynı
         kurallar testle denetlenir (`DemoSeedTests`: çakışma, mesai/mola/izin, hekim–tedavi, yasak ifade). Metinlerde "kurgusal" notu.
         **Hasta yolculuğu E2E:** `booking.e2e.js` tanıtım sayfası → randevu → e-posta kodu → yönet → taşı → iptal; mobil TR/EN dahil;
         sonunda yönetici takviminde iptal ("İptalleri göster") ve geçmişi ("Hasta / sistem") denetlenir.
@@ -655,12 +683,19 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         Testler: `KvkkTests` (entegrasyon, 7: talep akışı, red, envanter + rapor önce/sonra, saklama 30 gün kuralı, 7./20. gün, temizlik + kuru
         çalıştırma, süper admin uçları), `PrivacyEmailTests` (birim); E2E `kvkk.e2e.js` (panel ekranlarında axe dahil), `a11y.e2e.js` silme
         talebi sayfası. Toplam: 290 birim + 122 entegrasyon + 24 Vitest + 12 E2E betiği.
+        **Ek (onaylı):** veri silme iptalleri raporda ayrı satır, iptal oranına katılmaz (`KvkkTests`, `kvkk.e2e.js`).
+  - [ ] 4.4 Azure deploy. **Hazırlık tamam (Claude):** `docs/azure-deploy.md` (ekran ekran rehber, ortam değişkeni tablosu, doğrulama:
+        gerçek Brevo ve Groq/Gemini testi, yedek saklama süresi doğrulaması), `deploy.yml` (OIDC, anahtar kapalıyken atlanır),
+        `ProductionSettings`, `DemoSeedPolicy`, `NotificationsSchedule`. Testler: `ProductionSettingsTests` (birim).
+        Toplam: 305 birim + 123 entegrasyon + 24 Vitest + 12 E2E betiği.
+        **Sırada (Dilara):** rehberi uygulamak; Claude kontrol eder.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
 - [ ] **Alan adı alınacak ve e-posta göndericisi o alan adına taşınacak** (SPF, DKIM, DMARC; README → "Alan adı alınınca"). Demo göndericisi
       Gmail adresidir; gerçek kliniklerde kullanılmaz.
-- [ ] Gerçek kliniklere geçişte App Service **B1**'e yükselt.
+- [ ] Gerçek kliniklere geçişte App Service **B1**'e yükselt; veritabanını ücretli plana al ve `NotificationsSchedule`'ı `0 */15 * * * *` yap
+      (yedek süresi değişirse KVKK metni + `DataRetention.BackupRetentionDays`; LTR kapalı).
 - [ ] **Gerçek kliniklere geçişte:** refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
       (onaylı karar: canlıya geçişte httpOnly cookie'ye geçilecek).

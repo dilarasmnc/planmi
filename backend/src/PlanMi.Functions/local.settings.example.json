@@ -3,6 +3,7 @@
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "NotificationsSchedule": "0 */15 * * * *",
     "ConnectionStrings__Default": "Server=localhost,1433;Database=PlanMi;User Id=sa;Password=<.env'deki şifre>;TrustServerCertificate=True",
     "App__PublicWebUrl": "http://localhost:5173",
     "Email__Smtp__Host": "localhost",

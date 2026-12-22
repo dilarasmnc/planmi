@@ -11,7 +11,8 @@ public static class DemoContent
 {
     public const string Slug = "demo";
     public const string ClinicName = "Papatya Diş Kliniği";
-    public const string Password = "Demo-Sifre-2026";
+    /// <summary>Yalnızca Development'ta (Demo__Password verilmezse). Başka ortamda reddedilir: <see cref="DemoSeedPolicy"/>.</summary>
+    public const string DevPassword = "Demo-Sifre-2026";
     public const string AdminEmail = "yonetici@demo.planmi.local";
     public const string DentistEmail = "hekim@demo.planmi.local";
     public const string ReceptionistEmail = "sekreter@demo.planmi.local";

@@ -27,20 +27,3 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: test-results, path: backend/TestResults }
-
-  deploy:
-    # Azure App Service ayarlanana kadar atlanır: repo değişkeni AZURE_WEBAPP_NAME tanımlanınca çalışır.
-    needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AZURE_WEBAPP_NAME != ''
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - run: dotnet publish backend/src/PlanMi.Api/PlanMi.Api.csproj -c Release -o publish
-      - uses: azure/webapps-deploy@v3.0.8
-        with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: publish
