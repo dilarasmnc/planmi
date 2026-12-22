@@ -720,6 +720,7 @@
       "noShowRate": "No-show rate"
     },
     "ofTotal": "{{count}} cancelled / total",
+    "dataRequestCancelled": "Cancelled due to a data deletion request: {{count}} (not counted in the cancellation rate)",
     "ofResolved": "{{count}} no-show / resolved",
     "daily": "Daily appointments",
     "dailyAria": "Appointment chart for {{days}} days",

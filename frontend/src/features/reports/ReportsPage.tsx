@@ -13,7 +13,7 @@ import './reports.css'
 
 interface Totals {
   total: number; pending: number; confirmed: number; completed: number; noShow: number; cancelled: number
-  cancellationRate: number | null; noShowRate: number | null
+  cancellationRate: number | null; noShowRate: number | null; dataRequestCancelled: number
 }
 interface Day { date: string; active: number; cancelled: number }
 interface Occ { id: string; name: string; isActive: boolean; appointments: number; bookedMinutes: number; availableMinutes: number; occupancy: number | null }
@@ -156,6 +156,11 @@ function StatTiles({ totals }: { totals: Totals }) {
           {x.sub && <span className="hint stat-sub">{x.sub}</span>}
         </div>
       ))}
+      {totals.dataRequestCancelled > 0 && (
+        <p className="hint stat-note" data-testid="report-data-request-cancelled">
+          {t('reports.dataRequestCancelled', { count: totals.dataRequestCancelled })}
+        </p>
+      )}
     </div>
   )
 }

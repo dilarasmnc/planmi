@@ -720,6 +720,7 @@
       "noShowRate": "Gelmeme oranı"
     },
     "ofTotal": "{{count}} iptal / toplam",
+    "dataRequestCancelled": "Veri silme nedeniyle iptal: {{count}} (iptal oranına katılmaz)",
     "ofResolved": "{{count}} gelmedi / sonuçlanan",
     "daily": "Günlük randevular",
     "dailyAria": "{{days}} günlük randevu grafiği",

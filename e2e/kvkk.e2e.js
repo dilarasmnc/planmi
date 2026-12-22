@@ -132,6 +132,20 @@ run('KVKK: veri silme talebi ve gece işi ekranları', async () => {
   const all = await (await fetch(`${MAILPIT}/api/v1/messages?limit=500`)).json()
   check(!all.messages.some((m) => m.To.some((x) => x.Address === approveEmail) && m.Subject.startsWith('Randevunuz iptal')), 'ayrı iptal e-postası gitmedi')
 
+  // Rapor: veri silme talebiyle iptal edilen randevu iptal oranına katılmaz, ayrı satırda gösterilir (4.3 ek karar)
+  const [y, m, dd] = monday.split('-')
+  await page.goto(WEB + '/panel/reports')
+  await page.waitForSelector('[data-stat=total]')
+  const fillDate = async (label, v) => { const f = page.getByLabel(label, { exact: true }); await f.fill(v); await f.press('Tab') }
+  await fillDate('Bitiş', `${dd}.${m}.${y}`)
+  await fillDate('Başlangıç', `${dd}.${m}.${y}`)
+  await page.waitForSelector('[data-testid=report-data-request-cancelled]')
+  check((await page.textContent('[data-testid=report-data-request-cancelled]')).includes('Veri silme nedeniyle iptal: 1'), 'rapor: "Veri silme nedeniyle iptal: 1" ayrı satır')
+  check((await page.textContent('[data-stat=cancellationRate]')).includes('0 iptal'), 'rapor: iptal oranına katılmadı (0 iptal / toplam)')
+  await page.locator('.stat-row').first().screenshot({ path: out('5b-rapor') })
+  await page.goto(WEB + '/panel/data-requests')
+  await page.waitForSelector('[data-testid=dr-row]')
+
   // Red: gerekçe zorunlu (en az 10 karakter), hastaya iletilir
   await page.locator('[data-testid=dr-row]', { hasText: 'Jane Doe' }).locator('[data-testid=dr-reject]').click()
   await page.waitForSelector('[data-testid=dr-reject-dialog]')

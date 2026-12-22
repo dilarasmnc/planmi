@@ -361,6 +361,43 @@ public class KvkkTests(PlanMiFactory f)
         Assert.All(WithDb(db => db.ConsentRecords.IgnoreQueryFilters().Where(r => r.PatientId == otherPatient).ToList()), r => Assert.NotNull(r.IpAddress));
     }
 
+    [Fact]
+    public async Task Data_request_cancellations_are_reported_separately_and_not_counted_in_the_cancellation_rate()
+    {
+        var c = await Setup();
+        var email = NewEmail();
+        await Book(c, At("09:00", 1), email);
+        var other = NewEmail();
+        var kept = await Book(c, At("10:00", 1), other, name: "Kalan Hasta");
+        var cancelledByPatient = await Book(c, At("11:00", 1), null, patientId: kept.GetProperty("patientId").GetGuid());
+        Db(db =>
+        {
+            var a = db.Appointments.IgnoreQueryFilters().Single(x => x.Id == cancelledByPatient.GetProperty("id").GetGuid());
+            a.Status = AppointmentStatus.Cancelled;
+            a.CancelReason = "patient.cancelled";
+            db.SaveChanges();
+        });
+        var day = Monday.AddDays(1);
+        var url = $"/api/v1/clinic/reports?from={day:yyyy-MM-dd}&to={day:yyyy-MM-dd}";
+        var before = (await (await c.Admin.GetAsync(url)).ReadAs<JsonElement>()).GetProperty("totals");
+        Assert.Equal((3, 1, 0), (before.GetProperty("total").GetInt32(), before.GetProperty("cancelled").GetInt32(),
+            before.GetProperty("dataRequestCancelled").GetInt32()));
+
+        Assert.Equal(HttpStatusCode.OK, (await _api.Anon().SendAsync(PatientRequest(HttpMethod.Post, DataRequestTokenFor(email)))).StatusCode);
+        var item = (await Overview(c)).GetProperty("requests")[0];
+        var done = await (await c.Admin.PostJson($"/api/v1/clinic/data-requests/{item.GetProperty("id").GetGuid()}/approve",
+            new { version = item.GetProperty("version").GetGuid() })).ReadAs<JsonElement>();
+        Assert.Equal(1, done.GetProperty("cancelledAppointments").GetInt32());
+
+        // Sistemin "veri silme talebi" ile iptal ettiği randevu ayrı satırda; iptal sayısına ve oranına (pay ve payda) girmez.
+        var report = await (await c.Admin.GetAsync(url)).ReadAs<JsonElement>();
+        var t = report.GetProperty("totals");
+        Assert.Equal((3, 1, 1), (t.GetProperty("total").GetInt32(), t.GetProperty("cancelled").GetInt32(), t.GetProperty("dataRequestCancelled").GetInt32()));
+        Assert.Equal(0.5, t.GetProperty("cancellationRate").GetDouble(), 3); // 1 hasta iptali / (3 − 1)
+        Assert.Equal(1, report.GetProperty("daily")[0].GetProperty("cancelled").GetInt32());
+        Assert.Equal(1, report.GetProperty("dentists").EnumerateArray().Sum(d => d.GetProperty("cancelled").GetInt32()));
+    }
+
     // ------------------------------------------------------------------ saklama süresi
 
     [Fact]

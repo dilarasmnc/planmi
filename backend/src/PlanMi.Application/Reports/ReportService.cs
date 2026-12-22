@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PlanMi.Application.Abstractions;
 using PlanMi.Application.Clinics;
 using PlanMi.Application.Common;
+using PlanMi.Application.Privacy;
 using PlanMi.Application.Scheduling;
 using PlanMi.Domain.Common;
 using PlanMi.Domain.Entities;
@@ -11,12 +12,14 @@ namespace PlanMi.Application.Reports;
 
 /// <summary>
 /// Tarih aralığındaki randevu sayıları (başlangıç günü, klinik saat dilimi).
-/// <c>Total</c> iptaller dahil tüm randevular; <c>CancellationRate</c> = iptal / toplam;
+/// <c>Total</c> iptaller dahil tüm randevular; <c>Cancelled</c> veri silme talebi nedeniyle (sistemce) iptal edilenleri <b>saymaz</b>,
+/// onlar ayrıca <c>DataRequestCancelled</c>'da; <c>CancellationRate</c> = iptal / (toplam − veri silme iptali);
 /// <c>NoShowRate</c> = gelmedi / (geldi + gelmedi) — yalnızca sonucu belli olan randevular üzerinden.
 /// </summary>
 public sealed record ReportTotals(int Total, int Pending, int Confirmed, int Completed, int NoShow, int Cancelled,
-    double? CancellationRate, double? NoShowRate);
+    double? CancellationRate, double? NoShowRate, int DataRequestCancelled);
 
+/// <summary>Günlük iptal ve hekim tablosundaki iptal sayısı da veri silme talebi iptallerini saymaz (4.3 ek karar).</summary>
 public sealed record ReportDay(DateOnly Date, int Active, int Cancelled);
 
 /// <summary>
@@ -75,20 +78,23 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
 
         var q = db.Appointments.AsNoTracking().Where(a => a.StartUtc >= rangeStart && a.StartUtc < rangeEnd);
         if (dentistId is { } did) q = q.Where(a => a.DentistId == did);
-        var appts = await q.Select(a => new Appt(a.DentistId, a.UnitId, a.TreatmentTypeId, a.StartUtc, a.EndUtc, a.Status, a.Source)).ToListAsync(ct);
+        var appts = await q.Select(a => new Appt(a.DentistId, a.UnitId, a.TreatmentTypeId, a.StartUtc, a.EndUtc, a.Status, a.Source,
+            a.Status == AppointmentStatus.Cancelled && a.CancelReason == DataRequestService.CancelReasonCode)).ToListAsync(ct);
         var active = appts.Where(a => a.Status != AppointmentStatus.Cancelled).ToList();
 
         int Count(AppointmentStatus s) => appts.Count(a => a.Status == s);
         var completed = Count(AppointmentStatus.Completed);
         var noShow = Count(AppointmentStatus.NoShow);
-        var cancelled = Count(AppointmentStatus.Cancelled);
+        // Veri silme talebi nedeniyle sistemin iptal ettiği randevular iptal oranına katılmaz, ayrı sayılır (4.3 ek karar).
+        var dataRequestCancelled = appts.Count(a => a.DataRequestCancel);
+        var cancelled = Count(AppointmentStatus.Cancelled) - dataRequestCancelled;
         var totals = new ReportTotals(appts.Count, Count(AppointmentStatus.Pending), Count(AppointmentStatus.Confirmed), completed, noShow,
-            cancelled, Rate(cancelled, appts.Count), Rate(noShow, completed + noShow));
+            cancelled, Rate(cancelled, appts.Count - dataRequestCancelled), Rate(noShow, completed + noShow), dataRequestCancelled);
 
         var dates = Enumerable.Range(0, to.DayNumber - from.DayNumber + 1).Select(from.AddDays).ToList();
         var byDay = appts.GroupBy(a => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(a.StartUtc, tz))).ToDictionary(g => g.Key, g => g.ToList());
         var daily = dates.Select(d => byDay.TryGetValue(d, out var l)
-            ? new ReportDay(d, l.Count(a => a.Status != AppointmentStatus.Cancelled), l.Count(a => a.Status == AppointmentStatus.Cancelled))
+            ? new ReportDay(d, l.Count(a => a.Status != AppointmentStatus.Cancelled), l.Count(a => a.Status == AppointmentStatus.Cancelled && !a.DataRequestCancel))
             : new ReportDay(d, 0, 0)).ToList();
 
         // Kapasite: izin/tatil aralığı ve klinik tatilleri (DentistId null)
@@ -115,7 +121,7 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
             if (!d.IsActive && mine.Count == 0) continue; // pasif ve bu aralıkta randevusu olmayan hekim listelenmez
             dentistRows.Add(new ReportDentist(d.Id, d.FullName, d.IsActive, mine.Count(a => a.Status != AppointmentStatus.Cancelled),
                 mine.Count(a => a.Status == AppointmentStatus.Completed), mine.Count(a => a.Status == AppointmentStatus.NoShow),
-                mine.Count(a => a.Status == AppointmentStatus.Cancelled), booked, available, Rate(booked, available)));
+                mine.Count(a => a.Status == AppointmentStatus.Cancelled && !a.DataRequestCancel), booked, available, Rate(booked, available)));
         }
 
         var unitRows = new List<ReportUnit>();
@@ -174,7 +180,7 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
     }
 
     private sealed record Appt(Guid DentistId, Guid UnitId, Guid TreatmentTypeId, DateTime StartUtc, DateTime EndUtc,
-        AppointmentStatus Status, AppointmentSource Source);
+        AppointmentStatus Status, AppointmentSource Source, bool DataRequestCancel);
 
     private static Interval Local(DateOnly date, TimeOnly start, TimeOnly end, TimeZoneInfo tz) =>
         new(SlotEngine.LocalToUtc(date, start, tz), SlotEngine.LocalToUtc(date, end, tz));
