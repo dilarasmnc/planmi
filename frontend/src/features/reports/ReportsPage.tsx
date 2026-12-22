@@ -7,7 +7,7 @@ import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
 import { ErrorAlert } from '../../components/ui'
 import { useLocalized } from '../calendar/data'
-import { addDays, formatDate, mondayOf, todayIn, weekdayName } from '../calendar/time'
+import { addDays, formatDate, formatWeek, mondayOf, todayIn, weekdayName } from '../calendar/time'
 import { formatNumber, formatPercent } from '../../i18n/format'
 import './reports.css'
 
@@ -28,7 +28,7 @@ interface Report {
     /** [0] = 1 puan … [4] = 5 puan */
     scoreCounts: number[]
     /** İsimsiz: hasta adı/iletişim bilgisi API'de de yok. */
-    comments: { date: string; dentistName: string; score: number; comment: string }[]
+    comments: { weekStart: string; dentistName: string; score: number; comment: string }[]
   }
 }
 
@@ -355,7 +355,7 @@ function SurveyCard({ survey }: { survey: Report['survey'] }) {
                     <span className={`survey-score score-${c.score}`} aria-label={t('reports.survey.score', { count: c.score })}>{c.score}</span>
                     <div>
                       <p className="survey-comment">{c.comment}</p>
-                      <span className="hint">{formatDate(c.date, i18n.language)} · {c.dentistName}</span>
+                      <span className="hint">{formatWeek(c.weekStart, i18n.language)} · {c.dentistName}</span>
                     </div>
                   </li>
                 )

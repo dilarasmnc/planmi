@@ -11,8 +11,30 @@ namespace PlanMi.Api.Controllers;
 [Route("api/v1/public")]
 [AllowAnonymous]
 [EnableRateLimiting(RateLimitPolicies.Booking)]
-public sealed class PublicPatientLinksController(PatientLinkService links) : ControllerBase
+public sealed class PublicPatientLinksController(PatientLinkService links, PlanMi.Application.Privacy.DataRequestService dataRequests)
+    : ControllerBase
 {
+    /// <summary>Silme talebi sayfası (e-postadaki /veri-silme#t=…): klinik adı ve açık talebin durumu.</summary>
+    [HttpGet("data-requests")]
+    [EnableRateLimiting(RateLimitPolicies.Public)]
+    public async Task<PlanMi.Application.Privacy.PatientDataRequestDto> DataRequest(
+        [FromHeader(Name = PublicBookingController.TokenHeader)] string? token, CancellationToken ct)
+    {
+        var result = await dataRequests.GetForPatientAsync(token ?? "", ct);
+        Response.Headers.CacheControl = "no-store";
+        return result;
+    }
+
+    /// <summary>Silme talebi oluştur (açık talep varsa aynısı döner).</summary>
+    [HttpPost("data-requests")]
+    public async Task<PlanMi.Application.Privacy.PatientDataRequestDto> CreateDataRequest(
+        [FromHeader(Name = PublicBookingController.TokenHeader)] string? token, CancellationToken ct)
+    {
+        var result = await dataRequests.CreateForPatientAsync(token ?? "", ct);
+        Response.Headers.CacheControl = "no-store";
+        return result;
+    }
+
     /// <summary>Kontrol hatırlatmalarını durdur (e-postadaki "bu hatırlatmaları almak istemiyorum").</summary>
     [HttpPost("reminders/unsubscribe")]
     public async Task<UnsubscribeResult> Unsubscribe([FromHeader(Name = PublicBookingController.TokenHeader)] string? token, CancellationToken ct)

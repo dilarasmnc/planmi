@@ -1,5 +1,5 @@
 // Hasta tarafı erişilebilirlik (3.8): axe-core (WCAG 2.1 A/AA) tanıtım sayfası, KVKK sayfası, randevu adımları, yönetim sayfası
-// ve hata sayfalarında; ciddi/kritik bulgu olmamalı. Ayrıca klavyeyle gezinme: randevu akışı yalnızca klavyeyle tamamlanır,
+// ve hata sayfalarında (anket ve veri silme talebi sayfaları dahil); ciddi/kritik bulgu olmamalı. Ayrıca klavyeyle gezinme: randevu akışı yalnızca klavyeyle tamamlanır,
 // her odak durağında odak görünür (outline/box-shadow), atla bağlantısı ana içeriğe götürür, açılır pencereler Esc ile kapanır.
 const path = require('node:path')
 const { chromium, devices } = require('playwright')
@@ -194,6 +194,24 @@ run('Erişilebilirlik (hasta tarafı)', async () => {
     await page.waitForSelector('[data-testid=sv-done]')
     await scan(page, `${tag} anket: tamam`, findings)
     await page.unroute('**/api/v1/public/surveys')
+    // Veri silme talebi sayfası (4.3): onay hatası görünürken ve "alındı" durumunda
+    let drCreated = false
+    await page.route('**/api/v1/public/data-requests', (r) => {
+      if (r.request().method() === 'POST') drCreated = true
+      return r.fulfill({ json: { clinicName: 'Gülümseme Diş Kliniği', clinicPhone: '0216 555 00 11', language: 'Tr',
+        status: drCreated ? 'Received' : null, requestedAtUtc: drCreated ? '2026-12-22T09:00:00Z' : null } })
+    })
+    await page.goto('about:blank')
+    await page.goto(`${WEB}/veri-silme${q}#t=ornek`)
+    await page.waitForSelector('[data-testid=dr-form]')
+    await page.click('[data-testid=dr-submit]')
+    await page.waitForSelector('#dr-confirm-error')
+    await scan(page, `${tag} veri silme talebi: form`, findings)
+    await page.check('#dr-confirm')
+    await page.click('[data-testid=dr-submit]')
+    await page.waitForSelector('[data-testid=dr-received]')
+    await scan(page, `${tag} veri silme talebi: alındı`, findings)
+    await page.unroute('**/api/v1/public/data-requests')
     check(seen.errors.length === 0, `${tag}: konsol hatası yok ${JSON.stringify(seen.errors)}`)
     await ctx.close()
   }

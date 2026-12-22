@@ -94,6 +94,7 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IClock c
             catch (Exception ex)
             {
                 if (composed.IssuedToken is { } token) db.AppointmentAccessTokens.Remove(token); // gitmeyen e-postanın belirteci kaydedilmez
+                if (composed.DataRequestToken is { } dr) db.AppointmentAccessTokens.Remove(dr);
                 var transient = ex is not NotificationDeliveryException d || d.Transient;
                 n.LastError = ex is NotificationDeliveryException de ? de.Code : SafeLog.Describe(ex);
                 if (transient)

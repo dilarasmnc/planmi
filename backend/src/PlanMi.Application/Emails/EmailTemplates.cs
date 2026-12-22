@@ -32,11 +32,15 @@ public static class EmailTemplates
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
     }
 
+    /// <summary>Hasta e-postalarında "verilerimin silinmesini istiyorum" alt notunun yeri (PrivacyEmails.WithDataRequestLink).</summary>
+    public const string FooterMarker = "<!--planmi-footer-->";
+
     public static string Layout(string inner) => $"""
         <div style="font-family:Inter,Arial,sans-serif;background:#F5F3FE;padding:24px;color:#2A2A38">
           <div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:24px">
             <div style="font-family:'Dancing Script',cursive;font-size:28px;color:#8C7CF0;margin-bottom:16px">PlanMi</div>
             {inner}
+            {FooterMarker}
           </div>
         </div>
         """;

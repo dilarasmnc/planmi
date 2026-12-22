@@ -66,6 +66,23 @@ public sealed class NotificationOutbox(IAppDbContext db, INotificationDispatcher
         if (due <= nowUtc) _pending.Add(n.Id);
     }
 
+    /// <summary>
+    /// Silme talebi bildirimi (4.3): alıcı ve dil çağıran tarafından verilir (onayda hasta aynı işlemde anonimleşir; adres satırda kalır,
+    /// 30 gün sonra gece işi siler). Talep ve tür başına bir kez.
+    /// </summary>
+    public void EnqueueDataRequest(DataSubjectRequest r, NotificationKind kind, string recipient, Language language, DateTime nowUtc)
+    {
+        var key = $"dr:{(int)kind}:{r.Id:N}";
+        if (db.Notifications.Local.Any(x => x.DedupKey == key)) return;
+        var n = new Notification
+        {
+            ClinicId = r.ClinicId, Kind = kind, PatientId = r.PatientId, DataRequestId = r.Id, Recipient = recipient, Language = language,
+            DueAtUtc = nowUtc, DedupKey = key,
+        };
+        db.Notifications.Add(n);
+        _pending.Add(n.Id);
+    }
+
     public static string EventKey(NotificationKind kind, Appointment a) => kind switch
     {
         NotificationKind.AppointmentBooked => $"booked:{a.Id:N}",

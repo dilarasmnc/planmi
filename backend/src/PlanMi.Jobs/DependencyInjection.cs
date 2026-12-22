@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddSingleton<INotificationDispatcher>(sp => sp.GetRequiredService<NotificationDispatcher>());
         services.AddSingleton<NotificationScheduler>();
         services.AddSingleton<NotificationJob>();
+        services.AddSingleton<Privacy.KvkkJob>();
         // HTTP isteği olmayan sunucu (Functions): kullanıcı/klinik bağlamı yok. API kendi HttpTenantContext'ini zaten kaydeder.
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         return services;

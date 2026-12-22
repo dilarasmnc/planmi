@@ -112,6 +112,24 @@ if (args.Contains("seed-demo"))
     return 0;
 }
 
+// KVKK gece işi elle: `dotnet run --project backend/src/PlanMi.Api -- kvkk-job [--dry-run]`. Kuru çalıştırma her ortamda (hiçbir şey
+// değiştirmez); gerçek çalıştırma Development'ta veya Jobs__AllowManualKvkkRun=true ile (Azure'da Functions 03:00 çalıştırır; başka
+// sağlayıcıda cron bu komutu çağırır). Sunucu başlatılmaz.
+if (args.Contains("kvkk-job"))
+{
+    var dry = args.Contains("--dry-run");
+    if (!dry && !app.Environment.IsDevelopment() && !config.GetValue("Jobs:AllowManualKvkkRun", false))
+    {
+        Console.Error.WriteLine("kvkk-job gerçek çalıştırma yalnızca Development'ta veya Jobs__AllowManualKvkkRun=true ile; burada yalnızca --dry-run. Hiçbir şey değiştirilmedi.");
+        return 1;
+    }
+    await DbInitializer.InitializeAsync(app.Services);
+    var run = await app.Services.GetRequiredService<PlanMi.Jobs.Privacy.KvkkJob>()
+        .RunAsync(PlanMi.Domain.Enums.JobTrigger.Manual, dry, null, CancellationToken.None);
+    Console.WriteLine($"KVKK işi ({(dry ? "kuru çalıştırma" : "çalıştırma")}): {run.CountsJson}; hata: {run.ErrorCount}{(run.Errors is null ? "" : " — " + run.Errors)}");
+    return run.ErrorCount == 0 ? 0 : 2;
+}
+
 if (config.GetValue("Database:InitializeOnStartup", true))
     await DbInitializer.InitializeAsync(app.Services);
 

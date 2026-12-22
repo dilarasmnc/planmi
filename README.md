@@ -7,7 +7,7 @@ güvenli bağlantıdan yönetir. Klinik ise takvimini, hekimlerini, ünitelerini
 yönetir. Tüm ekranlar Türkçe ve İngilizcedir; sağlık tanıtım mevzuatı ve KVKK baştan tasarıma dahil edilmiştir.
 
 > **Durum:** Faz 1'in 1–3. aşamaları tamamlandı (altyapı, randevu motoru, tanıtım sayfası, AI asistanları, hasta randevu akışı).
-> Sıradaki: 4. aşamanın kalanı (KVKK saklama işleri, Azure deploy; bildirimler ve iç memnuniyet anketi tamam). Ayrıntılar: [CLAUDE.md](CLAUDE.md).
+> Sıradaki: 4.4 Azure deploy (bildirimler, iç memnuniyet anketi ve KVKK saklama/silme işleri tamam). Ayrıntılar: [CLAUDE.md](CLAUDE.md).
 
 ## Öne çıkan özellikler
 
@@ -78,7 +78,7 @@ xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub 
 
 | Konu | Karar |
 |---|---|
-| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen iç memnuniyet anketi: "Geldi"den 3 saat sonra (21:00 sonrası ise ertesi gün 10:00) tek kullanımlık, 7 gün geçerli bağlantı; 1–5 puan + isteğe bağlı yorum ("sağlık bilgisi yazmayın" uyarısı); yorum kliniğe isimsiz iletilir. Sonuçlar yalnızca panel raporlarında, hiçbir herkese açık uçta yok. |
+| Hasta yorumu / puanı | **Yok** (Sağlık Hizmetlerinde Tanıtım ve Bilgilendirme Faaliyetleri Hk. Yönetmelik). Yerine yalnızca klinik içinde görülen iç memnuniyet anketi: "Geldi"den 3 saat sonra (21:00 sonrası ise ertesi gün 10:00) tek kullanımlık, 7 gün geçerli bağlantı; 1–5 puan + isteğe bağlı yorum ("sağlık bilgisi yazmayın" uyarısı); yorum kliniğe isimsiz iletilir (raporda yalnızca hafta, hekim, puan ve yorum; ör. "Aralık 2026, 3. hafta"). Sonuçlar yalnızca panel raporlarında, hiçbir herkese açık uçta yok. |
 | Fiyat | Herkese açık hiçbir yerde gösterilmez; fiyat yalnızca iç kullanım içindir. |
 | Galeri | Yalnızca klinik/ekip/ortam görselleri; tedavi öncesi-sonrası ve hasta görseli yasak, panelde kalıcı uyarı. |
 | AI içerik | Abartı, garanti, fiyat/indirim, teşekkür/memnuniyet ifadeleri yasak; taslak yönetici onayı olmadan yayına girmez, yasak ifadelere uyarı. |
@@ -87,9 +87,32 @@ xUnit + Testcontainers, Vitest, Playwright + axe-core · Docker Compose, GitHub 
 | Kontrol hatırlatması | Ticari ileti sayılabileceği için klinikte varsayılan kapalı; açıkken yalnızca randevu alırken isteğe bağlı kutuyu işaretleyen hastaya gider (onay ayrı kaydedilir). E-postada tek tıkla vazgeçme bağlantısı. |
 | AI'a giden veri | Ad/telefon/e-posta asla gitmez; şikâyet metni yalnızca AI onayıyla ve kişisel veri temizlenerek gider. Acil belirti kontrolü AI'dan bağımsızdır. |
 | Görünürlük | Randevu notları ve şikâyetler yalnızca o kliniğin personeline görünür; herkese açık yanıtlarda iç alan yoktur (testli). |
-| Saklama | Klinik bazında saklama süreleri; şikâyet metinleri süre sonunda silinir, hasta talebiyle anonimleştirme (4. aşama işleri). |
+| Saklama | Klinik bazında saklama süreleri (son randevudan, varsayılan 120 ay). Süresi dolacak hastalar yönetici panelinde **30 gün önceden** listelenir, ancak bu ön bildirimden sonra gece işiyle anonimleştirilir. Şikâyet metni ve anket yorumu süre sonunda (varsayılan 365 gün) silinir. Tüm kalemler aşağıdaki envanterde. |
+| Silme talebi | Hasta her e-postanın altındaki "Verilerimin silinmesini istiyorum" bağlantısından talep oluşturur; karar klinik yöneticisinde ("Bu işlem geri alınamaz" onayı veya gerekçeli red, sonuç hastaya e-postayla). 7. günde yöneticiye, 20. günde PlanMi'ye hatırlatma; **otomatik silme yok**. |
+| Yedekler | Azure SQL otomatik yedekleri silinen/anonimleştirilen veriyi en fazla **7 gün** (yedek saklama süresi) tutar; KVKK metninde yazılıdır. |
 | Üçüncü taraflar | Fontlar yerelden sunulur; harita yalnızca ziyaretçi isteyince yüklenir. |
 | Hukukçu teyidi | KVKK şablonları, saklama süreleri ve yurt dışı aktarım **canlıya geçiş öncesi** hukukçuya onaylatılacak (CLAUDE.md → Yapılacaklar). |
+
+### Kişisel veri envanteri (silme ve saklama)
+
+Anonimleştirme (silme talebi onayı veya saklama süresinin dolması; ikisi aynı `PatientAnonymizer`) ve KVKK gece işinin (`KvkkJob`, her gece
+03:00 İstanbul) kapsadığı her yer. Tek kaynak CLAUDE.md → "Kişisel veri envanteri"; her satır `KvkkTests` ile sınanır.
+
+| # | Veri (yer) | Talep / saklama süresi dolunca | Periyodik (gece işi) |
+|---|---|---|---|
+| 1 | Hasta adı, telefon, e-posta | Ad "Anonim hasta", telefon/e-posta silinir | Saklama süresi + 30 gün ön bildirim |
+| 2 | Şikâyet metni | Silinir | Randevudan 365 gün (klinik ayarı) sonra |
+| 3 | Anket yorumu | Silinir, puan kalır | Şikâyetle aynı süre |
+| 4 | Randevu notları | Silinir | — |
+| 5 | İptal nedeni (serbest metin) | Yalnızca sistem kodu kalır | — |
+| 6 | Bildirim alıcı adresi | Silinir, bekleyenler atlanır | 30 gün sonra |
+| 7 | Audit'te eski telefon/dil | Değerler silinir, kayıt kalır | — |
+| 8 | Hastanın işlemlerindeki IP (audit) | Silinir | — |
+| 9 | Onay kayıtları | Satır kalır, IP silinir | — |
+| 10 | E-posta doğrulama kodları | Silinir | Süresinden 1 gün sonra |
+| 11 | Hasta bağlantı belirteçleri | Silinir | Süresinden 30 gün sonra |
+| 12 | Randevu satırı ve anket puanı | **Kalır** (rapor sayıları değişmez; testli) | — |
+| 13 | Veritabanı yedekleri (Azure SQL) | En geç **7 gün** içinde kendiliğinden kalkar | Azure yönetir (PITR 7 gün, uzun süreli yedek kapalı) |
 
 ## Demoyu çalıştırma
 
@@ -268,6 +291,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Email__DailyLimit` | Sağlayıcının günlük gönderim sınırı (Brevo ücretsiz: `300`; `0` = sınırsız, varsayılan). Sayaç UTC gününe göre tutulur; kod ve şifre sıfırlama e-postaları da sayılır |
 | `Email__ImmediateReserve` | Günlük sınırın kod/şifre sıfırlama ve anlık randevu e-postaları için ayrılan kısmı (varsayılan `20`). Kuyruktaki hatırlatmalar bu payı tüketmez; sınır dolunca ertesi güne ertelenir, randevu işlemleri etkilenmez |
 | `Jobs__InProcessIntervalSeconds` | Bildirim işini API içinde çalıştırma aralığı (sn). `0` (varsayılan) = kapalı; Azure'da işi Azure Functions çalıştırır. Development ayarında `60` |
+| `Jobs__AllowManualKvkkRun` | `true` ise süper admin panelindeki "Şimdi çalıştır" KVKK gece işini gerçekten çalıştırır. Varsayılan `false` (yalnızca Development'ta açık); kuru çalıştırma her ortamda serbesttir |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -364,6 +388,12 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
     "Geldi" geri alınırsa, ziyaret 7 günden eskiyse veya hastanın e-postası yoksa gitmez; bağlantı 7 gün geçerli ve tek kullanımlık,
     puan zorunlu (1–5), yorum en fazla 500 karakter; sonuç yalnızca panel raporunda (hekim yalnızca kendi randevuları), yorumlar
     isimsiz: rapor ve anket yanıtlarında hasta adı, telefonu, e-postası, hasta/randevu kimliği yok
+  - KVKK (`KvkkTests`): silme talebi akışı (e-postadaki ayrı amaçlı bağlantı randevuyu yönetemez, hasta adı dönmez, ikinci tıklama yeni
+    talep açmaz, yalnızca yönetici karar verir, klinikler arası izolasyon, eski sürüm/verilmiş karar 409; onay gelecek randevuyu ayrı iptal
+    e-postası olmadan iptal eder ve saati boşaltır, tek "tamamlandı" e-postası; red gerekçesiz olmaz ve gerekçe hastaya gider), envanterin
+    12 maddesi tek tek, **rapor sayıları anonimleştirmeden önce ve sonra aynı** (randevu sayısı, iptal/gelmeme oranı, doluluk, anket
+    ortalaması), saklama süresinde 30 gün ön bildirim (yeni randevu bildirimi kaldırır; açık talep tamamlanır), 7./20. gün hatırlatmaları
+    (bir kez, hasta bilgisi yok, otomatik silme yok), gece temizlikleri ve kuru çalıştırmanın hiçbir şeyi değiştirmemesi, süper admin uçları
   - Kontrol hatırlatması onayı (online): klinik açmadıysa sunulmaz ve kaydedilmez; işaretsiz kutu satır yazmaz
   - Özet: 24 saatten uzun süredir onay bekleyen randevular (en eski önce, kaç gündür beklediği) yalnızca yöneticiye
   - Raporlar: iptal/gelmeme oranı, hekim ve ünite doluluğu (mola, izin, mesai dışı hariç), hekim yalnızca kendi raporu, sekreter erişemez, tarih aralığı sınırı, klinikler arası izolasyon
@@ -385,6 +415,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `calendar.e2e.js` | Takvim: tıklayarak randevu, KVKK zorunluluğu (aydınlatma bildirimi zorunlu, açık rıza ayrı; rıza yoksa şikâyet kilitli), e-postasız hasta uyarısı, mesai dışı onayı, sürükle-bırak, çift randevu engeli, çok seanslı seri, tarih seçici, durum renkleri, iptalleri göster, tedavi sıralaması, özet sayfası, raporlar (dönem, oranlar, tablo görünümü, hekim filtresi, anket kartı boş durumu; TR/EN yüzde biçimi, mobilde kart düzeni ve yatay taşma yok), mobil + EN. |
 | `reminders.e2e.js` | Kontrol hatırlatması ayarı varsayılan kapalı ve açıklaması, personel formunda isteğe bağlı işaretsiz onay kutusu, Özet'te uzun süredir onay bekleyenler uyarısı, e-postadaki "bu hatırlatmaları almak istemiyorum" sayfası (geçersiz bağlantı, başarı, belirteç adreste değil başlıkta ve adres çubuğundan silinir; mobil TR + masaüstü EN). |
 | `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, "isminiz olmadan iletilir" bilgisi, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, isimsiz yorumlar). |
+| `kvkk.e2e.js` | KVKK (4.3): hasta e-postasındaki "Verilerimin silinmesini istiyorum" bağlantısı (TR/EN) → talep sayfası (mobil TR + masaüstü EN; belirteç adresten silinir, onay kutusu zorunlu, yenilemede "alındı") → Özet uyarısı → Veri talepleri (kaç gündür bekliyor, "Bu işlem geri alınamaz" penceresi gelecek randevuyla, onay sonrası "Anonim hasta", gerekçeli red, saklama süresi uyarısı ve listesi, mobil) → Mailpit'te sonuç e-postaları (ayrı iptal e-postası yok) → süper admin "Zamanlanmış işler" kuru çalıştırma; panel ekranlarında axe taraması. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):
@@ -414,6 +445,11 @@ node run.js onboarding                       # yalnızca biri
 Önerilen kaynak grubu: `rg-planmi-prod`, bölge: **West Europe** veya **Germany West Central**. Kaynakların hepsi aynı bölgede olmalı.
 
 ### 1) Azure SQL Database
+> **Yedek saklama süresi (KVKK):** Azure SQL otomatik yedekleri (point-in-time restore) varsayılan **7 gün** tutulur. KVKK metni
+> "silinen veriler yedeklerden en geç 7 gün içinde kalkar" der (`DataRetention.BackupRetentionDays`). Bu yüzden **Backups → Retention
+> policies**'te PITR süresini 7 günde bırakın ve **uzun süreli yedeklemeyi (LTR) açmayın**; değiştirilirse KVKK metni ve
+> `DataRetention.BackupRetentionDays` birlikte güncellenmeli (hukukçu teyidi listesinde).
+
 1. Azure Portal → **SQL databases → Create**. Yeni bir sunucu oluşturun ve kimlik doğrulama olarak *SQL authentication* seçin.
 2. "Apply free offer" seçeneğini işaretleyin (ücretsiz teklif; aylık vCore saniyesi sınırı vardır).
 3. **Networking:** "Allow Azure services and resources to access this server" seçeneğini açın.
@@ -508,9 +544,14 @@ hatırlatmaları ertesi güne erteler; kalan pay kod ve anlık randevu e-postala
      Eski adresle gönderilmiş e-posta bağlantıları eski adrese gider; taşıma sonrasında eski adresi bir süre açık tutun.
 4. Demo Gmail göndericisini Brevo **Senders** listesinden silin.
 
-### 6) Azure Functions (zamanlanmış bildirimler)
+### 6) Azure Functions (zamanlanmış bildirimler ve KVKK gece işi)
 
-`backend/src/PlanMi.Functions` (isolated worker, .NET 10). `Notifications` fonksiyonu 15 dakikada bir
+`backend/src/PlanMi.Functions` (isolated worker, .NET 10). `KvkkNightly` her gece **03:00 İstanbul** (`0 0 0 * * *` UTC; Türkiye sabit UTC+3)
+KVKK işini çalıştırır: saklama süresi ön bildirimi ve anonimleştirme, şikâyet/anket yorumu temizliği, eski bildirim alıcıları, süresi
+dolmuş kod ve bağlantılar, silme talebi hatırlatmaları (7. gün yönetici, 20. gün süper admin). Her çalıştırma `JobRuns`'a yazılır ve
+süper admin panelinde (**Zamanlanmış işler**) görünür; oradaki "Kuru çalıştır" hiçbir şeyi değiştirmez. Geliştirmede elle:
+`dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run` (veya `--dry-run` olmadan gerçek çalıştırma, yalnızca Development).
+`Notifications` fonksiyonu 15 dakikada bir
 (`0 */15 * * * *`, UTC) çalışır ve `PlanMi.Jobs` içindeki işi tetikler: hatırlatmaları kuyruğa ekler, kuyruğu gönderir.
 Function App, API ile **aynı** `ConnectionStrings__Default`, `App__PublicWebUrl` ve `Email__*` ayarlarını kullanır;
 JWT/CORS/AI ayarları gerekmez. Ayrıntılı kurulum 4.4'teki rehberde. Azure dışında aynı iş API içinde
@@ -527,7 +568,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 |---|---|---|
 | `IFileStorage` | `AzureBlobFileStorage` | `LocalDiskFileStorage` (hazır). S3/MinIO için yeni bir sınıf yazıp `Storage__Provider` ile seçin |
 | `INotificationSender` | — (zaten SMTP) | Herhangi bir SMTP sunucusu; ileride SMS için yeni bir sınıf |
-| Zamanlanmış işler | Azure Functions Timer (`PlanMi.Functions`) | Aynı `PlanMi.Jobs` kodu API içinde (`Jobs__InProcessIntervalSeconds`, hazır), Hangfire veya cron ile çalıştırılabilir |
+| Zamanlanmış işler | Azure Functions Timer (`PlanMi.Functions`) | Aynı `PlanMi.Jobs` kodu API içinde (`Jobs__InProcessIntervalSeconds`, hazır), Hangfire veya cron ile çalıştırılabilir; KVKK gece işi için cron her gece 03:00'te `dotnet PlanMi.Api.dll kvkk-job` çağırır (Development dışında `Jobs__AllowManualKvkkRun=true` gerekir) |
 
 ### Adım adım (ör. Hetzner / DigitalOcean / Türkiye'de bir VPS, Docker ile)
 1. **Veritabanını taşıyın:** Azure SQL'den bir `.bacpac` dışa aktarın (Portal → Export) ve hedef SQL Server'a içe aktarın (`SqlPackage /Action:Import`). Alternatif olarak boş bir SQL Server'da uygulamayı başlatın; migration'lar şemayı kendisi kurar, ardından veriyi taşırsınız.
@@ -554,7 +595,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 - **CORS:** Yalnızca `Cors__AllowedOrigins` içindeki adreslere açıktır.
 - **Rate limit:** Kimlik doğrulama uç noktalarında IP başına dakikada 10 istek (oturum yenileme 120); herkese açık sayfa/randevu okuma uçları dakikada 60; e-posta kodu IP başına saatte 10, online randevu oluşturma/iptal/taşıma saatte 20; dış AI çağrısı IP başına saatte 20, içerik asistanı klinik başına saatte 30. Oturum açmış personel uçlarında ayrı limit yoktur (kimlik doğrulama gerekir).
 - **KVKK metinleri:** Aydınlatma ve açık rıza metinleri klinik başına sürümlüdür (`ConsentTexts`); yayınlanan sürüm değiştirilemez,
-  hastanın onayladığı sürüm `ConsentRecords`'a onay türü başına ayrı satırla yazılır. Devora şablonu (`2026.2`) **hukukçu teyidi bekliyor**.
+  hastanın onayladığı sürüm `ConsentRecords`'a onay türü başına ayrı satırla yazılır. Devora şablonu (`2026.3`; yedeklerden silinme süresi eklendi) **hukukçu teyidi bekliyor**.
   Herkese açık: `GET /api/v1/public/clinics/{slug}/consent-texts`, sayfa `/klinik/{slug}/kvkk`; panel: `/panel/kvkk`
   (`GET/POST /api/v1/clinic/consent-texts`, yalnızca yönetici yayınlar).
 - **Online randevu API'si** (anonim, `Cache-Control: no-store`):
@@ -564,6 +605,10 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
   token API'ye URL'de değil **`X-Appointment-Token` başlığında** gönderilir (sunucu loglarına girmez):
   `GET /api/v1/public/appointments/manage`, `GET …/manage/slots`, `POST …/manage/cancel`, `POST …/manage/reschedule`.
   Kodlar ve bağlantı token'ları yalnızca hash'li saklanır; bağlantı randevu bitince geçersizleşir.
+- **Veri silme talebi:** e-postalardaki `/veri-silme#t={token}` (ayrı amaçlı belirteç, 365 gün; randevuyu yönetemez) →
+  `GET/POST /api/v1/public/data-requests` (`X-Appointment-Token`). Panel (yalnızca yönetici): `GET /api/v1/clinic/data-requests`,
+  `POST …/{id}/approve`, `POST …/{id}/reject`. Süper admin: `GET /api/v1/admin/jobs/runs`, `POST …/kvkk/dry-run`,
+  `POST …/kvkk/run` (yalnızca Development veya `Jobs__AllowManualKvkkRun=true`); hepsi audit'li.
 - **Güvenlik başlıkları:** Web arayüzü `npm run build` sırasında `dist/staticwebapp.config.json`'a CSP (`script-src 'self'`,
   `style-src 'self'`, görsel/bağlantı yalnızca API, karo sunucusu ve `VITE_CSP_IMG_SOURCES`), `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy`, COOP ve HSTS yazar (`frontend/security-headers.ts`; `vite preview` aynı başlıkları sunar).

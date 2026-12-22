@@ -71,6 +71,7 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
         await db.AiContentDrafts.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.Notifications.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.SatisfactionSurveys.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
+        await db.DataSubjectRequests.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.Faqs.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.GalleryImages.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
         await db.ClinicSocialLinks.IgnoreQueryFilters().Where(x => x.ClinicId == id).ExecuteDeleteAsync(ct);
@@ -114,8 +115,9 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IPasswordH
         typeof(AppointmentStatusHistory), typeof(TreatmentSeriesSession), typeof(Appointment), typeof(TreatmentSeries), typeof(Patient),
         typeof(ConsentText), typeof(ReservedBlock), typeof(TimeOff), typeof(WorkingHour), typeof(BreakTime), typeof(DentistTreatmentType),
         typeof(TreatmentTypeUnit), typeof(Dentist), typeof(Unit), typeof(TreatmentType), typeof(ClinicOpeningHour), typeof(RefreshToken),
-        typeof(PasswordResetToken), typeof(AuditLog), typeof(User), typeof(Clinic), typeof(Notification), typeof(SatisfactionSurvey),
+        typeof(PasswordResetToken), typeof(AuditLog), typeof(User), typeof(Clinic), typeof(Notification), typeof(SatisfactionSurvey), typeof(DataSubjectRequest),
         typeof(EmailDailyUsage), // platform sayacı: klinik verisi değil, silinmez
+        typeof(JobRun), // platform iş kaydı: klinik verisi değil, silinmez
     ];
 
     // ------------------------------------------------------------------ Kurulum

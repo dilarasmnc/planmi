@@ -45,6 +45,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<EmailDailyUsage> EmailDailyUsages => Set<EmailDailyUsage>();
     public DbSet<SatisfactionSurvey> SatisfactionSurveys => Set<SatisfactionSurvey>();
+    public DbSet<DataSubjectRequest> DataSubjectRequests => Set<DataSubjectRequest>();
+    public DbSet<JobRun> JobRuns => Set<JobRun>();
 
     public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {
@@ -76,6 +78,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public bool TenantGuardDisabled { get; set; }
 
     public void DisableTenantGuard() => TenantGuardDisabled = true;
+
+    public void ClearTracking() => ChangeTracker.Clear();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {

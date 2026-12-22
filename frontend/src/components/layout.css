@@ -8,7 +8,8 @@
 .sidebar { width: 230px; flex-shrink: 0; padding: 1rem .75rem; display: flex; flex-direction: column; gap: .25rem; }
 .sidebar a { padding: .6rem .85rem; border-radius: 10px; color: var(--pm-text); text-decoration: none; font-weight: 500; }
 .sidebar a:hover { background: rgba(140,124,240,.1); }
-.sidebar a.active { background: var(--pm-primary); color: #fff; }
+/* Etkin menü öğesi CTA tonunda: beyaz metin ana renk (#8C7CF0) üzerinde WCAG AA kontrastını sağlamıyordu (axe, 4.3). */
+.sidebar a.active { background: var(--pm-cta); color: #fff; }
 .content { flex: 1; padding: 1.5rem; min-width: 0; max-width: 1200px; }
 
 @media (max-width: 800px) {

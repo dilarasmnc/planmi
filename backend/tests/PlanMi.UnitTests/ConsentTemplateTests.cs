@@ -32,8 +32,8 @@ public class ConsentTemplateTests
     [Fact]
     public void Render_fills_fields_and_marks_missing_values()
     {
-        const string body = "{klinik_adi} | {klinik_adresi} | {klinik_telefonu} | {klinik_eposta} | {hasta_verisi_saklama_ay} | {sikayet_saklama_gun}";
-        Assert.Equal("Gülüş Diş | Moda Cd. 1, Kadıköy / İstanbul | 0216 000 00 00 | — | 120 | 365",
+        const string body = "{klinik_adi} | {klinik_adresi} | {klinik_telefonu} | {klinik_eposta} | {hasta_verisi_saklama_ay} | {sikayet_saklama_gun} | {yedek_saklama_gun}";
+        Assert.Equal("Gülüş Diş | Moda Cd. 1, Kadıköy / İstanbul | 0216 000 00 00 | — | 120 | 365 | 7",
             ConsentTemplates.Render(body, Clinic(email: null), Language.Tr));
         var noAddress = Clinic();
         noAddress.Address = null; noAddress.District = null;

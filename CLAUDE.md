@@ -75,6 +75,8 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   (TR `%28,6`, EN `28.6%`; değer yoksa "—"); sayılar `formatNumber`. Elle `%` birleştirilmez (Vitest: `format.test.ts`).
 - **Mobil tablolar:** rapor tabloları ≤600px'te satır başına karta döner (`.card-table`, başlık gizli, hücreler
   `data-label` ile etiketli); E2E TR+EN'de yatay taşma olmadığını denetler.
+- Panel menüsünde etkin öğe CTA zemininde beyaz metin (ana renk #8C7CF0 beyaz metinle AA kontrastı sağlamıyor; axe, 4.3).
+  Projede `btn-primary` sınıfı **yok**: birincil düğme `btn btn-cta`, tehlikeli işlem `btn btn-danger`.
 - Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
   "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
 - **Sıralama:** kullanıcıya 1'den gösterilir, sayı alanı yok; yukarı/aşağı ok düğmeleri (hekim, ünite, tedavi türü).
@@ -142,8 +144,8 @@ Platform: Clinics, Users, RefreshTokens, PasswordResetTokens, AuditLogs
 Kaynaklar: Dentists, TreatmentTypes, DentistTreatmentTypes, Units, TreatmentTypeUnits, WorkingHours,
 BreakTimes, TimeOffs, ReservedBlocks, ClinicOpeningHours
 Randevu: Patients, ConsentTexts, ConsentRecords, EmailVerificationCodes, TreatmentSeries, TreatmentSeriesSessions, Appointments,
-AppointmentStatusHistory, AppointmentNotes, AppointmentAccessTokens (Manage/Survey), Notifications (DedupKey unique),
-SatisfactionSurveys, DataSubjectRequests
+AppointmentStatusHistory, AppointmentNotes, AppointmentAccessTokens (Manage/Survey/Unsubscribe/DataRequest), Notifications (DedupKey unique),
+SatisfactionSurveys, DataSubjectRequests, JobRuns (platform: zamanlanmış iş çalıştırmaları)
 Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faqs, AiContentDrafts
 
 ## İş kuralı varsayılanları (onaylı)
@@ -281,6 +283,47 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   - **Azure'da demo (4.4'te ayrıntı):** `seed-demo` yalnızca ayrı bir ortam değişkeniyle açıkça izin verilen ortamda çalışır; demo hesap
     şifreleri repodaki sabit değerden değil ortam değişkeninden gelir (repo public).
 
+- **4.2 ek karar (onaylı):** anket yorumları raporda **isimsiz**: yalnızca **hafta** (TR "Aralık 2026, 3. hafta", EN "Week of 14 Dec"),
+  hekim, puan, yorum. Hasta adı/iletişim bilgisi hiçbir anket ekranında ve anket API yanıtında yok. Anket sayfasında "Yorumunuz ve
+  puanınız kliniğe isminiz olmadan iletilir." bilgisi.
+- **4.3 kararları (onaylı):**
+  - **A.** Randevu notları anonimleştirmede silinir.
+  - **B.** Saklama süresi (son randevudan itibaren) dolan hasta gece işiyle **otomatik** anonimleştirilir; ancak **30 günlük ön bildirimden
+    sonra**: yönetici panelinde "Önümüzdeki 30 gün içinde X hastanın verisi saklama süresi dolduğu için anonimleştirilecek" uyarısı ve
+    hasta listesi. Gece işi hastanın listeye girdiği anı kaydeder (`Patient.RetentionNoticeAtUtc`); anonimleştirme süre dolmuş **ve**
+    duyurunun üzerinden 30 gün geçmişse yapılır. Yeni randevu gelirse duyuru kalkar.
+  - **C.** Onay kayıtları (`ConsentRecords`) kalır, IP silinir (onayın alındığının ispatı; hasta artık anonim).
+  - **D.** Silme talebi onaylanınca hastanın gelecek randevuları sistemce "veri silme talebi" (`dataRequest.approved`) nedeniyle iptal edilir,
+    saatler boşalır; ayrı iptal e-postası gitmez, hastaya giden tek "talebiniz tamamlandı" e-postası kaç randevunun iptal edildiğini söyler
+    (alıcı anonimleştirmeden önce bildirim satırına yazılır). Onay penceresi gelecek randevuları listeler ve "Bu işlem geri alınamaz" der.
+  - **E.** Gece işinin **kuru çalıştırma** modu (hiçbir şey değiştirmez, kalem başına sayı raporlar); süper admin panelinde son
+    çalıştırmalar (tarih, tür, kayıt sayıları, hata var mı) ve "Kuru çalıştır" düğmesi. Gerçek çalıştırma Functions'ta 03:00'te;
+    geliştirmede elle tetiklenir.
+  - Talebin kabulü veya reddi hastaya e-postayla bildirilir (red gerekçesiyle). Otomatik silme yok; karar personelde.
+  - **Yedekler:** Azure SQL otomatik yedekleri anonimleştirilen veriyi yedek saklama süresi dolana kadar tutar. KVKK şablonuna (2026.3)
+    "yedeklerden en geç {yedek_saklama_gun} gün içinde kalkar" cümlesi; süre `DataRetention.BackupRetentionDays` (7) = Azure SQL PITR
+    saklama süresi, uzun süreli yedek (LTR) kapalı. Hukukçu listesinde.
+
+## Kişisel veri envanteri (tek liste)
+Anonimleştirme/silmenin kapsadığı her yer. Yeni kişisel veri alanı eklenirse **önce bu tabloya** yazılır ve `PatientAnonymizer`/`KvkkJob`
+ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi dolan hastanın anonimleştirilmesi (ikisi aynı `PatientAnonymizer`).
+
+| # | Veri (yer) | Talep / saklama süresi dolunca | Periyodik (gece işi, 03:00) |
+|---|---|---|---|
+| 1 | Hasta adı, telefon, e-posta (`Patients`) | Ad "Anonim hasta", telefon/e-posta silinir, `IsAnonymized` | Saklama süresi (son randevudan, varsayılan 120 ay) + 30 gün ön bildirim |
+| 2 | Şikâyet metni (`Appointments.ComplaintText`) | Silinir | Randevu tarihinden `ComplaintRetentionDays` (varsayılan 365) gün sonra |
+| 3 | Anket yorumu (`SatisfactionSurveys.Comment`) | Silinir, **puan kalır** | Şikâyetle aynı süre |
+| 4 | Randevu notları (`AppointmentNotes`) | Silinir | — |
+| 5 | İptal nedeni (`Appointments.CancelReason`, `AppointmentStatusHistory.Reason`) | Serbest metin silinir, yalnızca sistem kodu kalır (`patient.cancelled`, `series.cancelled`, `dataRequest.approved`); iptal durumu ve tarihi kalır | — |
+| 6 | Bildirim alıcı adresi (`Notifications.Recipient`) | Hemen silinir, bekleyenler "patient.anonymized" ile atlanır (talep sonucu e-postası hariç) | Gönderilmiş/başarısız/atlanmış satırlarda 30 gün sonra |
+| 7 | Audit'te eski telefon/dil (`patient.online.update`) | Değerler silinir; kayıt (kim, ne zaman, ne yaptı) kalır | — |
+| 8 | Hastanın kendi işlemlerindeki IP (`AuditLogs.IpAddress`, personel değil) | Silinir | — |
+| 9 | Onay kayıtları (`ConsentRecords`) | **Satır kalır**, `IpAddress` silinir | — |
+| 10 | E-posta doğrulama kodları (`EmailVerificationCodes`: e-posta + IP, kod hash'li) | Hastanın e-postasına ait olanlar silinir | Süresi dolduktan 1 gün sonra silinir |
+| 11 | Hasta bağlantı belirteçleri (`AppointmentAccessTokens`: yönetim, anket, vazgeçme, silme talebi) | Silinir | Süresi dolduktan 30 gün sonra silinir |
+| 12 | Randevu satırı (tarih, hekim, ünite, tedavi, durum, kaynak) ve anket puanı | **Kalır** (istatistikler: randevu sayısı, iptal/gelmeme oranı, doluluk, anket ortalaması değişmez; testli) | — |
+| 13 | **Veritabanı yedekleri** (Azure SQL otomatik yedek, PITR) | Anonimleştirilen veri yedekte saklama süresi dolana kadar kalır; en geç **7 gün** içinde kendiliğinden kalkar (KVKK metninde yazılı) | Azure yönetir; LTR kapalı |
+
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
 2. Randevu motoru (kaynaklar, slot, çakışma, seri, acil blok, takvim, raporlar)
@@ -292,6 +335,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 docker compose up -d sqlserver mailpit        # bağımlılıklar
 dotnet run --project backend/src/PlanMi.Api   # API (http://localhost:5080)
 dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini kur/sıfırla (yalnızca Development)
+dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run   # KVKK gece işi: kuru çalıştırma (--dry-run'sız: gerçek, Development)
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
 cd frontend && npm test                       # frontend birim testleri (Vitest)
@@ -382,7 +426,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         onay türü başına ayrı satırla gösterilen sürüme bağlanır (3. aşama kararları → KVKK onayları). Panel `/panel/kvkk` (kalıcı hukukçu
         uyarısı, sürüm geçmişi); randevu formunda "Aydınlatma metnini göster"; herkese açık `/klinik/{slug}/kvkk` (noindex,
         `#acik-riza`) ve tanıtım sayfası alt bilgisinde "KVKK Aydınlatma Metni" + "Açık Rıza Metni" bağlantıları.
-        Şablon **hukukçu teyidi bekliyor** (Yapılacaklar); güncel şablon `2026.2` (AI aktarım maddesi eklendi).
+        Şablon **hukukçu teyidi bekliyor** (Yapılacaklar); güncel şablon `2026.3` (2026.2: AI aktarım maddesi; 2026.3: `{yedek_saklama_gun}` — silinen veri yedeklerden en geç 7 gün içinde kalkar).
   - [x] 3.4 online randevu API'si (`PublicBookingController`, `Application/Booking/OnlineBookingService`). Anonim, `no-store`.
         **Herkese açık kapsam:** `IPublicClinicScope.Enter(clinicId)` isteği slug'daki/bağlantıdaki kliniğe bağlar; bu kapsamda
         gönderilmiş personel token'ı yok sayılır (kullanıcı/rol yok), tenant filtresi ve yazma koruması açık kalır; slot ve çakışma
@@ -569,15 +613,48 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         alta), "sağlık bilgisi yazmayın" uyarısı, karakter sayacı, yayınlanmaz notu. **Rapor:** `ReportDto.Survey` (gönderilen = dönemdeki
         randevular için Sent anket bildirimi, yanıt, ortalama, yanıt oranı, 5→1 dağılım, son 20 yorum); hekim filtresine ve hekim rolüne uyar
         (hekim yalnızca kendi randevularının yanıtlarını görür). Hiçbir public uçta dönmez. Klinik bazında açma/kapama ayarı yok.
-        **İsimsiz yorum (4.2 ek karar, onaylı):** `ReportSurveyComment` yalnızca `Date` (randevu günü, klinik saatiyle; saat yok),
-        `DentistName`, `Score`, `Comment` taşır; hasta adı/telefonu/e-postası, hasta ve randevu kimliği, randevu saati, yanıt zamanı hiçbir anket
+        **İsimsiz yorum (4.2 ek karar, onaylı):** `ReportSurveyComment` yalnızca `WeekStart` (randevunun klinik saatiyle haftasının
+        pazartesisi, `ReportService.WeekStartOf`; gün ve saat yok; arayüzde `formatWeek`: TR "Aralık 2026, 3. hafta" = haftanın perşembesinin
+        ayı ve o aydaki sırası, EN "Week of 14 Dec"), `DentistName`, `Score`, `Comment` taşır; hasta adı/telefonu/e-postası, hasta ve randevu kimliği, randevu saati, yanıt zamanı hiçbir anket
         ekranında ve anket API yanıtında dönmez (veri minimizasyonu + dürüst geri bildirim). Anket sayfasında "Yorumunuz ve puanınız kliniğe
         isminiz olmadan iletilir." bilgisi. Test: `NotificationTests` rapor ve anket başlığı ham JSON'unda ad/telefon/e-posta/kimlik yok;
-        `survey.e2e.js` yorum satırı yalnızca "gün · hekim". Demo verisi geçmiş ziyaretlerin ~%70'ine anket, bunların ~%55'ine yanıt üretir (nötr yorumlar).
-        **Saklama:** yorum şikâyet metniyle aynı süreye tabi; temizleme 4.3'te.
+        `survey.e2e.js` yorum satırı yalnızca "hafta · hekim"; `time.test.ts` hafta etiketi (ay/yıl geçişleri). Demo verisi geçmiş ziyaretlerin ~%70'ine anket, bunların ~%55'ine yanıt üretir (nötr yorumlar).
+        **Saklama:** yorum şikâyet metniyle aynı süreye tabi; gece işi temizler (4.3).
         Testler: `SurveyScheduleTests` (birim), `NotificationTests` (anket zamanlaması, tek kullanım, atlama durumları, süre dolumu),
         `DemoSeedTests`; E2E `survey.e2e.js` (mobil TR + masaüstü EN, durumlar, rapor kartı), `a11y.e2e.js` anket sayfası taraması.
         Toplam: 287 birim + 115 entegrasyon + 22 Vitest + 11 E2E betiği.
+  - [x] 4.3 KVKK işleri (kararlar: "4.3 kararları", kapsam: "Kişisel veri envanteri"). **Anonimleştirici**
+        (`Application/Privacy/PatientAnonymizer`): envanterin 1–11. maddeleri tek işlemde, randevu satırları/durumlar/anket puanları kalır;
+        audit `patient.anonymize` (neden + sayılar). Süreler tek yerde: `Privacy/DataRetention` (yedek 7, ön bildirim 30, alıcı 30, kod 1,
+        bağlantı 30, hatırlatma 7/20, silme bağlantısı 365 gün).
+        **Silme talebi** (`Privacy/DataRequestService`, `DataSubjectRequests`: durum, dil, karar veren/zamanı, red gerekçesi 10–1000,
+        tamamlanma, iptal edilen randevu sayısı, hatırlatma zamanları, `Version`): her hasta e-postasının altında (Layout'taki
+        `<!--planmi-footer-->` işareti; talep sonucu e-postaları hariç) "Verilerimin silinmesini istiyorum" → `/veri-silme[?lang=en]#t=`
+        (`AccessTokenPurpose.DataRequest`, 365 gün, e-postanın randevusuna veya hastanın son randevusuna bağlı, randevuyu yönetemez; gönderim
+        başarısızsa belirteç silinir). Sayfa açılınca yalnızca durum okunur; talep onay kutusu + "Talebi gönder" ile oluşur (bağlantıya
+        tıklamak tek başına talep açmaz). Açık talep varsa yenisi açılmaz. Askıdaki klinikte de çalışır. E-postası olmayan hasta klinikle
+        iletişime geçer. "Talebiniz alındı" e-postası. **Panel** `/panel/data-requests` (menü "Veri talepleri", yalnızca yönetici; API
+        `ClinicAdmin` politikası): talepler (açıklar önce, kaç gündür beklediği; 7+ amber, 20+ kırmızı), onay penceresi ("Bu işlem geri
+        alınamaz", silinecekler, gelecek randevular saat/hekim/tedaviyle), gerekçeli red penceresi; onay sonrası "Anonim hasta". Hatalar:
+        `dataRequest.notFound/decided/stale/reasonTooShort`. Onay tek işlemde: gelecek Pending/Confirmed randevular `dataRequest.approved`
+        ile iptal (e-posta yok) → "tamamlandı" e-postası kuyruğa (alıcı önce yazılır) → anonimleştirme → Completed. Audit
+        `dataRequest.create/approve/reject`. **Özet:** yöneticiye bekleyen talep ve 30 gün içinde saklama süresi dolacak hasta sayısı.
+        **Saklama süresi uyarısı** (aynı sayfa): "Önümüzdeki 30 gün içinde X hastanın verisi saklama süresi dolduğu için anonimleştirilecek" +
+        liste (son randevu, en erken anonimleştirme günü). Son etkinlik = hastanın en son randevusunun başlangıcı (her durum), yoksa kayıt zamanı.
+        **Gece işi** (`PlanMi.Jobs/Privacy/KvkkJob`; Functions `KvkkNightly` `0 0 0 * * *` UTC = 03:00 İstanbul, Türkiye sabit UTC+3):
+        klinik başına adımlar (biri hata verirse diğerleri sürer; hata yalnızca adım + tür olarak yazılır): saklama ön bildirimi
+        (`Patient.RetentionNoticeAtUtc`; yeni randevu gelince kalkar), süresi dolmuş **ve** bildirimi 30 gün önce yapılmış hastayı
+        anonimleştirme (açık talebi tamamlanır, hastaya sonuç e-postası), şikâyet ve anket yorumu temizliği, alıcı adresi (30 gün), kod
+        (1 gün), bağlantı (30 gün), 7. gün yöneticilere / 20. gün süper adminlere e-posta (talep başına bir kez; hasta bilgisi yok).
+        **Kuru çalıştırma** aynı sorgularla sayar, hiçbir şey yazmaz/göndermez. Her çalıştırma `JobRuns` (tür, tetikleyici, kalem sayıları
+        JSON, hata sayısı/özeti). **Süper admin** `/panel/admin/jobs` ("Zamanlanmış işler"): son 30 çalıştırma, "Kuru çalıştır"; "Şimdi
+        çalıştır" yalnızca Development veya `Jobs__AllowManualKvkkRun=true` (aksi 403 `jobs.manualRunDisabled`); audit
+        `admin.kvkkJob.dryRun/run`. CLI: `dotnet run --project backend/src/PlanMi.Api -- kvkk-job [--dry-run]` (gerçek çalıştırma aynı koşulla).
+        **İstatistik:** randevu satırları ve puanlar kaldığı için rapor sayıları değişmez (testli); D kararı gereği onayda iptal edilen
+        **gelecek** randevular ileri tarihli raporlarda iptal olarak görünür (bilinçli).
+        Testler: `KvkkTests` (entegrasyon, 7: talep akışı, red, envanter + rapor önce/sonra, saklama 30 gün kuralı, 7./20. gün, temizlik + kuru
+        çalıştırma, süper admin uçları), `PrivacyEmailTests` (birim); E2E `kvkk.e2e.js` (panel ekranlarında axe dahil), `a11y.e2e.js` silme
+        talebi sayfası. Toplam: 290 birim + 122 entegrasyon + 24 Vitest + 12 E2E betiği.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
@@ -594,16 +671,17 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): silinen/anonimleştirilen verinin **yedeklerde 7 gün kalması** ve KVKK metnindeki
+      "yedeklerden en geç 7 gün içinde kalkar" ifadesi; saklama süresi dolan hastanın 30 gün ön bildirimle otomatik anonimleştirilmesi.
 - [ ] **Gerçek AI testi (Dilara, 4. aşamada Azure deploy'u sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
       asistanı (3.7); adımlar README → "Gerçek Groq/Gemini testi". O zamana kadar geliştirme/CI sahte sağlayıcıyla.
 - [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
-- [ ] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** (kişisel veri) de anonimleştirme/saklama
-      süresine dahil edilecek.
+- [x] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** anonimleştirmede silinir (4.3, envanter 7).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): 6 aylık kontrol hatırlatmasının ticari elektronik ileti (İYS) kapsamı; önceden onay
       kutusunun metni ve kaydı (ConsentRecords `CheckupReminder`, aydınlatma sürümüne bağlı), aydınlatma metnine ayrıca madde gerekip gerekmediği,
       İYS'ye kayıt yükümlülüğü.
-- [ ] 4.3: anket yorumlarını (`SatisfactionSurveys.Comment`) şikâyet metniyle aynı saklama süresinde temizle.
-- [ ] 4.3: `Notifications` tablosunda gönderilmiş/başarısız satırların alıcı e-postası 30 gün sonra temizlenecek.
+- [x] 4.3: anket yorumları (`SatisfactionSurveys.Comment`) şikâyet metniyle aynı saklama süresinde temizlenir.
+- [x] 4.3: `Notifications` tablosunda gönderilmiş/başarısız/atlanmış satırların alıcı e-postası 30 gün sonra temizlenir.
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.

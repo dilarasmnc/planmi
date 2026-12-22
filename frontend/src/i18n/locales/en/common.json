@@ -67,7 +67,9 @@
     "settings": "Clinic settings",
     "reports": "Reports",
     "page": "Clinic page",
-    "consent": "Privacy texts"
+    "consent": "Privacy texts",
+    "dataRequests": "Data requests",
+    "jobs": "Scheduled jobs"
   },
   "home": {
     "title": "Online booking and a showcase page for your dental clinic",
@@ -183,6 +185,12 @@
       "waiting_other": "waiting for {{count}} days",
       "more_one": "and {{count}} more",
       "more_other": "and {{count}} more"
+    },
+    "privacy": {
+      "title": "Data protection: items needing attention",
+      "requests_one": "{{count}} personal data deletion request is awaiting a decision",
+      "requests_other": "{{count}} personal data deletion requests are awaiting a decision",
+      "open": "Open data requests"
     }
   },
   "errors": {
@@ -349,6 +357,15 @@
       "unexpectedTarget": "Invalid field.",
       "invalidLanguage": "Invalid language.",
       "checkTooLarge": "The text is too long to check."
+    },
+    "dataRequest": {
+      "notFound": "Request not found.",
+      "decided": "A decision has already been made for this request. Please refresh the page.",
+      "stale": "The request changed while you were reviewing it. Refresh the page and try again.",
+      "reasonTooShort": "The reason must be at least 10 characters."
+    },
+    "jobs": {
+      "manualRunDisabled": "A real run can only be started by hand in development; in production the job runs every night at 03:00."
     }
   },
   "warnings": {
@@ -922,7 +939,8 @@
       "klinik_telefonu": "Clinic phone",
       "klinik_eposta": "Clinic email",
       "hasta_verisi_saklama_ay": "Patient data retention (months)",
-      "sikayet_saklama_gun": "Complaint text retention (days)"
+      "sikayet_saklama_gun": "Complaint text retention (days)",
+      "yedek_saklama_gun": "Removal from backups (days)"
     },
     "text": "Text",
     "enHint": "Turkish text is required; if English is left empty, the Turkish text is shown on the English page.",
@@ -1175,5 +1193,116 @@
     "expiredText": "Survey links are valid for 7 days.",
     "invalidTitle": "Invalid link",
     "invalidText": "This survey link is incorrect. Make sure you copied the whole link from the email."
+  },
+  "dataRequests": {
+    "title": "Data requests",
+    "intro": "Patients' personal data deletion requests and patients whose retention period is about to end. Deletion cannot be undone; the decision is always yours and the system never deletes requests on its own.",
+    "requests": "Deletion requests",
+    "rules": "Under KVKK, requests must be answered within 30 days. Admins get a reminder on day {{admin}} and the PlanMi administrator is notified on day {{superAdmin}}.",
+    "empty": "No deletion requests yet.",
+    "col": {
+      "requested": "Requested",
+      "patient": "Patient",
+      "status": "Status",
+      "decision": "Decision"
+    },
+    "status": {
+      "Received": "Awaiting decision",
+      "Approved": "Approved",
+      "Rejected": "Declined",
+      "Completed": "Completed"
+    },
+    "waiting_one": "Waiting for {{count}} day",
+    "waiting_other": "Waiting for {{count}} days",
+    "cancelledCount_one": "{{count}} future appointment cancelled",
+    "cancelledCount_other": "{{count}} future appointments cancelled",
+    "byRetention": "Anonymised because the retention period ended",
+    "approve": "Approve",
+    "reject": "Decline",
+    "approveTitle": "Approve deletion request",
+    "irreversible": "This cannot be undone.",
+    "approveText": "Personal data of {{name}} will be deleted and the record anonymised:",
+    "effect1": "Name, phone and email are deleted; the patient is shown as \"Anonymous patient\".",
+    "effect2": "Complaint descriptions, appointment notes and survey comments are deleted.",
+    "effect3": "Appointment records and survey scores stay without identity; report figures do not change.",
+    "futureTitle_one": "{{count}} future appointment will be cancelled because of the data deletion request:",
+    "futureTitle_other": "{{count}} future appointments will be cancelled because of the data deletion request:",
+    "noFuture": "The patient has no future appointments.",
+    "approveEmail": "No separate cancellation email is sent; the patient receives a single \"request completed\" email.",
+    "approveConfirm": "Approve and delete data",
+    "rejectTitle": "Decline deletion request",
+    "rejectText": "The request of {{name}} will be declined. The reason is emailed to the patient.",
+    "reason": "Reason",
+    "reasonHint": "At least {{min}} characters. Sent to the patient as written; do not include health information.",
+    "rejectConfirm": "Decline and notify the patient",
+    "retention": {
+      "heading": "Retention period",
+      "title_one": "In the next 30 days, data of {{count}} patient will be anonymised because the retention period ends",
+      "title_other": "In the next 30 days, data of {{count}} patients will be anonymised because the retention period ends",
+      "rule": "The retention period is {{months}} months from the last appointment (Settings). A patient is anonymised by the nightly job no sooner than 30 days after appearing in this list; a new appointment removes them from it.",
+      "empty": "No patient's retention period ({{months}} months) ends in the next 30 days.",
+      "last": "Last appointment",
+      "from": "Anonymisation (earliest)"
+    },
+    "anonymous": "Anonymous patient"
+  },
+  "jobs": {
+    "title": "Scheduled jobs",
+    "intro": "The KVKK nightly job runs every night at 03:00 (Istanbul): retention notices and anonymisation, complaint and survey comment clean-up, old notification recipients, expired codes and links, deletion request reminders.",
+    "kvkk": "KVKK nightly job",
+    "dryRun": "Dry run",
+    "dryRunHint": "A dry run changes nothing and sends no email; it only shows how many records each item would affect.",
+    "run": "Run now (development)",
+    "runConfirmText": "The job really runs now: expired data are deleted or anonymised and reminder emails are sent.",
+    "empty": "No runs yet.",
+    "col": {
+      "when": "Date",
+      "kind": "Type",
+      "counts": "Records",
+      "errors": "Errors"
+    },
+    "kind": {
+      "dry": "Dry run",
+      "real": "Run"
+    },
+    "trigger": {
+      "Schedule": "Scheduled",
+      "Manual": "Manual"
+    },
+    "noErrors": "None",
+    "errorCount_one": "{{count}} error",
+    "errorCount_other": "{{count}} errors",
+    "count": {
+      "retentionNotices": "Retention notices",
+      "retentionNoticesCleared": "Notices cleared",
+      "retentionAnonymized": "Patients anonymised",
+      "complaintsPurged": "Complaints deleted",
+      "surveyCommentsPurged": "Survey comments deleted",
+      "recipientsPurged": "Recipients cleared",
+      "verificationCodesDeleted": "Verification codes deleted",
+      "accessTokensDeleted": "Links deleted",
+      "adminReminders": "Admin reminders",
+      "superAdminNotices": "PlanMi notices"
+    }
+  },
+  "dataRequest": {
+    "title": "Data deletion request",
+    "heading": "I want my personal data deleted",
+    "intro": "On this page you can ask {{clinic}} to delete your personal data. If your request is approved:",
+    "what1": "Your name, phone number and email address are deleted.",
+    "what2": "Your complaint descriptions, appointment notes and survey comments are deleted.",
+    "what3": "Your future appointments are cancelled.",
+    "what4": "Appointment statistics may be kept without your identity.",
+    "decision": "The clinic reviews your request and tells you the outcome by email within 30 days at the latest. If the clinic has a legal obligation to keep records, it may decline the request with a reason.",
+    "confirm": "I want my personal data deleted. I understand that, once approved, this cannot be undone.",
+    "confirmRequired": "Tick the box to continue.",
+    "submit": "Send request",
+    "previousRejected": "Your previous request was declined by the clinic. You can send a new one.",
+    "receivedTitle": "Your request has been received",
+    "receivedText": "Your deletion request sent to {{clinic}} on {{date}} is being reviewed.",
+    "receivedNext": "You will be told the outcome by email. There is no need to send another request.",
+    "questions": "For questions, call the clinic:",
+    "invalidTitle": "Invalid link",
+    "invalidText": "This link is invalid or has expired. Your data may already have been deleted. Please contact the clinic if you have questions."
   }
 }

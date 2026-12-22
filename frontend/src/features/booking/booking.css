@@ -192,3 +192,6 @@
   .sv-num { min-width: 1.2rem; text-align: center; }
   .sv-label { font-size: .9rem; }
 }
+
+/* Veri silme talebi (/veri-silme, 4.3) */
+.dr-list { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: .25rem; }

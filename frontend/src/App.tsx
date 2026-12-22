@@ -18,6 +18,8 @@ import { DentistsPage } from './features/clinic/DentistsPage'
 import { SettingsPage } from './features/clinic/SettingsPage'
 import { UnitsPage } from './features/clinic/UnitsPage'
 import { ConsentTextsPage } from './features/consent/ConsentTextsPage'
+import { DataRequestsPage } from './features/privacy/DataRequestsPage'
+import { JobsPage } from './features/admin/JobsPage'
 import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
 
@@ -28,6 +30,7 @@ const PublicBookingPage = lazy(() => import('./features/booking/PublicBookingPag
 const ManageAppointmentPage = lazy(() => import('./features/booking/ManageAppointmentPage'))
 const UnsubscribePage = lazy(() => import('./features/booking/UnsubscribePage'))
 const SurveyPage = lazy(() => import('./features/booking/SurveyPage'))
+const DataRequestPage = lazy(() => import('./features/booking/DataRequestPage'))
 
 export default function App() {
   return (
@@ -43,6 +46,7 @@ export default function App() {
       <Route path="/randevu" element={<Suspense fallback={null}><ManageAppointmentPage /></Suspense>} />
       <Route path="/hatirlatma-iptal" element={<Suspense fallback={null}><UnsubscribePage /></Suspense>} />
       <Route path="/anket" element={<Suspense fallback={null}><SurveyPage /></Suspense>} />
+      <Route path="/veri-silme" element={<Suspense fallback={null}><DataRequestPage /></Suspense>} />
 
       <Route path="/panel" element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />
@@ -55,10 +59,12 @@ export default function App() {
         <Route path="units" element={<UnitsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="kvkk" element={<ConsentTextsPage />} />
+        <Route path="data-requests" element={<DataRequestsPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="admin/clinics" element={<RequireAuth platformAdmin><ClinicsPage /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth platformAdmin><UsersPage /></RequireAuth>} />
         <Route path="admin/audit-logs" element={<RequireAuth platformAdmin><AuditLogsPage /></RequireAuth>} />
+        <Route path="admin/jobs" element={<RequireAuth platformAdmin><JobsPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

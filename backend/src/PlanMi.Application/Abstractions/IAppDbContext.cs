@@ -39,6 +39,8 @@ public interface IAppDbContext
     DbSet<Notification> Notifications { get; }
     DbSet<EmailDailyUsage> EmailDailyUsages { get; }
     DbSet<SatisfactionSurvey> SatisfactionSurveys { get; }
+    DbSet<DataSubjectRequest> DataSubjectRequests { get; }
+    DbSet<JobRun> JobRuns { get; }
 
     /// <summary>
     /// Randevu yazımları için işlem: SERIALIZABLE transaction + işlemin başında klinik satırına yazma kilidi.
@@ -50,6 +52,9 @@ public interface IAppDbContext
 
     /// <summary>Yalnızca platform işleri (süper admin klinik kurulumu, zamanlanmış işler) için tenant yazma korumasını kapatır.</summary>
     void DisableTenantGuard();
+
+    /// <summary>Değişiklik izleyicisini boşaltır (uzun süren işlerde adımlar arası; hata sonrası yarım kalan değişiklikler atılır).</summary>
+    void ClearTracking();
 
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 }

@@ -67,7 +67,9 @@
     "settings": "Klinik ayarları",
     "reports": "Raporlar",
     "page": "Tanıtım sayfası",
-    "consent": "KVKK metinleri"
+    "consent": "KVKK metinleri",
+    "dataRequests": "Veri talepleri",
+    "jobs": "Zamanlanmış işler"
   },
   "home": {
     "title": "Diş kliniğiniz için online randevu ve tanıtım sayfası",
@@ -183,6 +185,12 @@
       "waiting_other": "{{count}} gündür bekliyor",
       "more_one": "ve {{count}} randevu daha",
       "more_other": "ve {{count}} randevu daha"
+    },
+    "privacy": {
+      "title": "KVKK: dikkat bekleyen işler",
+      "requests_one": "{{count}} kişisel veri silme talebi karar bekliyor",
+      "requests_other": "{{count}} kişisel veri silme talebi karar bekliyor",
+      "open": "Veri taleplerini aç"
     }
   },
   "errors": {
@@ -349,6 +357,15 @@
       "unexpectedTarget": "Geçersiz alan.",
       "invalidLanguage": "Geçersiz dil.",
       "checkTooLarge": "Metin denetim için çok uzun."
+    },
+    "dataRequest": {
+      "notFound": "Talep bulunamadı.",
+      "decided": "Bu talep için zaten karar verilmiş. Sayfayı yenileyin.",
+      "stale": "Talep siz incelerken değişti. Sayfayı yenileyip tekrar deneyin.",
+      "reasonTooShort": "Gerekçe en az 10 karakter olmalı."
+    },
+    "jobs": {
+      "manualRunDisabled": "Gerçek çalıştırma yalnızca geliştirme ortamında elle başlatılabilir; canlıda iş her gece 03:00'te çalışır."
     }
   },
   "warnings": {
@@ -922,7 +939,8 @@
       "klinik_telefonu": "Klinik telefonu",
       "klinik_eposta": "Klinik e-postası",
       "hasta_verisi_saklama_ay": "Hasta verisi saklama süresi (ay)",
-      "sikayet_saklama_gun": "Şikâyet metni saklama süresi (gün)"
+      "sikayet_saklama_gun": "Şikâyet metni saklama süresi (gün)",
+      "yedek_saklama_gun": "Yedeklerden silinme süresi (gün)"
     },
     "text": "Metin",
     "enHint": "Türkçe metin zorunludur; İngilizce boş bırakılırsa İngilizce sayfada Türkçe gösterilir.",
@@ -1175,5 +1193,116 @@
     "expiredText": "Anket bağlantıları 7 gün geçerlidir.",
     "invalidTitle": "Bağlantı geçersiz",
     "invalidText": "Bu anket bağlantısı hatalı. E-postadaki bağlantıyı tamamen kopyaladığınızdan emin olun."
+  },
+  "dataRequests": {
+    "title": "Veri talepleri",
+    "intro": "Hastaların kişisel veri silme talepleri ve saklama süresi dolmak üzere olan hastalar. Silme işlemi geri alınamaz; karar her zaman sizdedir, sistem talepleri kendiliğinden silmez.",
+    "requests": "Silme talepleri",
+    "rules": "KVKK uyarınca talepler en geç 30 gün içinde yanıtlanmalıdır. {{admin}}. günde yöneticilere hatırlatma, {{superAdmin}}. günde PlanMi yöneticisine bildirim gider.",
+    "empty": "Henüz silme talebi yok.",
+    "col": {
+      "requested": "Talep tarihi",
+      "patient": "Hasta",
+      "status": "Durum",
+      "decision": "Karar"
+    },
+    "status": {
+      "Received": "Karar bekliyor",
+      "Approved": "Onaylandı",
+      "Rejected": "Reddedildi",
+      "Completed": "Tamamlandı"
+    },
+    "waiting_one": "{{count}} gündür bekliyor",
+    "waiting_other": "{{count}} gündür bekliyor",
+    "cancelledCount_one": "{{count}} gelecek randevu iptal edildi",
+    "cancelledCount_other": "{{count}} gelecek randevu iptal edildi",
+    "byRetention": "Saklama süresi dolduğu için anonimleştirildi",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "approveTitle": "Silme talebini onayla",
+    "irreversible": "Bu işlem geri alınamaz.",
+    "approveText": "{{name}} için kişisel veriler silinecek ve kayıt anonimleştirilecek:",
+    "effect1": "Ad, telefon ve e-posta silinir; hasta \"Anonim hasta\" olarak görünür.",
+    "effect2": "Şikâyet açıklamaları, randevu notları ve anket yorumları silinir.",
+    "effect3": "Randevu kayıtları ve anket puanları kimliksiz kalır; raporlardaki sayılar değişmez.",
+    "futureTitle_one": "{{count}} gelecek randevu \"veri silme talebi\" nedeniyle iptal edilecek:",
+    "futureTitle_other": "{{count}} gelecek randevu \"veri silme talebi\" nedeniyle iptal edilecek:",
+    "noFuture": "Hastanın gelecek randevusu yok.",
+    "approveEmail": "Hastaya ayrı iptal e-postası gitmez; tek bir \"talebiniz tamamlandı\" e-postası gider.",
+    "approveConfirm": "Onayla ve verileri sil",
+    "rejectTitle": "Silme talebini reddet",
+    "rejectText": "{{name}} için talep reddedilecek. Gerekçe hastaya e-postayla iletilir.",
+    "reason": "Gerekçe",
+    "reasonHint": "En az {{min}} karakter. Hastaya olduğu gibi iletilir; sağlık bilgisi yazmayın.",
+    "rejectConfirm": "Reddet ve hastaya bildir",
+    "retention": {
+      "heading": "Saklama süresi",
+      "title_one": "Önümüzdeki 30 gün içinde {{count}} hastanın verisi saklama süresi dolduğu için anonimleştirilecek",
+      "title_other": "Önümüzdeki 30 gün içinde {{count}} hastanın verisi saklama süresi dolduğu için anonimleştirilecek",
+      "rule": "Saklama süresi son randevudan itibaren {{months}} aydır (Ayarlar). Hasta bu listeye girdikten en az 30 gün sonra, gece işiyle anonimleştirilir; bu arada yeni randevu alırsa listeden çıkar.",
+      "empty": "Önümüzdeki 30 gün içinde saklama süresi ({{months}} ay) dolacak hasta yok.",
+      "last": "Son randevu",
+      "from": "Anonimleştirme (en erken)"
+    },
+    "anonymous": "Anonim hasta"
+  },
+  "jobs": {
+    "title": "Zamanlanmış işler",
+    "intro": "KVKK gece işi her gece 03:00'te (İstanbul) çalışır: saklama süresi bildirimi ve anonimleştirme, şikâyet ve anket yorumu temizliği, eski bildirim alıcıları, süresi dolmuş kod ve bağlantılar, silme talebi hatırlatmaları.",
+    "kvkk": "KVKK gece işi",
+    "dryRun": "Kuru çalıştır",
+    "dryRunHint": "Kuru çalıştırma hiçbir şeyi değiştirmez ve e-posta göndermez; yalnızca her kalemde kaç kayıt etkileneceğini gösterir.",
+    "run": "Şimdi çalıştır (geliştirme)",
+    "runConfirmText": "İş şimdi gerçekten çalışır: süresi dolan veriler silinir veya anonimleştirilir, hatırlatma e-postaları gider.",
+    "empty": "Henüz çalıştırma yok.",
+    "col": {
+      "when": "Tarih",
+      "kind": "Tür",
+      "counts": "Kayıt sayıları",
+      "errors": "Hata"
+    },
+    "kind": {
+      "dry": "Kuru çalıştırma",
+      "real": "Çalıştırma"
+    },
+    "trigger": {
+      "Schedule": "Zamanlanmış",
+      "Manual": "Elle"
+    },
+    "noErrors": "Yok",
+    "errorCount_one": "{{count}} hata",
+    "errorCount_other": "{{count}} hata",
+    "count": {
+      "retentionNotices": "Saklama bildirimi",
+      "retentionNoticesCleared": "Bildirimi kalkan",
+      "retentionAnonymized": "Anonimleştirilen hasta",
+      "complaintsPurged": "Silinen şikâyet",
+      "surveyCommentsPurged": "Silinen anket yorumu",
+      "recipientsPurged": "Temizlenen alıcı adresi",
+      "verificationCodesDeleted": "Silinen doğrulama kodu",
+      "accessTokensDeleted": "Silinen bağlantı",
+      "adminReminders": "Yönetici hatırlatması",
+      "superAdminNotices": "PlanMi bildirimi"
+    }
+  },
+  "dataRequest": {
+    "title": "Veri silme talebi",
+    "heading": "Kişisel verilerimin silinmesini istiyorum",
+    "intro": "Bu sayfadan {{clinic}} kliniğindeki kişisel verilerinizin silinmesini isteyebilirsiniz. Talebiniz onaylanırsa:",
+    "what1": "Adınız, telefonunuz ve e-posta adresiniz silinir.",
+    "what2": "Şikâyet açıklamalarınız, randevu notları ve anket yorumlarınız silinir.",
+    "what3": "İleri tarihli randevularınız iptal edilir.",
+    "what4": "Randevu istatistikleri kimliğiniz olmadan kalabilir.",
+    "decision": "Talebinizi klinik değerlendirir ve sonucu en geç 30 gün içinde e-postayla bildirir. Klinik yasal bir saklama yükümlülüğü varsa talebi gerekçesiyle reddedebilir.",
+    "confirm": "Kişisel verilerimin silinmesini istiyorum. Onaylanırsa bu işlemin geri alınamayacağını biliyorum.",
+    "confirmRequired": "Devam etmek için kutuyu işaretleyin.",
+    "submit": "Talebi gönder",
+    "previousRejected": "Önceki talebiniz klinik tarafından reddedildi. Yeniden talep oluşturabilirsiniz.",
+    "receivedTitle": "Talebiniz alındı",
+    "receivedText": "{{clinic}} kliniğine {{date}} tarihinde ilettiğiniz silme talebi değerlendiriliyor.",
+    "receivedNext": "Sonuç size e-postayla bildirilecek. Yeniden talep oluşturmanıza gerek yok.",
+    "questions": "Sorularınız için kliniği arayın:",
+    "invalidTitle": "Bağlantı geçersiz",
+    "invalidText": "Bu bağlantı geçersiz veya süresi dolmuş. Verileriniz zaten silinmiş olabilir. Sorularınız için klinikle iletişime geçin."
   }
 }

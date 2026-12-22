@@ -42,10 +42,11 @@ public sealed record ReportSurvey(bool Enabled, int Sent, int Responses, double?
     IReadOnlyList<int> ScoreCounts, IReadOnlyList<ReportSurveyComment> Comments);
 
 /// <summary>
-/// Anket yorumu raporda <b>isimsiz</b> döner (4.2 ek karar): yalnızca randevu günü (klinik saatiyle, saat yok), hekim, puan ve yorum.
-/// Hasta adı/iletişim bilgisi, randevu kimliği, randevu saati ve yanıt zamanı dönmez (yeniden tanımlamayı zorlaştırmak için).
+/// Anket yorumu raporda <b>isimsiz</b> döner (4.2 ek karar): yalnızca randevunun haftası (klinik saatiyle, haftanın pazartesisi;
+/// gün/saat yok), hekim, puan ve yorum. Hasta adı/iletişim bilgisi, randevu kimliği, gün, saat ve yanıt zamanı dönmez (yeniden tanımlamayı
+/// zorlaştırmak için).
 /// </summary>
-public sealed record ReportSurveyComment(DateOnly Date, string DentistName, int Score, string Comment);
+public sealed record ReportSurveyComment(DateOnly WeekStart, string DentistName, int Score, string Comment);
 
 public sealed record ReportDto(DateOnly From, DateOnly To, Guid? DentistId, ReportTotals Totals, IReadOnlyList<ReportDay> Daily,
     IReadOnlyList<ReportDentist> Dentists, IReadOnlyList<ReportUnit> Units, IReadOnlyList<ReportTreatment> Treatments,
@@ -147,6 +148,9 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
 
     public const int MaxSurveyComments = 20;
 
+    /// <summary>Haftanın pazartesisi.</summary>
+    public static DateOnly WeekStartOf(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+
     private async Task<ReportSurvey> SurveyAsync(DateTime rangeStart, DateTime rangeEnd, Guid? dentistId, TimeZoneInfo tz, CancellationToken ct)
     {
         var appts = db.Appointments.AsNoTracking().Where(a => a.StartUtc >= rangeStart && a.StartUtc < rangeEnd);
@@ -165,7 +169,7 @@ public sealed class ReportService(IAppDbContext db, ClinicAccess access, Availab
             .ToListAsync(ct);
         return new ReportSurvey(true, sent, responses, average, Rate(responses, Math.Max(sent, responses)), counts,
             comments.OrderByDescending(c => c.CreatedAtUtc)
-                .Select(c => new ReportSurveyComment(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(c.StartUtc, tz)), c.Dentist, c.Score, c.Comment))
+                .Select(c => new ReportSurveyComment(WeekStartOf(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(c.StartUtc, tz))), c.Dentist, c.Score, c.Comment))
                 .ToList());
     }
 

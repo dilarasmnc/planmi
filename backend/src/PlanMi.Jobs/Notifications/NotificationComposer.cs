@@ -10,7 +10,9 @@ using PlanMi.Domain.Enums;
 namespace PlanMi.Jobs.Notifications;
 
 /// <param name="IssuedToken">E-postadaki yönetim bağlantısı için bu gönderimde oluşturulan belirteç (gönderim başarısızsa geri alınır).</param>
-public sealed record ComposedNotification(OutgoingMessage? Message, string? SkipReason, AppointmentAccessToken? IssuedToken = null)
+/// <param name="DataRequestToken">E-postanın altındaki "verilerimin silinmesini istiyorum" belirteci (gönderim başarısızsa geri alınır).</param>
+public sealed record ComposedNotification(OutgoingMessage? Message, string? SkipReason, AppointmentAccessToken? IssuedToken = null,
+    AppointmentAccessToken? DataRequestToken = null)
 {
     public static ComposedNotification Skip(string reason) => new(null, reason);
 }
@@ -26,6 +28,8 @@ public static class NotificationComposer
     public static async Task<ComposedNotification> ComposeAsync(IAppDbContext db, Notification n, DateTime now, string publicWebUrl, CancellationToken ct)
     {
         var c = await db.Clinics.AsNoTracking().FirstOrDefaultAsync(x => x.Id == n.ClinicId, ct);
+        if (n.Kind is NotificationKind.DataRequestReceived or NotificationKind.DataRequestCompleted or NotificationKind.DataRequestRejected)
+            return c is null ? ComposedNotification.Skip("clinic.missing") : await DataRequestAsync(db, n, c, ct);
         if (c is null || c.Status != ClinicStatus.Active) return ComposedNotification.Skip("clinic.inactive");
         var p = n.PatientId is { } pid
             ? await db.Patients.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == pid && x.ClinicId == c.Id, ct)
@@ -41,7 +45,46 @@ public static class NotificationComposer
             NotificationKind.SatisfactionSurvey => await SurveyAsync(db, n, c, p, to, now, web, ct),
             _ => await AppointmentAsync(db, n, c, p, to, now, web, ct),
         };
-        return result.Message is null ? result : result with { Message = result.Message with { SenderClinicName = c.Name, ReplyTo = c.Email } };
+        if (result.Message is null) return result;
+        // KVKK (4.3): her hasta e-postasının altında "verilerimin silinmesini istiyorum" bağlantısı (ayrı amaçlı belirteç, 365 gün).
+        var anchor = n.AppointmentId ?? await db.Appointments.IgnoreQueryFilters().Where(a => a.ClinicId == c.Id && a.PatientId == p.Id)
+            .OrderByDescending(a => a.StartUtc).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct);
+        var message = result.Message;
+        AppointmentAccessToken? drToken = null;
+        if (anchor is { } aid)
+        {
+            var raw = Security.NewToken();
+            drToken = new AppointmentAccessToken
+            {
+                ClinicId = c.Id, AppointmentId = aid, Purpose = AccessTokenPurpose.DataRequest, TokenHash = Security.Hash(raw),
+                ExpiresAtUtc = now.AddDays(Application.Privacy.DataRetention.DataRequestLinkDays),
+            };
+            db.AppointmentAccessTokens.Add(drToken);
+            message = PrivacyEmails.WithDataRequestLink(message,
+                $"{web}/veri-silme{(n.Language == Language.En ? "?lang=en" : "")}#t={Uri.EscapeDataString(raw)}", n.Language);
+        }
+        return result with { Message = message with { SenderClinicName = c.Name, ReplyTo = c.Email }, DataRequestToken = drToken };
+    }
+
+    /// <summary>Silme talebi sonucu: hasta anonimleşmiş olabilir; alıcı ve dil bildirim satırından, içerik talepten.</summary>
+    private static async Task<ComposedNotification> DataRequestAsync(IAppDbContext db, Notification n, Clinic c, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(n.Recipient)) return ComposedNotification.Skip("recipient.purged");
+        var r = n.DataRequestId is { } rid
+            ? await db.DataSubjectRequests.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == rid && x.ClinicId == c.Id, ct)
+            : null;
+        if (r is null) return ComposedNotification.Skip("dataRequest.missing");
+        OutgoingMessage? m = n.Kind switch
+        {
+            NotificationKind.DataRequestReceived => PrivacyEmails.Received(n.Recipient, c.Name, n.Language),
+            NotificationKind.DataRequestCompleted when r.Status == DataRequestStatus.Completed =>
+                PrivacyEmails.Completed(n.Recipient, c.Name, r.CancelledAppointments, n.Language),
+            NotificationKind.DataRequestRejected when r.Status == DataRequestStatus.Rejected =>
+                PrivacyEmails.Rejected(n.Recipient, c.Name, c.Phone, r.RejectionReason ?? "", n.Language),
+            _ => null,
+        };
+        return m is null ? ComposedNotification.Skip("dataRequest.changed")
+            : new(m with { SenderClinicName = c.Name, ReplyTo = c.Email }, null);
     }
 
     private static async Task<ComposedNotification> AppointmentAsync(IAppDbContext db, Notification n, Clinic c, Patient p, string to,

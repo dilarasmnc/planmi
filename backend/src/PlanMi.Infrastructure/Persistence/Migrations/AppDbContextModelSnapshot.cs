@@ -738,6 +738,65 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("ConsentTexts");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.DataSubjectRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AdminReminderSentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CancelledAppointments")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ClinicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SuperAdminNotifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicId");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("ClinicId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("DataSubjectRequests");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>
                 {
                     b.Property<Guid>("Id")
@@ -929,6 +988,54 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
                     b.ToTable("GalleryImages");
                 });
 
+            modelBuilder.Entity("PlanMi.Domain.Entities.JobRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CountsJson")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("DryRun")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Errors")
+                        .HasMaxLength(2000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("FinishedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Job")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("StartedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Trigger")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Job", "CreatedAtUtc");
+
+                    b.ToTable("JobRuns");
+                });
+
             modelBuilder.Entity("PlanMi.Domain.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -952,6 +1059,9 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DataRequestId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("DedupKey")
                         .IsRequired()
@@ -1001,10 +1111,14 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClinicId");
 
+                    b.HasIndex("DataRequestId");
+
                     b.HasIndex("DedupKey")
                         .IsUnique();
 
                     b.HasIndex("ClinicId", "AppointmentId");
+
+                    b.HasIndex("ClinicId", "PatientId");
 
                     b.HasIndex("Status", "DueAtUtc");
 
@@ -1089,6 +1203,9 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PreferredLanguage")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("RetentionNoticeAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.HasKey("Id");
 
@@ -1854,6 +1971,23 @@ namespace PlanMi.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Body")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("PlanMi.Domain.Entities.DataSubjectRequest", b =>
+                {
+                    b.HasOne("PlanMi.Domain.Entities.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PlanMi.Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Patient");
                 });
 
             modelBuilder.Entity("PlanMi.Domain.Entities.Dentist", b =>

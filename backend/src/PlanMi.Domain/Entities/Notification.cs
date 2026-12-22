@@ -19,6 +19,8 @@ public class Notification : Entity, IClinicScoped
     public Guid? AppointmentId { get; set; }
     public Guid? PatientId { get; set; }
     public Guid? SeriesSessionId { get; set; }
+    /// <summary>Silme talebi bildirimleri (4.3) için talep.</summary>
+    public Guid? DataRequestId { get; set; }
     /// <summary>Kuyruğa girdiği andaki randevu başlangıcı; gönderimde randevu taşınmışsa eski hatırlatma atlanır.</summary>
     public DateTime? AppointmentStartUtc { get; set; }
 

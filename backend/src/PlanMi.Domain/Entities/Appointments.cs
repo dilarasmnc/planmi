@@ -17,6 +17,11 @@ public class Patient : Entity, IClinicScoped
     public Language PreferredLanguage { get; set; } = Language.Tr;
     public bool IsAnonymized { get; set; }
     public DateTime? AnonymizedAtUtc { get; set; }
+    /// <summary>
+    /// Saklama süresi 30 gün içinde dolacağı için panelde duyurulduğu an (gece işi yazar). Anonimleştirme yalnızca süre dolmuş ve
+    /// bu duyurunun üzerinden 30 gün geçmişse yapılır; yeni randevu gelirse temizlenir (4.3).
+    /// </summary>
+    public DateTime? RetentionNoticeAtUtc { get; set; }
 }
 
 public class Appointment : Entity, IClinicScoped

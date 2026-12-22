@@ -112,7 +112,8 @@ public class NotificationTests(PlanMiFactory f)
         var rescheduled = LastTo(email);
         Assert.StartsWith("Randevunuz değiştirildi", rescheduled.Subject);
         Assert.Contains($"{Monday:dd.MM.yyyy} 11:00", rescheduled.TextBody);
-        Assert.All(WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Where(t => t.AppointmentId == id).ToList()),
+        Assert.All(WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters()
+                .Where(t => t.AppointmentId == id && t.Purpose == AccessTokenPurpose.Manage).ToList()),
             t => Assert.Equal(Utc("11:30"), t.ExpiresAtUtc));
 
         // Klinik iptali → "klinik tarafından" metni, bağlantı yok.
@@ -122,7 +123,8 @@ public class NotificationTests(PlanMiFactory f)
         var cancelled = LastTo(email);
         Assert.StartsWith("Randevunuz iptal edildi", cancelled.Subject);
         Assert.Contains("klinik tarafından iptal edildi", cancelled.TextBody);
-        Assert.DoesNotContain("#t=", cancelled.TextBody);
+        Assert.DoesNotContain("/randevu#t=", cancelled.TextBody);
+        Assert.Contains("http://web.test/veri-silme#t=", cancelled.TextBody); // 4.3: her hasta e-postasında silme talebi bağlantısı
         Assert.DoesNotContain("Hekim izinli", cancelled.TextBody); // iç gerekçe hastaya gitmez
         Assert.Equal(3, NotificationsOf(id).Count(x => x.Status == NotificationStatus.Sent));
 
@@ -229,7 +231,7 @@ public class NotificationTests(PlanMiFactory f)
         Assert.StartsWith("Randevu hatırlatması", mail.Subject);
         Assert.Contains($"{Monday:dd.MM.yyyy} 10:00", mail.Subject);
         // Değişiklik süresi (24 saat) geçti: bağlantı yerine "kliniği arayın".
-        Assert.DoesNotContain("#t=", mail.TextBody);
+        Assert.DoesNotContain("/randevu#t=", mail.TextBody);
         Assert.Contains("kliniği arayın", mail.TextBody);
 
         // 2 saat kala ikinci hatırlatma.
@@ -519,10 +521,11 @@ public class NotificationTests(PlanMiFactory f)
         Assert.Equal([0, 0, 0, 1, 0], sv.GetProperty("scoreCounts").EnumerateArray().Select(x => x.GetInt32()));
         var comment = Assert.Single(sv.GetProperty("comments").EnumerateArray());
         Assert.Equal("Bekleme kısaydı.", comment.GetProperty("comment").GetString());
-        // İsimsiz (4.2 ek karar): yalnızca gün, hekim, puan, yorum. Hasta adı/telefonu/e-postası, hasta/randevu kimliği ve saat dönmez.
-        Assert.Equal(["comment", "date", "dentistName", "score"], comment.EnumerateObject().Select(x => x.Name).Order());
+        // İsimsiz (4.2 ek karar): yalnızca hafta, hekim, puan, yorum. Hasta adı/telefonu/e-postası, hasta/randevu kimliği ve saat dönmez.
+        Assert.Equal(["comment", "dentistName", "score", "weekStart"], comment.EnumerateObject().Select(x => x.Name).Order());
         var startUtc = WithDb(db => db.Appointments.IgnoreQueryFilters().Single(x => x.Id == id).StartUtc);
-        Assert.Equal(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(startUtc, Istanbul)).ToString("yyyy-MM-dd"), comment.GetProperty("date").GetString());
+        Assert.Equal(PlanMi.Application.Reports.ReportService.WeekStartOf(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(startUtc, Istanbul))).ToString("yyyy-MM-dd"),
+            comment.GetProperty("weekStart").GetString());
         var patient = WithDb(db => db.Appointments.IgnoreQueryFilters().Where(x => x.Id == id).Select(x => x.Patient!).Single());
         foreach (var raw in new[] { sv.GetRawText(), headBody.GetRawText() })
             foreach (var secret in new[] { patient.FullName, patient.Email!, patient.Phone!, patient.Id.ToString(), id.ToString(), "patient" })

@@ -45,6 +45,7 @@ export function AppLayout() {
               <NavLink to="/panel/admin/clinics">{t('nav.clinics')}</NavLink>
               <NavLink to="/panel/admin/users">{t('nav.users')}</NavLink>
               <NavLink to="/panel/admin/audit-logs">{t('nav.auditLogs')}</NavLink>
+              <NavLink to="/panel/admin/jobs">{t('nav.jobs')}</NavLink>
             </>
           )}
           {inClinic && <NavLink to="/panel/calendar">{t('nav.calendar')}</NavLink>}
@@ -56,6 +57,7 @@ export function AppLayout() {
           {inClinic && isClinicAdmin && <NavLink to="/panel/page">{t('nav.page')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/staff">{t('nav.staff')}</NavLink>}
           {inClinic && <NavLink to="/panel/kvkk">{t('nav.consent')}</NavLink>}
+          {inClinic && isClinicAdmin && <NavLink to="/panel/data-requests">{t('nav.dataRequests')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/settings">{t('nav.settings')}</NavLink>}
         </nav>
         <main className="content">

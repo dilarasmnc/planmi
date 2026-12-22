@@ -49,7 +49,7 @@ export default function UnsubscribePage() {
         <div>
           <h1>{t('booking.loadError')}</h1>
           <p className="muted">{t('booking.loadErrorText')}</p>
-          <button type="button" className="btn btn-primary" onClick={() => unsubscribe.mutate()}>{t('unsubscribe.retry')}</button>
+          <button type="button" className="btn btn-cta" onClick={() => unsubscribe.mutate()}>{t('unsubscribe.retry')}</button>
         </div>
       ) : unsubscribe.data ? (
         <div data-testid="unsub-done">

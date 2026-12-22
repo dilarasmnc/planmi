@@ -36,6 +36,8 @@ public static class DependencyInjection
         services.AddScoped<Appointments.AppointmentService>();
         services.AddScoped<Reports.ReportService>();
         services.AddScoped<Appointments.TreatmentSeriesService>();
+        services.AddScoped<Privacy.PatientAnonymizer>();
+        services.AddScoped<Privacy.DataRequestService>();
         services.Configure<Notifications.EmailDeliveryOptions>(config.GetSection("Email"));
         services.AddScoped<Notifications.NotificationOutbox>(); // INotificationDispatcher: PlanMi.Jobs (AddJobs)
         return services;

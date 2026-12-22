@@ -14,6 +14,8 @@ interface Dashboard {
   today: string; todayCount: number; pendingCount: number; weekCancelledCount: number; todayAppointments: AppointmentItem[]
   /** Yalnızca yöneticiye dolu gelir: 24 saatten uzun süredir onay bekleyenler (en eski önce, en fazla 20). */
   stalePendingCount: number; stalePending: { appointment: AppointmentItem; pendingSinceUtc: string; pendingDays: number }[]
+  /** Yalnızca yöneticiye (4.3): bekleyen silme talepleri ve 30 gün içinde saklama süresi dolacak hastalar. */
+  openDataRequests: number; retentionUpcoming: number
 }
 
 export function DashboardPage() {
@@ -57,6 +59,7 @@ export function DashboardPage() {
       {setupPending && steps && <SetupSteps steps={steps} />}
       <ErrorAlert error={dash.error} />
       {dash.data && dash.data.stalePendingCount > 0 && <StalePending data={dash.data} />}
+      {dash.data && (dash.data.openDataRequests > 0 || dash.data.retentionUpcoming > 0) && <PrivacyAttention data={dash.data} />}
       {dash.data && <TodayOverview data={dash.data} own={isDentist} dentists={dentists ?? []} />}
     </div>
   )
@@ -186,6 +189,21 @@ function SetupSteps({ steps }: { steps: Step[] }) {
           </li>
         ))}
       </ol>
+    </section>
+  )
+}
+
+/** KVKK (4.3, yalnızca yönetici): bekleyen silme talepleri ve saklama süresi 30 gün içinde dolacak hastalar; ayrıntı Veri talepleri sayfasında. */
+function PrivacyAttention({ data }: { data: Dashboard }) {
+  const { t } = useTranslation()
+  return (
+    <section className="alert alert-warning" role="status" aria-labelledby="privacy-title" data-testid="dash-privacy">
+      <strong id="privacy-title">{t('dashboard.privacy.title')}</strong>
+      <ul style={{ margin: '.35rem 0 .5rem', paddingInlineStart: '1.2rem' }}>
+        {data.openDataRequests > 0 && <li data-testid="dash-privacy-requests">{t('dashboard.privacy.requests', { count: data.openDataRequests })}</li>}
+        {data.retentionUpcoming > 0 && <li data-testid="dash-privacy-retention">{t('dataRequests.retention.title', { count: data.retentionUpcoming })}</li>}
+      </ul>
+      <Link to="/panel/data-requests">{t('dashboard.privacy.open')}</Link>
     </section>
   )
 }

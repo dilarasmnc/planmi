@@ -14,12 +14,12 @@ namespace PlanMi.Application.Consent;
 /// </summary>
 public static partial class ConsentTemplates
 {
-    public const string TemplateVersion = "2026.2";
+    public const string TemplateVersion = "2026.3";
     public const int MaxBodyLength = 20000;
 
     /// <summary>Metinde kullanılabilen alanlar (panelde ipucu olarak listelenir).</summary>
     public static readonly string[] Fields =
-        ["klinik_adi", "klinik_adresi", "klinik_telefonu", "klinik_eposta", "hasta_verisi_saklama_ay", "sikayet_saklama_gun"];
+        ["klinik_adi", "klinik_adresi", "klinik_telefonu", "klinik_eposta", "hasta_verisi_saklama_ay", "sikayet_saklama_gun", "yedek_saklama_gun"];
 
     // Unicode harfler dahil: {klinik_adı} gibi Türkçe karakterli yazım hataları da yakalanır.
     [GeneratedRegex(@"\{([\p{L}\p{N}_]+)\}")]
@@ -39,6 +39,7 @@ public static partial class ConsentTemplates
         "klinik_eposta" => Or(c.Email),
         "hasta_verisi_saklama_ay" => c.PatientDataRetentionMonths.ToString(),
         "sikayet_saklama_gun" => c.ComplaintRetentionDays.ToString(),
+        "yedek_saklama_gun" => Privacy.DataRetention.BackupRetentionDays.ToString(),
         _ => m.Value,
     });
 
@@ -107,7 +108,7 @@ public static partial class ConsentTemplates
         aktarılabilir. Hizmet sağlayıcıların sunucuları yurt dışında bulunabilir; bu durumda aktarım KVKK'nın 9. maddesine uygun olarak yapılır.
 
         ## Saklama süresi
-        Kimlik, iletişim ve randevu bilgileriniz son randevunuzdan itibaren {hasta_verisi_saklama_ay} ay saklanır. Şikâyet açıklamaları {sikayet_saklama_gun} gün sonra otomatik olarak silinir. Süre sonunda verileriniz silinir veya anonim hale getirilir; randevu istatistikleri kimliğiniz olmadan tutulmaya devam edebilir.
+        Kimlik, iletişim ve randevu bilgileriniz son randevunuzdan itibaren {hasta_verisi_saklama_ay} ay saklanır. Şikâyet açıklamaları ve memnuniyet anketi yorumları {sikayet_saklama_gun} gün sonra otomatik olarak silinir. Süre sonunda verileriniz silinir veya anonim hale getirilir; randevu istatistikleri kimliğiniz olmadan tutulmaya devam edebilir. Silinen veya anonim hale getirilen veriler, sistem yedeklerinden de en geç {yedek_saklama_gun} gün içinde kendiliğinden kalkar.
 
         ## Haklarınız
         KVKK'nın 11. maddesi uyarınca; kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK'nın 7. maddesindeki şartlar çerçevesinde silinmesini veya yok edilmesini isteme, bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, işlenen verilerin münhasıran otomatik sistemlerle analiz edilmesi suretiyle aleyhinize bir sonucun ortaya çıkmasına itiraz etme ve kanuna aykırı işleme sebebiyle zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz.
@@ -156,7 +157,7 @@ public static partial class ConsentTemplates
         The servers of these providers may be located abroad; in that case the transfer is carried out in accordance with Article 9 of the KVKK.
 
         ## Retention
-        Your identity, contact and appointment details are kept for {hasta_verisi_saklama_ay} months from your last appointment. Complaint descriptions are deleted automatically after {sikayet_saklama_gun} days. At the end of these periods your data are deleted or anonymised; appointment statistics may be kept without your identity.
+        Your identity, contact and appointment details are kept for {hasta_verisi_saklama_ay} months from your last appointment. Complaint descriptions and satisfaction survey comments are deleted automatically after {sikayet_saklama_gun} days. At the end of these periods your data are deleted or anonymised; appointment statistics may be kept without your identity. Deleted or anonymised data also disappear automatically from system backups within {yedek_saklama_gun} days at the latest.
 
         ## Your rights
         Under Article 11 of the KVKK you have the right to learn whether your personal data are processed and to request information about it; to learn the purpose of processing and whether data are used accordingly; to know the third parties to whom data are transferred in Turkey or abroad; to request correction of incomplete or inaccurate data; to request deletion or destruction under Article 7 of the KVKK; to request that these actions be notified to the third parties to whom data were transferred; to object to a result against you arising exclusively from automated analysis; and to claim compensation for damage caused by unlawful processing.

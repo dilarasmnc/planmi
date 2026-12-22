@@ -35,7 +35,12 @@ public enum ConsentTextKind { InformationNotice = 1, ExplicitConsent = 2 }
 public enum ConsentKind { InformationNoticeAcknowledged = 1, ExplicitConsent = 2, AiTransfer = 3, CheckupReminder = 4 }
 
 /// <summary>Hasta erişim bağlantısının tek amacı. Unsubscribe: kontrol hatırlatmalarını tek tıkla durdurma (4.1).</summary>
-public enum AccessTokenPurpose { Manage = 1, Survey = 2, Unsubscribe = 3 }
+public enum AccessTokenPurpose { Manage = 1, Survey = 2, Unsubscribe = 3, DataRequest = 4 }
+
+/// <summary>Silme talebi durumu (4.3). Onay ile anonimleştirme aynı işlemde: <c>Approved</c> ara durum, kayıtta <c>Completed</c>.</summary>
+public enum DataRequestStatus { Received = 1, Approved = 2, Rejected = 3, Completed = 4 }
+
+public enum JobTrigger { Schedule = 1, Manual = 2 }
 
 public enum TreatmentSeriesStatus { Active = 1, Cancelled = 2 }
 
@@ -65,6 +70,10 @@ public enum NotificationKind
     CheckupReminder = 9,
     /// <summary>Randevu "Geldi" olunca 3 saat sonra (gece 21:00–10:00 arasına düşerse 10:00'da) iç memnuniyet anketi (4.2).</summary>
     SatisfactionSurvey = 10,
+    /// <summary>Silme talebi (4.3): alındı / tamamlandı / reddedildi. Alıcı satırdadır (hasta anonimleşse de gider).</summary>
+    DataRequestReceived = 11,
+    DataRequestCompleted = 12,
+    DataRequestRejected = 13,
 }
 
 /// <summary>Skipped: gönderim anında artık geçerli değil (randevu iptal/taşındı, hasta anonimleştirildi, klinik askıda).</summary>

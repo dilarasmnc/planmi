@@ -89,8 +89,8 @@ run('İç memnuniyet anketi', async () => {
     body.survey = {
       enabled: true, sent: 12, responses: 8, averageScore: 4.25, responseRate: 0.6667, scoreCounts: [0, 1, 1, 1, 5],
       comments: [
-        { date: body.from, dentistName: 'Dt. Elif Kaya', score: 5, comment: 'Randevu saatinde başladı.' },
-        { date: body.from, dentistName: 'Dt. Ali Kaya', score: 2, comment: 'Bekleme süresi uzundu.' },
+        { weekStart: '2026-12-14', dentistName: 'Dt. Elif Kaya', score: 5, comment: 'Randevu saatinde başladı.' },
+        { weekStart: '2026-12-14', dentistName: 'Dt. Ali Kaya', score: 2, comment: 'Bekleme süresi uzundu.' },
       ],
     }
     await route.fulfill({ response: res, json: body })
@@ -104,7 +104,7 @@ run('İç memnuniyet anketi', async () => {
   check(bars.length === 5 && bars[0].startsWith('5 puan') && bars[0].includes('5 · %63'), 'rapor: puan dağılımı (5 → 1, sayı ve yüzde)')
   check(await page.locator('[data-testid=survey-comments] li').count() === 2, 'rapor: yorumlar listelendi')
   const metas = await page.locator('[data-testid=survey-comments] li .hint').allTextContents()
-  check(metas.length === 2 && metas.every((m) => m.split(' · ').length === 2) && metas[0].endsWith('Dt. Elif Kaya'), `rapor: yorumlar isimsiz (yalnızca gün · hekim) ${metas.join(' | ')}`)
+  check(metas.length === 2 && metas[0] === 'Aralık 2026, 3. hafta · Dt. Elif Kaya', `rapor: yorumlar isimsiz (yalnızca hafta · hekim) ${metas.join(' | ')}`)
   check((await page.locator('[data-testid=survey-card]').textContent()).includes('isimsiz'), 'rapor: isimsiz notu')
   check((await page.locator('[data-testid=survey-card]').textContent()).includes('hiçbir zaman herkese açık yayınlanmaz'), 'rapor: yayınlanmaz notu')
   await page.locator('[data-testid=survey-card]').screenshot({ path: out('4-rapor') })

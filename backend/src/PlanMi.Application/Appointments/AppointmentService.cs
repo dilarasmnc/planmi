@@ -50,7 +50,8 @@ public sealed record AppointmentListItem(
 /// 20; <c>StalePendingCount</c> toplam). Hatırlatma yalnızca onaylı randevulara gittiği için yönetici uyarılır (4.1).
 /// </summary>
 public sealed record DashboardDto(DateOnly Today, int TodayCount, int PendingCount, int WeekCancelledCount,
-    IReadOnlyList<AppointmentListItem> TodayAppointments, int StalePendingCount, IReadOnlyList<StalePendingItem> StalePending);
+    IReadOnlyList<AppointmentListItem> TodayAppointments, int StalePendingCount, IReadOnlyList<StalePendingItem> StalePending,
+    int OpenDataRequests = 0, int RetentionUpcoming = 0);
 
 /// <param name="PendingDays">Kaç tam gündür bekliyor (panelde "x gündür bekliyor").</param>
 public sealed record StalePendingItem(AppointmentListItem Appointment, DateTime PendingSinceUtc, int PendingDays);
@@ -140,7 +141,16 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
                 stale = since.Select(x => new StalePendingItem(items.First(i => i.Id == x.Id), x.CreatedAtUtc, (int)(now - x.CreatedAtUtc).TotalDays)).ToList();
             }
         }
-        return new DashboardDto(today, todayList.Count, pending, cancelled, todayList, staleCount, stale);
+        // KVKK (4.3, yalnızca yönetici): bekleyen silme talepleri ve 30 gün içinde saklama süresi dolacak hastalar (ayrıntı: Veri talepleri).
+        var openRequests = 0;
+        var retention = 0;
+        if (access.IsAdmin)
+        {
+            var clinic = await availability.LoadClinicAsync(ct);
+            openRequests = await db.DataSubjectRequests.CountAsync(r => r.Status == DataRequestStatus.Received, ct);
+            retention = (await Privacy.DataRequestService.RetentionCandidatesAsync(db, clinic.Id, clinic.PatientDataRetentionMonths, now, ct)).Count;
+        }
+        return new DashboardDto(today, todayList.Count, pending, cancelled, todayList, staleCount, stale, openRequests, retention);
     }
 
     public async Task<AppointmentDetail> GetAsync(Guid id, CancellationToken ct)
@@ -381,7 +391,8 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
     /// (<paramref name="notify"/>: hastanın mı kliniğin mi iptal ettiği metni değiştirir). Kaydetmez — çağıran işlem kaydeder
     /// ve ardından <see cref="Notifications.NotificationOutbox.FlushAsync"/> çağırır. Seri iptalinde de kullanılır.
     /// </summary>
-    internal async Task CancelTrackedAsync(Appointment a, string? reason, NotificationKind notify, CancellationToken ct)
+    /// <param name="notify">Hastaya gidecek iptal e-postası; <c>null</c> → e-posta yok (silme talebi: tek sonuç e-postası, 4.3).</param>
+    internal async Task CancelTrackedAsync(Appointment a, string? reason, NotificationKind? notify, CancellationToken ct)
     {
         var from = a.Status;
         a.Status = AppointmentStatus.Cancelled;
@@ -392,7 +403,7 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         Touch(a);
         AddHistory(a, AppointmentChange.StatusChanged, from, null, false, reason);
         audit.Add("appointment.status", nameof(Appointment), a.Id.ToString(), new { from = from.ToString(), to = nameof(AppointmentStatus.Cancelled) });
-        if (a.StartUtc > clock.UtcNow) await outbox.EnqueueAsync(a, notify, clock.UtcNow, ct);
+        if (notify is { } kind && a.StartUtc > clock.UtcNow) await outbox.EnqueueAsync(a, kind, clock.UtcNow, ct);
     }
 
     /// <summary>

@@ -318,7 +318,10 @@ public class OnlineBookingTests(PlanMiFactory f)
         Assert.DoesNotContain("ağrı", auditDetails);
         Assert.Contains("\"hasComplaint\":true", auditDetails);
         // Sonuç ekranındaki bağlantı + e-postadaki bağlantı: her biri ayrı belirteç, ikisi de randevu bitişine kadar geçerli.
-        var tokens = WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Where(x => x.AppointmentId == id).ToList());
+        // E-postanın altındaki silme talebi bağlantısı ayrı amaçlı belirteçtir (4.3; randevuyu yönetemez, 365 gün).
+        var all = WithDb(db => db.AppointmentAccessTokens.IgnoreQueryFilters().Where(x => x.AppointmentId == id).ToList());
+        Assert.Single(all, t => t.Purpose == AccessTokenPurpose.DataRequest);
+        var tokens = all.Where(t => t.Purpose != AccessTokenPurpose.DataRequest).ToList();
         Assert.Equal(2, tokens.Count);
         Assert.Contains(tokens, t => t.TokenHash == Security(token));
         Assert.All(tokens, t => Assert.Equal(AccessTokenPurpose.Manage, t.Purpose));

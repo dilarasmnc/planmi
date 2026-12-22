@@ -82,6 +82,20 @@ export function formatDate(date: string, lang: string, year = true): string {
   return year ? `${d}${sep}${m}${sep}${y}` : `${d}${sep}${m}`
 }
 
+/**
+ * Hafta etiketi (pazartesi tarihinden). TR: haftanın perşembesinin düştüğü ay ve o aydaki sırası ("Aralık 2026, 3. hafta");
+ * EN: "Week of 14 Dec". Anket yorumları gün yerine haftayla gösterilir (isimsizlik).
+ */
+export function formatWeek(weekStart: string, lang: string): string {
+  const [y, m, d] = weekStart.split('-').map(Number)
+  if (lang.startsWith('en')) {
+    return `Week of ${new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`
+  }
+  const thursday = new Date(Date.UTC(y, m - 1, d + 3, 12))
+  const month = thursday.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return `${month}, ${Math.ceil(thursday.getUTCDate() / 7)}. hafta`
+}
+
 /** Gün adı: 'long' → "Pazartesi", 'short' → "Pzt". */
 export function weekdayName(date: string, lang: string, style: 'long' | 'short' = 'long'): string {
   const [y, m, d] = date.split('-').map(Number)

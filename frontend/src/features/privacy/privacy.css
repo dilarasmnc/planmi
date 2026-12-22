@@ -1,0 +1,27 @@
+/* 4.3 KVKK: veri talepleri (panel) ve zamanlanmış işler (süper admin). */
+.priv-page h2 { margin-top: 0; }
+.priv-badge { display: inline-block; white-space: nowrap; padding: .1rem .55rem; border-radius: 999px; font-size: .8rem; font-weight: 600; border: 1px solid transparent; }
+.priv-received { background: var(--pm-warning-bg); color: #7a4a00; border-color: #e0b25c; }
+.priv-completed { background: var(--pm-success-bg); color: #1d6b3a; }
+.priv-rejected { background: #eeedf3; color: #4a4a5c; }
+.priv-approved { background: #ebe8fd; color: #3f35a8; }
+.priv-wait-warn { color: #7a4a00; font-weight: 600; }
+.priv-wait-danger { color: var(--pm-danger); font-weight: 600; }
+.priv-reason { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 36ch; }
+.priv-actions { white-space: nowrap; }
+.priv-actions .btn + .btn { margin-inline-start: .4rem; }
+.priv-list { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .2rem; }
+.jobs-counts { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .2rem .8rem; font-size: .85rem; }
+.jobs-counts .zero { color: var(--pm-muted); }
+.jobs-errors { color: var(--pm-danger); overflow-wrap: anywhere; font-size: .8rem; }
+
+@media (max-width: 600px) {
+  .priv-table thead { display: none; }
+  .priv-table, .priv-table tbody { display: block; }
+  .table.priv-table tr { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--pm-border); }
+  .table.priv-table td { display: block; border: 0; padding: 0; min-width: 0; }
+  .priv-table td.card-title { flex-basis: 100%; font-weight: 600; }
+  .priv-table td.priv-actions { flex-basis: 100%; }
+  .priv-table td[data-label]::before { content: attr(data-label) ': '; color: var(--pm-muted); }
+  .priv-reason { max-width: none; }
+}
