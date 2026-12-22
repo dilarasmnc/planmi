@@ -24,6 +24,8 @@ public sealed class PlanMiFactory : WebApplicationFactory<Program>, IAsyncLifeti
 
     private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
     public CapturingSender Emails { get; } = new();
+    /// <summary>Test SQL Server'ının bağlantı dizesi (ayrı ortam/veritabanıyla açılış testleri için).</summary>
+    public string ConnectionString => _sql.GetConnectionString();
     /// <summary>Dış servise gitmeyen AI: istekleri kaydeder, istenirse hata verir (kesinti senaryosu).</summary>
     public RecordingAi Ai { get; } = new();
 

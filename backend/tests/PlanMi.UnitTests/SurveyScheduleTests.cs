@@ -22,4 +22,13 @@ public class SurveyScheduleTests
     {
         Assert.Equal(Utc(dueDay, dueHour, dueMinute), SurveySchedule.DueAtUtc(Utc(10, hour, minute), Istanbul));
     }
+
+    [Theory]
+    [InlineData(3, 5, 10, 10, 0)]    // demo gece çalıştırması 03:05 → aynı gün 10:00
+    [InlineData(10, 5, 10, 10, 5)]   // 10:05 → hemen
+    [InlineData(21, 0, 11, 10, 0)]   // 21:00 → ertesi gün 10:00
+    public void Survey_is_not_sent_at_night_even_when_due(int hour, int minute, int day, int h, int m)
+    {
+        Assert.Equal(Utc(day, h, m), SurveySchedule.NextAllowedUtc(Utc(10, hour, minute), Istanbul));
+    }
 }

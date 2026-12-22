@@ -81,11 +81,34 @@ bu aşağı yukarı **50–55 saat** eder.
 Bu yüzden zamanlanmış işler sık çalışmamalı. Bildirim işi 15 dakikada bir çalışırsa veritabanı hiç duraklamaz ve kota **2–3 günde**
 biter; sonra veritabanı ayın sonuna kadar kapalı kalır. Demo için ayar şöyle (adım 10'da girilecek):
 - KVKK gece işi: her gece 03:00 (sabit).
-- Bildirim işi: günde iki kez, 03:05 ve 09:05 (İstanbul). Ayar: `NotificationsSchedule = 0 5 0,6 * * *`.
+- Bildirim işi: günde iki kez, 03:05 ve 10:05 (İstanbul). Ayar: `NotificationsSchedule = 0 5 0,7 * * *`.
 - Kod, onay, değişiklik ve iptal e-postaları bu işi **beklemez**, API'den anında gider. Zamanlanan işe bağlı olan yalnızca
   hatırlatmalar, anket ve yeniden denemelerdir.
 
 Demoda **2 saat hatırlatması** bu düzende çoğunlukla gitmez. Demo kliniğinin ayarlarından kapatabilirsiniz.
+
+> ⚠️ **Dışarıdan izleme (uptime) servisi kurmayın.** UptimeRobot, Pingdom, Application Insights "Availability test"
+> (Standard/URL ping test) veya App Service **Health check** gibi API'ye ya da siteye düzenli istek atan hiçbir şey eklemeyin.
+> - `/health` adresi **veritabanına gitmez** (yalnızca uygulamanın ayakta olduğunu söyler). Yine de zararsız değildir: F1'de
+>   uygulama ~20 dakika boşta kalınca durur; her yeniden açılışta API başlangıçta veritabanına bağlanır (migration ve süper admin
+>   kontrolü). Düzenli istek ya uygulamayı sürekli açık tutup F1'in günlük CPU kotasını harcar ya da her uyanışta veritabanını uyandırır.
+> - Ana sayfa, klinik sayfası (`/klinik/...`) ve panel gibi diğer adresler **her istekte veritabanına gider**. Bunlara 15 dakikadan
+>   sık istek atan bir izleme, ücretsiz veritabanını hiç duraklatmaz ve aylık kotayı birkaç günde bitirir.
+> - Durumu görmek istediğinizde `API_BASE_URL/health` adresini kendiniz açın (13a).
+
+### Bilinen sınırlar (demo zamanlaması)
+Bildirim işi yalnızca **03:05** ve **10:05**'te (İstanbul) çalıştığı için, zamanlanan e-postalar o çalıştırmaya kadar bekler.
+Kod, onay, değişiklik, iptal ve şifre sıfırlama e-postaları bundan etkilenmez.
+
+| E-posta | Normalde (15 dakikada bir) | Demoda (günde iki kez) |
+|---|---|---|
+| **24 saat hatırlatması** | Randevudan ~24 saat önce | Saati **10:05'ten önce** olan randevular (ör. 09:30): önceki gün 10:05'te, yani ~19–24 saat önce. Saati **10:05 veya sonra** olan randevular (ör. 14:00): **randevu günü gece 03:05**'te, yani ~7–21 saat önce (hasta sabah görür). En fazla ~17 saat kayar. |
+| **2 saat hatırlatması** | Randevudan ~2 saat önce | Yalnızca saati 10:05–12:05 arasındaki randevulara 10:05'te gider; diğerlerine **hiç gitmez** (demo kliniğinde kapatın, 14). |
+| **Memnuniyet anketi** | "Geldi"den 3 saat sonra (21:00 sonrasıysa ertesi gün 10:00) | Çoğunlukla **ertesi gün 10:05**'te: "Geldi"den ~16–27 saat sonra. Anket **gece (21:00–10:00) hiç gönderilmez**; 03:05 çalıştırmasında vakti gelmiş anket 10:05'e kalır. Bağlantı gönderimden itibaren 7 gün geçerli. |
+| Sonraki seans daveti, 6 ay kontrolü | Gün içinde (10:00–20:00) ilk çalıştırmada | Günde bir kez, 10:05'te |
+| Gönderilemeyen e-postanın yeniden denenmesi | 15–30 dakika sonra | Bir sonraki çalıştırmada (en fazla ~17 saat sonra). Geçici hatada 48 saat boyunca, yani ~4 kez denenir. |
+
+Gerçek klinikte veritabanı ücretli plana alınıp `NotificationsSchedule` `0 */15 * * * *` yapılınca bu kaymalar kalkar.
 
 ---
 
@@ -355,8 +378,18 @@ değişkenin yanlış olduğunu yazar:
 - `Ai__Provider=Fake` olmamalı;
 - veritabanında süper admin yoksa `Seed__*` dolu olmalı.
 
-**İlk girişten sonra:** `Seed__SuperAdminPassword` satırını silin (**Delete** → **Apply**). Süper admin artık veritabanında var; bu
-değişken yalnızca hiç süper admin yokken kullanılır.
+**İlk girişten sonra (sırayla):**
+1. `WEB_URL/login`'de `Seed__SuperAdminEmail` ve `Seed__SuperAdminPassword` ile giriş yapın.
+2. Sol menünün en altındaki **Şifre değiştir**'e girin. **Mevcut şifre**: Seed'e girdiğiniz şifre; **Yeni şifre** ve tekrarı: yeni,
+   başka hiçbir yerde kullanmadığınız bir şifre (en az 10 karakter, harf + rakam). **Şifreyi değiştir**'e basın.
+3. "Şifreniz değiştirildi" mesajı çıkar ve tüm oturumlar kapanır. **Yeniden giriş yap** → **yeni** şifreyle girin.
+4. App Service → **Environment variables** → `Seed__SuperAdminPassword` satırını silin (**Delete** → **Apply** → **Confirm**).
+   Uygulama yeniden başlar.
+5. Bir dakika sonra yeni şifreyle tekrar giriş yapın; çalışıyorsa tamam.
+
+Süper admin artık veritabanında var; Seed değişkenleri yalnızca hiç süper admin yokken kullanılır. API bunlar olmadan sorunsuz
+açılır (otomatik testle doğrulandı). `Seed__SuperAdminEmail` satırı kalabilir (gizli değil) ama isterseniz onu da silebilirsiniz.
+Seed şifresi ortamda kalırsa API her açılışta loga "remove Seed__SuperAdminPassword" uyarısı yazar.
 
 ### 10b. Function App (`planmi-jobs`)
 
@@ -367,7 +400,7 @@ API ile **aynı değerler**; JWT, CORS, AI, Storage ve Seed gerekmez.
 | `ConnectionStrings__Default` | API'deki ile aynı | **Gizli** |
 | `App__PublicWebUrl` | `https://<web-adresi>.azurestaticapps.net` | E-postalardaki bağlantılar |
 | `Email__Provider`, `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__UseStartTls`, `Email__Smtp__Username`, `Email__Smtp__Password`, `Email__FromAddress`, `Email__FromName`, `Email__DailyLimit`, `Email__ImmediateReserve` | API'deki ile aynı | Şifre **gizli** |
-| `NotificationsSchedule` | `0 5 0,6 * * *` | **Zorunlu.** Bildirim işinin zamanı (UTC; 03:05 ve 09:05 İstanbul). Gerçek klinikte ücretli veritabanıyla `0 */15 * * * *` |
+| `NotificationsSchedule` | `0 5 0,7 * * *` | **Zorunlu.** Bildirim işinin zamanı (UTC; 03:05 ve 10:05 İstanbul). Gerçek klinikte ücretli veritabanıyla `0 */15 * * * *` |
 
 Functions'ın kendi ayarlarına (`AzureWebJobsStorage`, `FUNCTIONS_EXTENSION_VERSION`, `APPLICATIONINSIGHTS_CONNECTION_STRING` vb.)
 **dokunmayın**. KVKK gece işinin saati kodda sabittir: her gece 03:00 İstanbul.
@@ -397,6 +430,12 @@ Deploy iş akışı bu adreslerin https olduğunu ve localhost olmadığını de
 GitHub Actions, Azure'a **şifresiz** bağlanır. Azure'da bir kimlik oluşturup ona "yalnızca `dilarasmnc/planmi` reposunun `production`
 ortamından gelen işlere güven" dersiniz. Repoda uzun ömürlü parola, publish profile veya dağıtım anahtarı saklanmaz.
 
+**Yetki kapsamı (zorunlu):**
+- **Rol:** `Contributor` **yalnızca `rg-planmi-prod` kaynak grubu** kapsamında. **Abonelik kapsamında verilmez.** Böylece kimlik
+  aboneliğinizdeki başka kaynak gruplarını, faturalamayı veya yetkileri göremez ve değiştiremez. Contributor rol atayamaz.
+- **Güven:** federated credential **yalnızca `production` ortamına** bağlı (`repo:dilarasmnc/planmi:environment:production`).
+  Dal, pull request veya etiket için credential eklenmez. `production` ortamı yalnızca `main` dalından çalışır (11b).
+
 ### 11a. Azure'da kimlik
 1. Arama çubuğu → **Managed Identities** → **+ Create**.
    - **Resource group**: `rg-planmi-prod`;
@@ -407,14 +446,23 @@ ortamından gelen işlere güven" dersiniz. Repoda uzun ömürlü parola, publis
 3. Kimliğin sayfasında soldan **Settings → Federated credentials** → **+ Add credential**:
    - **Federated credential scenario**: *GitHub Actions deploying Azure resources*.
    - **Organization**: `dilarasmnc`. **Repository**: `planmi`.
-   - **Entity**: **Environment**. **Environment name**: `production`.
-   - **Name**: `github-production`. → **Add**.
-4. Yetki verin: **Resource groups** → `rg-planmi-prod` → soldan **Access control (IAM)** → **+ Add → Add role assignment**.
+   - **Entity**: **Environment**. **Environment name**: `production`. *Branch*, *Pull request* veya *Tag* **seçmeyin**.
+   - **Name**: `github-production`.
+   - **Subject identifier** kutusunda tam olarak `repo:dilarasmnc/planmi:environment:production` yazdığını kontrol edin → **Add**.
+   - Bu kimlikte **yalnızca bu tek** federated credential olsun. Böylece Azure yalnızca bu reponun `production` ortamında çalışan
+     işlere güvenir; başka dal, pull request veya başka bir repo bu kimliği kullanamaz.
+4. Yetki verin. ⚠️ Rolü **abonelik (Subscriptions) sayfasından değil**, kaynak grubunun kendi sayfasından verin:
+   **Resource groups** → `rg-planmi-prod` → soldan **Access control (IAM)** → **+ Add → Add role assignment**.
    - **Role** sekmesi: **Privileged administrator roles** → **Contributor** → **Next**. Kimlik yalnızca bu kaynak grubunda
      yetkili olur; aboneliğin geri kalanına erişemez.
    - **Members** sekmesi: **Assign access to**: *Managed identity* → **+ Select members** → Managed identity: *User-assigned* →
      `id-planmi-github` → **Select**.
-   - **Review + assign**.
+   - **Review + assign** sekmesinde **Scope** satırı `/subscriptions/…/resourceGroups/rg-planmi-prod` ile bitmeli. Yalnızca
+     `/subscriptions/…` görünüyorsa **durun**, geri dönüp kaynak grubundan yeniden başlayın. Doğruysa **Review + assign**.
+   - Kontrol: `rg-planmi-prod` → **Access control (IAM)** → **Role assignments**: `id-planmi-github` → **Contributor**, **Scope**
+     sütununda *This resource*. Aboneliğinizin **Access control (IAM) → Role assignments** listesinde de görünür; orada **Scope**
+     `rg-planmi-prod` olmalı. Abonelik listesinde *This resource* yazıyorsa rol abonelik kapsamında verilmiştir: o atamayı
+     **Remove** ile silip bu adımı kaynak grubundan tekrarlayın.
 
 ### 11b. GitHub'da ortam ve değerler
 1. <https://github.com/dilarasmnc/planmi> → **Settings** → **Environments** → **New environment** → ad: `production` → **Configure**.
@@ -448,7 +496,9 @@ Aşağıdakileri sırayla yapın, her maddeyi işaretleyin.
 - [ ] Tarayıcıda `API_BASE_URL/health` → `Healthy`.
 - [ ] `WEB_URL` açılıyor; `WEB_URL/login`'de `Seed__SuperAdminEmail` ve şifreyle giriş yapılıyor.
 - [ ] Tarayıcı geliştirici araçları (F12) → **Console**'da kırmızı CORS veya CSP hatası yok.
-- [ ] App Service'ten `Seed__SuperAdminPassword` satırını sildiniz (10a).
+- [ ] Süper admin şifresini panelden (**Şifre değiştir**) değiştirdiniz, sonra App Service'ten `Seed__SuperAdminPassword` satırını
+      sildiniz ve yeni şifreyle yeniden giriş yaptınız (10a).
+- [ ] Hiçbir dış izleme (uptime) servisi, availability test veya Health check kurulu değil (0, "Dışarıdan izleme").
 - [ ] Süper admin → yeni bir klinik açın. Yönetici davet e-postası gelir (Brevo, 13b).
 - [ ] Klinik ayarlarında bir hekim fotoğrafı veya logo yükleyin; görsel görünüyor (Blob + CSP).
 - [ ] Tanıtım sayfasını yayınlayın; `WEB_URL/klinik/<slug>` açılıyor, harita yerine "Yol tarifi al" var.
@@ -524,6 +574,7 @@ geliştirme şifresi canlıda reddedilir. Komut yalnızca `demo` slug'lı klini�
 | Belirti | Bakılacak yer / çözüm |
 |---|---|
 | Deploy "skipped" | Repo değişkeni `AZURE_DEPLOY_ENABLED` = `true` mu? (production ortamında değil, **repo** düzeyinde) |
+| **Free amount remaining** her gün hızla düşüyor | Dış izleme servisi, availability test veya Health check açık mı (0, "Dışarıdan izleme")? `NotificationsSchedule` `0 5 0,7 * * *` mi (10b)? |
 | `azure/login` hatası: *AADSTS70021 / no matching federated identity* | Federated credential'da Organization/Repository/Entity=Environment/`production` birebir mi? İş akışı `production` ortamıyla çalışıyor |
 | `AuthorizationFailed` | Kimliğe `rg-planmi-prod` üzerinde **Contributor** rolü verildi mi (11a-4)? Rol atamasından sonra birkaç dakika bekleyin |
 | API sağlık kontrolü zaman aşımı | App Service → **Monitoring → Log stream**. "Canlı ortam ayarları eksik veya hatalı" satırı hangi değişkenin yanlış olduğunu yazar |

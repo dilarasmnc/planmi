@@ -441,6 +441,29 @@ public class NotificationTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Survey_due_before_a_night_run_waits_until_10_00_clinic_time()
+    {
+        // Demoda bildirim işi 03:05 ve 10:05'te çalışır (4.4): akşam vakti gelen anket gece çalıştırmasında gitmez, 10:00'a ertelenir.
+        var c = await Setup();
+        var email = NewEmail();
+        var id = await CompletedVisit(c, email, TimeSpan.FromHours(1));
+        var n = Assert.Single(NotificationsOf(id), x => x.Kind == NotificationKind.SatisfactionSurvey);
+        var dueLocal = TimeZoneInfo.ConvertTimeFromUtc(n.DueAtUtc, Istanbul);
+        var nightLocal = dueLocal.Date.AddDays(1).AddHours(3).AddMinutes(5);
+        var night = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(nightLocal, DateTimeKind.Unspecified), Istanbul);
+        var ten = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(nightLocal.Date.AddHours(10), DateTimeKind.Unspecified), Istanbul);
+
+        await Dispatcher.DispatchAsync([n.Id], night, default);
+        var after = NotificationsOf(id).Single(x => x.Id == n.Id);
+        Assert.Equal((NotificationStatus.Pending, 0, "survey.quietHours"), (after.Status, after.Attempts, after.LastError));
+        Assert.Equal(ten, after.NextAttemptAtUtc);
+        Assert.DoesNotContain(f.Emails.Sent, m => m.Recipient == email && m.Subject.StartsWith("Ziyaretiniz"));
+
+        await Dispatcher.DispatchAsync([n.Id], ten.AddMinutes(5), default);
+        Assert.Equal(NotificationStatus.Sent, NotificationsOf(id).Single(x => x.Id == n.Id).Status);
+    }
+
+    [Fact]
     public async Task Survey_goes_three_hours_after_completion_once_and_can_be_answered_once()
     {
         var c = await Setup();

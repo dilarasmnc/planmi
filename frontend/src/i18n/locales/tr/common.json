@@ -69,6 +69,7 @@
     "page": "Tanıtım sayfası",
     "consent": "KVKK metinleri",
     "dataRequests": "Veri talepleri",
+    "account": "Şifre değiştir",
     "jobs": "Zamanlanmış işler"
   },
   "home": {
@@ -1305,5 +1306,15 @@
     "questions": "Sorularınız için kliniği arayın:",
     "invalidTitle": "Bağlantı geçersiz",
     "invalidText": "Bu bağlantı geçersiz veya süresi dolmuş. Verileriniz zaten silinmiş olabilir. Sorularınız için klinikle iletişime geçin."
+  },
+  "account": {
+    "title": "Hesabım",
+    "changePassword": "Şifre değiştir",
+    "currentPassword": "Mevcut şifre",
+    "submit": "Şifreyi değiştir",
+    "sessionsNote": "Şifre değişince güvenlik için tüm oturumlarınız kapatılır; yeni şifrenizle tekrar giriş yaparsınız.",
+    "done": "Şifreniz değiştirildi ve tüm oturumlarınız kapatıldı. Yeni şifrenizle tekrar giriş yapın.",
+    "relogin": "Yeniden giriş yap",
+    "viewSession": "Klinik görüntüleme oturumunda şifre değiştirilemez. Önce görüntülemeden çıkın."
   }
 }

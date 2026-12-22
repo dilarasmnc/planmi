@@ -293,7 +293,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Jobs__InProcessIntervalSeconds` | Bildirim işini API içinde çalıştırma aralığı (sn). `0` (varsayılan) = kapalı; Azure'da işi Azure Functions çalıştırır. Development ayarında `60` |
 | `Jobs__AllowManualKvkkRun` | `true` ise "Şimdi çalıştır" / `kvkk-job` KVKK gece işini gerçekten çalıştırır. Varsayılan `false`; canlıda API sunucusunda `true` ise API açılmaz (yalnızca cron'daki `kvkk-job` komutuna verilebilir). Kuru çalıştırma her ortamda serbesttir |
 | `Demo__AllowSeed`, `Demo__Password` | `seed-demo` Development dışında yalnızca `Demo__AllowSeed=true` + `Demo__Password` (politikaya uygun, repodaki geliştirme şifresi değil) ile çalışır; kurulumdan sonra bayrak silinir. Development'ta şifre verilmezse geliştirme şifresi |
-| `NotificationsSchedule` | **Yalnızca Function App.** Bildirim işinin NCRONTAB zamanı (UTC). Demo/ücretsiz veritabanı: `0 5 0,6 * * *`; gerçek klinik: `0 */15 * * * *` |
+| `NotificationsSchedule` | **Yalnızca Function App.** Bildirim işinin NCRONTAB zamanı (UTC). Demo/ücretsiz veritabanı: `0 5 0,7 * * *`; gerçek klinik: `0 */15 * * * *` |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -325,6 +325,7 @@ cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
 ```
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
+- **Entegrasyon testleri (canlı ortam açılışı, 4.4):** `ProductionStartupTests` — Production'da süper admin veritabanında varken `Seed__SuperAdmin*` olmadan API açılır ve süper admin girer; süper admin yokken Seed değişkenleri olmadan açılmaz.
 - **Birim testleri (canlı ortam, 4.4):** `ProductionSettingsTests` — CORS/web adresi yalnızca https ve localhost/joker/yol olmadan, web adresi CORS listesinde, örnek JWT anahtarı ve `Jobs__AllowManualKvkkRun=true` reddedilir (Development/Testing hariç); `seed-demo` Development dışında yalnızca `Demo__AllowSeed` + politikaya uygun `Demo__Password` ile, repodaki geliştirme şifresi reddedilir.
 - **Birim testleri (KVKK şablonları):** şablonların yalnızca tanımlı alanları kullanması ve tamamen doldurulması,
   boş değerlerin "—" olması, Türkçe karakterli yanlış alan adlarının (`{klinik_adı}`) yakalanması, boş EN'in TR'ye düşmesi.
@@ -492,6 +493,9 @@ F1 (Free) demo içindir:
   (`Jobs__InProcessIntervalSeconds=0`).
 - **Günlük CPU kotası** (günde 60 CPU dakikası): dolunca uygulama ertesi güne kadar 403 "quota exceeded" verir. Health check ve
   sürekli ping bu kotayı harcar; açılmaz.
+- **Dış izleme (uptime) servisi kurulmaz.** `/health` veritabanına gitmez, ama düzenli istek ya F1'in CPU kotasını harcar ya da her
+  uyanışta API açılırken veritabanına bağlanır; diğer adresler her istekte veritabanına gider. Ücretsiz veritabanı 15 dakika boşta
+  kalmazsa duraklamaz ve aylık kota birkaç günde biter (rehber 0).
 - 1 GB disk, 1 GB bellek, ölçekleme ve deployment slot yok, özel alan adına TLS yok, SLA yok.
 
 **Gerçek kliniğe geçişte B1'e (Basic) yükseltin** (App Service plan → **Scale up** → B1; kod değişmez). B1 sürekli çalışır, Always On
@@ -571,7 +575,7 @@ hatırlatmaları ertesi güne erteler; kalan pay kod ve anlık randevu e-postala
   çalıştırma, yalnızca Development).
 - **`Notifications`** hatırlatmaları kuyruğa ekler ve kuyruğu gönderir. Zamanı uygulama ayarından gelir: `NotificationsSchedule`
   (NCRONTAB, UTC).
-  - **Demoda `0 5 0,6 * * *`** (03:05 ve 09:05 İstanbul). Ücretsiz veritabanı 15 dakikalık işle hiç duraklamaz ve aylık kotası
+  - **Demoda `0 5 0,7 * * *`** (03:05 ve 10:05 İstanbul). Ücretsiz veritabanı 15 dakikalık işle hiç duraklamaz ve aylık kotası
     2–3 günde biter.
   - Gerçek klinikte, ücretli veritabanıyla, `0 */15 * * * *`.
   - Kod, onay, değişiklik ve iptal e-postaları bu işi beklemez.

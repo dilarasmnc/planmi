@@ -59,6 +59,7 @@ export function AppLayout() {
           {inClinic && <NavLink to="/panel/kvkk">{t('nav.consent')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/data-requests">{t('nav.dataRequests')}</NavLink>}
           {inClinic && isClinicAdmin && <NavLink to="/panel/settings">{t('nav.settings')}</NavLink>}
+          {!viewSession && <NavLink to="/panel/account" className="nav-account">{t('nav.account')}</NavLink>}
         </nav>
         <main className="content">
           {inClinic && isClinicAdmin && <ConsentUpgradeBanner />}

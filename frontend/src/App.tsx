@@ -19,6 +19,7 @@ import { SettingsPage } from './features/clinic/SettingsPage'
 import { UnitsPage } from './features/clinic/UnitsPage'
 import { ConsentTextsPage } from './features/consent/ConsentTextsPage'
 import { DataRequestsPage } from './features/privacy/DataRequestsPage'
+import { AccountPage } from './features/account/AccountPage'
 import { JobsPage } from './features/admin/JobsPage'
 import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="dentists" element={<DentistsPage />} />
         <Route path="units" element={<UnitsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="account" element={<AccountPage />} />
         <Route path="kvkk" element={<ConsentTextsPage />} />
         <Route path="data-requests" element={<DataRequestsPage />} />
         <Route path="staff" element={<StaffPage />} />

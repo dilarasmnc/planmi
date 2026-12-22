@@ -69,6 +69,16 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IClock c
             if (claimed == 0) continue; // başka bir çalıştırma aldı
 
             var n = await db.Notifications.IgnoreQueryFilters().FirstAsync(x => x.Id == id, ct);
+            if (n.Kind == NotificationKind.SatisfactionSurvey && await SurveyQuietUntilAsync(db, n, now, ct) is { } allowed)
+            {
+                // Gece (klinik saatiyle 21:00–10:00) anket gönderilmez; deneme sayılmaz, 10:00'a ertelenir.
+                n.Status = NotificationStatus.Pending;
+                n.LockedUntilUtc = null;
+                n.NextAttemptAtUtc = allowed;
+                n.LastError = "survey.quietHours";
+                await db.SaveChangesAsync(ct);
+                continue;
+            }
             var composed = await NotificationComposer.ComposeAsync(db, n, now, app.Value.PublicWebUrl, ct);
             n.LockedUntilUtc = null;
             if (composed.Message is not { } message)
@@ -113,6 +123,14 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IClock c
             }
         }
         return sent;
+    }
+
+    private static async Task<DateTime?> SurveyQuietUntilAsync(IAppDbContext db, Notification n, DateTime now, CancellationToken ct)
+    {
+        var tzId = await db.Clinics.IgnoreQueryFilters().Where(c => c.Id == n.ClinicId).Select(c => c.TimeZoneId).FirstOrDefaultAsync(ct);
+        if (tzId is null) return null; // klinik yok: oluşturucu atlar
+        var allowed = SurveySchedule.NextAllowedUtc(now, TimeZoneInfo.FindSystemTimeZoneById(tzId));
+        return allowed > now ? allowed : null;
     }
 
     private static IQueryable<Notification> Ready(IAppDbContext db, DateTime now) =>

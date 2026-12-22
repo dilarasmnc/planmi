@@ -69,6 +69,7 @@
     "page": "Clinic page",
     "consent": "Privacy texts",
     "dataRequests": "Data requests",
+    "account": "Change password",
     "jobs": "Scheduled jobs"
   },
   "home": {
@@ -1305,5 +1306,15 @@
     "questions": "For questions, call the clinic:",
     "invalidTitle": "Invalid link",
     "invalidText": "This link is invalid or has expired. Your data may already have been deleted. Please contact the clinic if you have questions."
+  },
+  "account": {
+    "title": "My account",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "submit": "Change password",
+    "sessionsNote": "For security, changing your password signs you out everywhere; you then sign in with the new password.",
+    "done": "Your password has been changed and all your sessions were signed out. Sign in again with your new password.",
+    "relogin": "Sign in again",
+    "viewSession": "You can't change your password in a clinic view session. Exit the view first."
   }
 }
