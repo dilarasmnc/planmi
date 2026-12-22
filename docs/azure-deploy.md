@@ -81,9 +81,10 @@ bu aşağı yukarı **50–55 saat** eder.
 Bu yüzden zamanlanmış işler sık çalışmamalı. Bildirim işi 15 dakikada bir çalışırsa veritabanı hiç duraklamaz ve kota **2–3 günde**
 biter; sonra veritabanı ayın sonuna kadar kapalı kalır. Demo için ayar şöyle (adım 10'da girilecek):
 - KVKK gece işi: her gece 03:00 (sabit).
-- Bildirim işi: günde iki kez, 03:05 ve 10:05 (İstanbul). Ayar: `NotificationsSchedule = 0 5 0,7 * * *`.
-- Kod, onay, değişiklik ve iptal e-postaları bu işi **beklemez**, API'den anında gider. Zamanlanan işe bağlı olan yalnızca
-  hatırlatmalar, anket ve yeniden denemelerdir.
+- Bildirim işi: günde iki kez, **10:05 ve 18:05** (İstanbul). Ayar: `NotificationsSchedule = 0 5 7,15 * * *` (UTC 07:05 ve 15:05).
+- Kod, onay, değişiklik, iptal ve silme talebi e-postaları bu işi **beklemez**, API'den anında gider. Zamanlanan işe bağlı olan
+  yalnızca hatırlatmalar, anket ve yeniden denemelerdir.
+- Veritabanı günde üç kez uyanır (03:00, 10:05, 18:05); her uyanış en az 15 dakika sürer. Kalan kota demo kullanımına kalır.
 
 Demoda **2 saat hatırlatması** bu düzende çoğunlukla gitmez. Demo kliniğinin ayarlarından kapatabilirsiniz.
 
@@ -97,16 +98,20 @@ Demoda **2 saat hatırlatması** bu düzende çoğunlukla gitmez. Demo kliniğin
 > - Durumu görmek istediğinizde `API_BASE_URL/health` adresini kendiniz açın (13a).
 
 ### Bilinen sınırlar (demo zamanlaması)
-Bildirim işi yalnızca **03:05** ve **10:05**'te (İstanbul) çalıştığı için, zamanlanan e-postalar o çalıştırmaya kadar bekler.
-Kod, onay, değişiklik, iptal ve şifre sıfırlama e-postaları bundan etkilenmez.
+**Gece kuralı (her ortamda):** zamanlanmış hasta e-postaları (24 saat ve 2 saat hatırlatması, sonraki seans daveti, kontrol hatırlatması,
+anket) klinik saatiyle **21:00–10:00 arasında gönderilmez**. Gönderim anında denetlenir; gece denk gelirse deneme sayılmadan 10:00'a
+ertelenir. Kod, onay, değişiklik, iptal ve silme talebi e-postaları anında gider.
 
-| E-posta | Normalde (15 dakikada bir) | Demoda (günde iki kez) |
+Demoda bildirim işi yalnızca **10:05** ve **18:05**'te (İstanbul) çalıştığı için zamanlanan e-postalar o çalıştırmaya kadar bekler:
+
+| E-posta | Normalde (15 dakikada bir) | Demoda (10:05 ve 18:05) |
 |---|---|---|
-| **24 saat hatırlatması** | Randevudan ~24 saat önce | Saati **10:05'ten önce** olan randevular (ör. 09:30): önceki gün 10:05'te, yani ~19–24 saat önce. Saati **10:05 veya sonra** olan randevular (ör. 14:00): **randevu günü gece 03:05**'te, yani ~7–21 saat önce (hasta sabah görür). En fazla ~17 saat kayar. |
-| **2 saat hatırlatması** | Randevudan ~2 saat önce | Yalnızca saati 10:05–12:05 arasındaki randevulara 10:05'te gider; diğerlerine **hiç gitmez** (demo kliniğinde kapatın, 14). |
-| **Memnuniyet anketi** | "Geldi"den 3 saat sonra (21:00 sonrasıysa ertesi gün 10:00) | Çoğunlukla **ertesi gün 10:05**'te: "Geldi"den ~16–27 saat sonra. Anket **gece (21:00–10:00) hiç gönderilmez**; 03:05 çalıştırmasında vakti gelmiş anket 10:05'e kalır. Bağlantı gönderimden itibaren 7 gün geçerli. |
-| Sonraki seans daveti, 6 ay kontrolü | Gün içinde (10:00–20:00) ilk çalıştırmada | Günde bir kez, 10:05'te |
-| Gönderilemeyen e-postanın yeniden denenmesi | 15–30 dakika sonra | Bir sonraki çalıştırmada (en fazla ~17 saat sonra). Geçici hatada 48 saat boyunca, yani ~4 kez denenir. |
+| **24 saat hatırlatması** | Randevudan ~24 saat önce (gece denk gelirse 10:00'da) | Randevu saati **10:05'e kadar** (ör. 09:30): önceki gün 10:05'te, ~19–24 saat önce. **10:05–18:05 arası** (ör. 14:00): önceki gün 18:05'te, ~16–24 saat önce. **18:05'ten sonra** (ör. 19:00): randevu günü 10:05'te, ~8–14 saat önce. En fazla ~16 saat kayar; hiçbiri gece gitmez. |
+| **2 saat hatırlatması** | Randevudan ~2 saat önce (gece denk gelirse 10:00'da; 10:00'dan önceki randevulara gitmez) | Yalnızca saati 10:05–12:05 ve 18:05–20:05 arasındaki randevulara gider; diğerlerine **hiç gitmez** (demo kliniğinde kapatın, 14). |
+| **Memnuniyet anketi** | "Geldi"den 3 saat sonra (gece denk gelirse ertesi gün 10:00) | "Geldi" ~15:00'ten önce işaretlenirse **aynı gün 18:05**'te (3–8 saat sonra); sonra işaretlenirse **ertesi gün 10:05**'te (~16–19 saat sonra). Bağlantı gönderimden itibaren 7 gün geçerli. |
+| Sonraki seans daveti, 6 ay kontrolü | Gün içinde (10:00–20:00) ilk çalıştırmada | 10:05 veya 18:05'te (günde en fazla bir kez) |
+| Gönderilemeyen e-postanın yeniden denenmesi | 15–30 dakika sonra | Bir sonraki çalıştırmada (8–16 saat sonra). Geçici hatada 48 saat boyunca, yani ~4 kez denenir. |
+| Günlük gönderim sınırı (Brevo 300) dolunca | Ertesi gün 03:05'ten sonra (zamanlanmışlar 10:00'da) | Ertesi gün 10:05'te |
 
 Gerçek klinikte veritabanı ücretli plana alınıp `NotificationsSchedule` `0 */15 * * * *` yapılınca bu kaymalar kalkar.
 
@@ -400,7 +405,7 @@ API ile **aynı değerler**; JWT, CORS, AI, Storage ve Seed gerekmez.
 | `ConnectionStrings__Default` | API'deki ile aynı | **Gizli** |
 | `App__PublicWebUrl` | `https://<web-adresi>.azurestaticapps.net` | E-postalardaki bağlantılar |
 | `Email__Provider`, `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__UseStartTls`, `Email__Smtp__Username`, `Email__Smtp__Password`, `Email__FromAddress`, `Email__FromName`, `Email__DailyLimit`, `Email__ImmediateReserve` | API'deki ile aynı | Şifre **gizli** |
-| `NotificationsSchedule` | `0 5 0,7 * * *` | **Zorunlu.** Bildirim işinin zamanı (UTC; 03:05 ve 10:05 İstanbul). Gerçek klinikte ücretli veritabanıyla `0 */15 * * * *` |
+| `NotificationsSchedule` | `0 5 7,15 * * *` | **Zorunlu.** Bildirim işinin zamanı (UTC; 10:05 ve 18:05 İstanbul). Gerçek klinikte ücretli veritabanıyla `0 */15 * * * *` |
 
 Functions'ın kendi ayarlarına (`AzureWebJobsStorage`, `FUNCTIONS_EXTENSION_VERSION`, `APPLICATIONINSIGHTS_CONNECTION_STRING` vb.)
 **dokunmayın**. KVKK gece işinin saati kodda sabittir: her gece 03:00 İstanbul.
@@ -574,7 +579,7 @@ geliştirme şifresi canlıda reddedilir. Komut yalnızca `demo` slug'lı klini�
 | Belirti | Bakılacak yer / çözüm |
 |---|---|
 | Deploy "skipped" | Repo değişkeni `AZURE_DEPLOY_ENABLED` = `true` mu? (production ortamında değil, **repo** düzeyinde) |
-| **Free amount remaining** her gün hızla düşüyor | Dış izleme servisi, availability test veya Health check açık mı (0, "Dışarıdan izleme")? `NotificationsSchedule` `0 5 0,7 * * *` mi (10b)? |
+| **Free amount remaining** her gün hızla düşüyor | Dış izleme servisi, availability test veya Health check açık mı (0, "Dışarıdan izleme")? `NotificationsSchedule` `0 5 7,15 * * *` mi (10b)? |
 | `azure/login` hatası: *AADSTS70021 / no matching federated identity* | Federated credential'da Organization/Repository/Entity=Environment/`production` birebir mi? İş akışı `production` ortamıyla çalışıyor |
 | `AuthorizationFailed` | Kimliğe `rg-planmi-prod` üzerinde **Contributor** rolü verildi mi (11a-4)? Rol atamasından sonra birkaç dakika bekleyin |
 | API sağlık kontrolü zaman aşımı | App Service → **Monitoring → Log stream**. "Canlı ortam ayarları eksik veya hatalı" satırı hangi değişkenin yanlış olduğunu yazar |

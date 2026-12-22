@@ -20,6 +20,7 @@ namespace PlanMi.Jobs.Notifications;
 /// <item>İçerik gönderim anında randevunun güncel hâlinden üretilir; artık geçerli değilse (iptal, taşındı, geçmiş) Skipped.</item>
 /// <item>Geçici hata (sağlayıcıya ulaşılamadı, 4xx, kota): deneme sayılmaz, 30 dk sonra; 48 saat içinde gidemezse Failed.</item>
 /// <item>Kalıcı hata: en fazla 3 deneme (15 dk, 2 saat arayla), sonra Failed.</item>
+/// <item>Gece kuralı (<see cref="QuietHours"/>): zamanlanmış hasta e-postaları 21:00–10:00 (klinik saati) arasında 10:00'a ertelenir.</item>
 /// <item>Günlük sınır (<see cref="EmailDeliveryOptions"/>): dolarsa kalanlar ertesi UTC gününe ertelenir; randevu işlemleri etkilenmez.</item>
 /// </list>
 /// </summary>
@@ -69,13 +70,13 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IClock c
             if (claimed == 0) continue; // başka bir çalıştırma aldı
 
             var n = await db.Notifications.IgnoreQueryFilters().FirstAsync(x => x.Id == id, ct);
-            if (n.Kind == NotificationKind.SatisfactionSurvey && await SurveyQuietUntilAsync(db, n, now, ct) is { } allowed)
+            if (QuietHours.Applies(n.Kind) && await QuietUntilAsync(db, n, now, ct) is { } allowed)
             {
-                // Gece (klinik saatiyle 21:00–10:00) anket gönderilmez; deneme sayılmaz, 10:00'a ertelenir.
+                // Gece kuralı: zamanlanmış hasta e-postası klinik saatiyle 21:00–10:00 arasında gitmez; deneme sayılmaz, 10:00'a ertelenir.
                 n.Status = NotificationStatus.Pending;
                 n.LockedUntilUtc = null;
                 n.NextAttemptAtUtc = allowed;
-                n.LastError = "survey.quietHours";
+                n.LastError = QuietHours.DeferredCode;
                 await db.SaveChangesAsync(ct);
                 continue;
             }
@@ -125,11 +126,11 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IClock c
         return sent;
     }
 
-    private static async Task<DateTime?> SurveyQuietUntilAsync(IAppDbContext db, Notification n, DateTime now, CancellationToken ct)
+    private static async Task<DateTime?> QuietUntilAsync(IAppDbContext db, Notification n, DateTime now, CancellationToken ct)
     {
         var tzId = await db.Clinics.IgnoreQueryFilters().Where(c => c.Id == n.ClinicId).Select(c => c.TimeZoneId).FirstOrDefaultAsync(ct);
         if (tzId is null) return null; // klinik yok: oluşturucu atlar
-        var allowed = SurveySchedule.NextAllowedUtc(now, TimeZoneInfo.FindSystemTimeZoneById(tzId));
+        var allowed = QuietHours.NextAllowedUtc(now, TimeZoneInfo.FindSystemTimeZoneById(tzId));
         return allowed > now ? allowed : null;
     }
 

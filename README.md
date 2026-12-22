@@ -293,7 +293,7 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Jobs__InProcessIntervalSeconds` | Bildirim işini API içinde çalıştırma aralığı (sn). `0` (varsayılan) = kapalı; Azure'da işi Azure Functions çalıştırır. Development ayarında `60` |
 | `Jobs__AllowManualKvkkRun` | `true` ise "Şimdi çalıştır" / `kvkk-job` KVKK gece işini gerçekten çalıştırır. Varsayılan `false`; canlıda API sunucusunda `true` ise API açılmaz (yalnızca cron'daki `kvkk-job` komutuna verilebilir). Kuru çalıştırma her ortamda serbesttir |
 | `Demo__AllowSeed`, `Demo__Password` | `seed-demo` Development dışında yalnızca `Demo__AllowSeed=true` + `Demo__Password` (politikaya uygun, repodaki geliştirme şifresi değil) ile çalışır; kurulumdan sonra bayrak silinir. Development'ta şifre verilmezse geliştirme şifresi |
-| `NotificationsSchedule` | **Yalnızca Function App.** Bildirim işinin NCRONTAB zamanı (UTC). Demo/ücretsiz veritabanı: `0 5 0,7 * * *`; gerçek klinik: `0 */15 * * * *` |
+| `NotificationsSchedule` | **Yalnızca Function App.** Bildirim işinin NCRONTAB zamanı (UTC). Demo/ücretsiz veritabanı: `0 5 7,15 * * *`; gerçek klinik: `0 */15 * * * *` |
 | `Storage__Provider` | `LocalDisk` veya `AzureBlob` |
 | `Storage__AzureBlob__ConnectionString`, `Storage__AzureBlob__Container` | Blob ayarları |
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
@@ -575,10 +575,12 @@ hatırlatmaları ertesi güne erteler; kalan pay kod ve anlık randevu e-postala
   çalıştırma, yalnızca Development).
 - **`Notifications`** hatırlatmaları kuyruğa ekler ve kuyruğu gönderir. Zamanı uygulama ayarından gelir: `NotificationsSchedule`
   (NCRONTAB, UTC).
-  - **Demoda `0 5 0,7 * * *`** (03:05 ve 10:05 İstanbul). Ücretsiz veritabanı 15 dakikalık işle hiç duraklamaz ve aylık kotası
+  - **Demoda `0 5 7,15 * * *`** (10:05 ve 18:05 İstanbul). Ücretsiz veritabanı 15 dakikalık işle hiç duraklamaz ve aylık kotası
     2–3 günde biter.
   - Gerçek klinikte, ücretli veritabanıyla, `0 */15 * * * *`.
   - Kod, onay, değişiklik ve iptal e-postaları bu işi beklemez.
+  - **Gece kuralı:** zamanlanmış hasta e-postaları (hatırlatmalar, seans daveti, kontrol, anket) klinik saatiyle 21:00–10:00 arasında
+    gönderilmez; gönderim anında 10:00'a ertelenir (`QuietHours`). Gecikmeler rehberde "Bilinen sınırlar".
 
 Function App, API ile **aynı** `ConnectionStrings__Default`, `App__PublicWebUrl` ve `Email__*` ayarlarını kullanır; JWT, CORS ve AI
 ayarları gerekmez. Azure dışında aynı iş API içinde `Jobs__InProcessIntervalSeconds` ile çalıştırılabilir. Tek API örneği varken

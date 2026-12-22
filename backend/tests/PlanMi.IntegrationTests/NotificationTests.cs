@@ -216,9 +216,9 @@ public class NotificationTests(PlanMiFactory f)
     {
         var c = await Setup();
         var email = NewEmail();
-        var a = await Book(c, At("10:00"), email);
+        var a = await Book(c, At("12:00"), email);
         var id = a.GetProperty("id").GetGuid();
-        var start = Utc("10:00");
+        var start = Utc("12:00");
 
         // 25 saat kala henüz yok; 23 saat kala 24 saat hatırlatması (bir kez).
         await Scheduler.ScheduleAsync(start.AddHours(-25), default);
@@ -229,7 +229,7 @@ public class NotificationTests(PlanMiFactory f)
         Assert.Equal(1, await Dispatcher.DispatchAsync([r24.Id], start.AddHours(-22.5), default));
         var mail = LastTo(email);
         Assert.StartsWith("Randevu hatırlatması", mail.Subject);
-        Assert.Contains($"{Monday:dd.MM.yyyy} 10:00", mail.Subject);
+        Assert.Contains($"{Monday:dd.MM.yyyy} 12:00", mail.Subject);
         // Değişiklik süresi (24 saat) geçti: bağlantı yerine "kliniği arayın".
         Assert.DoesNotContain("/randevu#t=", mail.TextBody);
         Assert.Contains("kliniği arayın", mail.TextBody);
@@ -255,13 +255,64 @@ public class NotificationTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Scheduled_patient_emails_are_not_sent_at_night_but_deferred_to_10_00_without_counting_an_attempt()
+    {
+        // Gece kuralı (4.4): klinik saatiyle 21:00–10:00 arasında zamanlanmış hasta e-postası gitmez, 10:00'a ertelenir.
+        var c = await Setup();
+        var email = NewEmail();
+        var a = await Book(c, At("13:00"), email);
+        var id = a.GetProperty("id").GetGuid();
+        var start = Utc("13:00");
+        await Scheduler.ScheduleAsync(start.AddHours(-23), default); // 14:00, önceki gün
+        var r24 = Assert.Single(NotificationsOf(id), n => n.Kind == NotificationKind.Reminder24h);
+
+        // İş önceki gün 22:00'de çalıştı (gece): gönderilmez, randevu günü 10:00'a ertelenir; deneme sayılmaz.
+        var sentBefore = f.Emails.Sent.Count(m => m.Recipient == email);
+        Assert.Equal(0, await Dispatcher.DispatchAsync([r24.Id], Utc("22:00", -1), default));
+        var deferred = NotificationsOf(id).Single(n => n.Id == r24.Id);
+        Assert.Equal((NotificationStatus.Pending, 0, QuietHours.DeferredCode), (deferred.Status, deferred.Attempts, deferred.LastError));
+        Assert.Equal(Utc("10:00"), deferred.NextAttemptAtUtc);
+        // Gece yarısından sonra (03:05) da gitmez; 10:00'dan önce hazır sayılmaz.
+        Assert.Equal(0, await Dispatcher.DispatchAsync([r24.Id], Utc("03:05"), default));
+        Assert.Equal(0, await Dispatcher.DispatchAsync([r24.Id], Utc("09:59"), default));
+        Assert.Equal(sentBefore, f.Emails.Sent.Count(m => m.Recipient == email));
+        // 10:05'te gider (randevuya 2 saatten fazla var).
+        Assert.Equal(1, await Dispatcher.DispatchAsync([r24.Id], Utc("10:05"), default));
+        Assert.Equal((NotificationStatus.Sent, 1), NotificationsOf(id).Where(n => n.Id == r24.Id).Select(n => (n.Status, n.Attempts)).Single());
+        Assert.StartsWith("Randevu hatırlatması", LastTo(email).Subject);
+
+        // Ertelenen 24 saat hatırlatması 10:00'da randevuya 2 saatten az kalmışsa atlanır (2 saat hatırlatması gider).
+        var early = await Book(c, At("11:00"), NewEmail(), name: "Sabah Hasta");
+        var eid = early.GetProperty("id").GetGuid();
+        await Scheduler.ScheduleAsync(Utc("11:00").AddHours(-23), default);
+        var e24 = Assert.Single(NotificationsOf(eid), n => n.Kind == NotificationKind.Reminder24h);
+        await Dispatcher.DispatchAsync([e24.Id], Utc("21:30", -1), default);
+        await Dispatcher.DispatchAsync([e24.Id], Utc("10:00"), default);
+        Assert.Equal((NotificationStatus.Skipped, "reminder.late"),
+            NotificationsOf(eid).Where(n => n.Id == e24.Id).Select(n => (n.Status, n.LastError)).Single());
+        // 2 saat hatırlatması 09:15'te oluşur (gece), 10:00'a ertelenir ve gider.
+        await Scheduler.ScheduleAsync(Utc("09:15"), default);
+        var e2 = Assert.Single(NotificationsOf(eid), n => n.Kind == NotificationKind.Reminder2h);
+        await Dispatcher.DispatchAsync([e2.Id], Utc("09:15"), default);
+        Assert.Equal(QuietHours.DeferredCode, NotificationsOf(eid).Single(n => n.Id == e2.Id).LastError);
+        await Dispatcher.DispatchAsync([e2.Id], Utc("10:00"), default);
+        Assert.Equal(NotificationStatus.Sent, NotificationsOf(eid).Single(n => n.Id == e2.Id).Status);
+
+        // Anlık e-postalar (randevu alındı/onay vb.) gece kuralına tabi değildir.
+        var booked = NotificationsOf(id).Single(n => n.Kind == NotificationKind.AppointmentBooked);
+        WithDb(db => db.Notifications.IgnoreQueryFilters().Where(n => n.Id == booked.Id)
+            .ExecuteUpdate(u => u.SetProperty(n => n.Status, NotificationStatus.Pending)));
+        Assert.Equal(1, await Dispatcher.DispatchAsync([booked.Id], Utc("23:30", -1), default));
+    }
+
+    [Fact]
     public async Task No_24h_reminder_when_the_time_was_set_within_a_day_and_none_for_cancelled()
     {
         var c = await Setup();
         var email = NewEmail();
-        var a = await Book(c, At("10:00"), email);
+        var a = await Book(c, At("12:00"), email);
         var id = a.GetProperty("id").GetGuid();
-        var start = Utc("10:00");
+        var start = Utc("12:00");
         // Randevu başlangıcından 10 saat önce alınmış gibi: hasta onay e-postasını zaten aldı.
         WithDb(db => db.AppointmentStatusHistory.IgnoreQueryFilters().Where(h => h.AppointmentId == id)
             .ExecuteUpdate(u => u.SetProperty(h => h.CreatedAtUtc, start.AddHours(-10))));
@@ -443,7 +494,7 @@ public class NotificationTests(PlanMiFactory f)
     [Fact]
     public async Task Survey_due_before_a_night_run_waits_until_10_00_clinic_time()
     {
-        // Demoda bildirim işi 03:05 ve 10:05'te çalışır (4.4): akşam vakti gelen anket gece çalıştırmasında gitmez, 10:00'a ertelenir.
+        // Gece kuralı (4.4): akşam vakti gelen anket gece çalıştırmasında gitmez, 10:00'a ertelenir.
         var c = await Setup();
         var email = NewEmail();
         var id = await CompletedVisit(c, email, TimeSpan.FromHours(1));
@@ -455,7 +506,7 @@ public class NotificationTests(PlanMiFactory f)
 
         await Dispatcher.DispatchAsync([n.Id], night, default);
         var after = NotificationsOf(id).Single(x => x.Id == n.Id);
-        Assert.Equal((NotificationStatus.Pending, 0, "survey.quietHours"), (after.Status, after.Attempts, after.LastError));
+        Assert.Equal((NotificationStatus.Pending, 0, QuietHours.DeferredCode), (after.Status, after.Attempts, after.LastError));
         Assert.Equal(ten, after.NextAttemptAtUtc);
         Assert.DoesNotContain(f.Emails.Sent, m => m.Recipient == email && m.Subject.StartsWith("Ziyaretiniz"));
 

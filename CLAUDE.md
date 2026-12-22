@@ -157,7 +157,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
 - Hasta iptal/değişiklik sınırı klinik ayarı, varsayılan 24 saat.
 - Çok seanslı tedavi: seri oluşturulur; seanslar hemen veya sonradan randevuya bağlanır; randevusuz seans
   yaklaşınca "sonraki seansınızı planlayın" hatırlatması.
-- Bildirim gönderimi: 15 dk'da bir; durum Pending/Processing/Sent/Failed/Skipped; kalıcı hatada en fazla 3 deneme (geçici hata ayrı, 4.1);
+- Bildirim gönderimi: 15 dk'da bir (demoda 10:05 + 18:05; zamanlanmış hasta e-postaları 21:00–10:00 arasında gitmez, 4.4); durum Pending/Processing/Sent/Failed/Skipped; kalıcı hatada en fazla 3 deneme (geçici hata ayrı, 4.1);
   DedupKey ile tekrar yok.
 - **E-posta servisi (onaylı):** SMTP (MailKit) + **Brevo ücretsiz katman**; sağlayıcı yalnızca `Email__*` ortam
   değişkenleriyle değişir (lokalde Mailpit). `Email__Smtp__Username` verilirse `Email__Smtp__Password` zorunlu; eksikse
@@ -314,7 +314,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
     "legacy", 30.09.2028'de kapanıyor ve .NET 10 almıyor; on-demand modunda aylık ücretsiz kota var.
   - **Azure SQL ücretsiz teklif:** "Auto-pause the database until next month" (ücretli devam değil). Ücretsiz veritabanı 15 dk boşta
     kalınca duraklar (sabit) ve ayda 100.000 vCore saniyesi var → 15 dakikalık bildirim işi veritabanını hiç duraklatmaz, kota 2–3 günde
-    biter. Bu yüzden bildirim zamanı uygulama ayarı **`NotificationsSchedule`** (Function App); demoda `0 5 0,7 * * *` (03:05 ve 10:05
+    biter. Bu yüzden bildirim zamanı uygulama ayarı **`NotificationsSchedule`** (Function App); demoda `0 5 7,15 * * *` (10:05 ve 18:05
     İstanbul), gerçek klinikte ücretli veritabanıyla `0 */15 * * * *`. KVKK işi sabit 03:00. Anlık e-postalar bu işi beklemez.
     Ücretsiz teklifte PITR 7 gün sabit, LTR yok (KVKK metniyle uyumlu; rehberde portaldan doğrulama adımı).
   - **Deploy:** `.github/workflows/deploy.yml`, **OIDC** (user-assigned managed identity + federated credential, `production` ortamı,
@@ -334,9 +334,11 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
     availability test / Health check kurulmaması uyarısı (diğer adresler veritabanını uyandırır, F1'de her uyanış açılışta veritabanına
     bağlanır). Süper admin ilk girişten sonra şifresini **Hesabım → Şifre değiştir** (`/panel/account`, tüm roller; `POST /auth/change-password`,
     tüm oturumları kapatır, görüntüleme oturumunda kapalı) ile değiştirir, sonra `Seed__SuperAdminPassword` silinir; süper admin varken
-    Seed değişkenleri olmadan Production açılışı testli (`ProductionStartupTests`). Demo bildirim zamanı **03:05 + 10:05** (`0 5 0,7 * * *`;
-    ikinci çalıştırma gündüz olsun diye 09:05 yerine). **Anket gönderim anında da gece kuralına uyar** (`SurveySchedule.NextAllowedUtc`):
-    21:00–10:00 arası vakti gelen anket deneme sayılmadan 10:00'a ertelenir (`survey.quietHours`). Kaymalar rehberde "Bilinen sınırlar".
+    Seed değişkenleri olmadan Production açılışı testli (`ProductionStartupTests`). Demo bildirim zamanı **10:05 + 18:05** (`0 5 7,15 * * *`).
+    **Gece kuralı (onaylı):** zamanlanmış hasta e-postaları (24 sa ve 2 sa hatırlatması, sonraki seans, kontrol, anket) klinik saatiyle
+    21:00–10:00 arasında gitmez; gönderim anında denetlenir (`Application/Notifications/QuietHours`, `NotificationDispatcher`), deneme
+    sayılmadan 10:00'a ertelenir (`notification.quietHours`). Kod, onay, değişiklik, iptal ve silme talebi e-postaları anında gider. Ertelenen
+    24 sa hatırlatmasına 10:00'da 2 saatten az kaldıysa `reminder.late` ile atlanır. Kaymalar rehberde "Bilinen sınırlar".
 
 ## Kişisel veri envanteri (tek liste)
 Anonimleştirme/silmenin kapsadığı her yer. Yeni kişisel veri alanı eklenirse **önce bu tabloya** yazılır ve `PatientAnonymizer`/`KvkkJob`
@@ -693,9 +695,9 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         **Ek (onaylı):** veri silme iptalleri raporda ayrı satır, iptal oranına katılmaz (`KvkkTests`, `kvkk.e2e.js`).
   - [ ] 4.4 Azure deploy. **Hazırlık tamam (Claude):** `docs/azure-deploy.md` (ekran ekran rehber, ortam değişkeni tablosu, doğrulama:
         gerçek Brevo ve Groq/Gemini testi, yedek saklama süresi doğrulaması), `deploy.yml` (OIDC, anahtar kapalıyken atlanır),
-        `ProductionSettings`, `DemoSeedPolicy`, `NotificationsSchedule`. Testler: `ProductionSettingsTests` (birim), `ProductionStartupTests` (entegrasyon), anketin gece ertelenmesi (`SurveyScheduleTests`,
-        `NotificationTests`); E2E `onboarding.e2e.js` şifre değiştirme.
-        Toplam: 308 birim + 126 entegrasyon + 24 Vitest + 12 E2E betiği.
+        `ProductionSettings`, `DemoSeedPolicy`, `NotificationsSchedule`. Testler: `ProductionSettingsTests` (birim), `ProductionStartupTests` (entegrasyon), gece kuralı (`SurveyScheduleTests`,
+        `NotificationTests`: 24 sa hatırlatması geceye düşüp 10:00'a ertelenir, 2 sa, anket, anlık e-posta etkilenmez); E2E `onboarding.e2e.js` şifre değiştirme.
+        Toplam: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği.
         **Sırada (Dilara):** rehberi uygulamak; Claude kontrol eder.
 
 ## Yapılacaklar (canlıya geçiş öncesi)
