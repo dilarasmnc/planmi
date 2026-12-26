@@ -117,7 +117,18 @@ Anonimleştirme (silme talebi onayı veya saklama süresinin dolması; ikisi ayn
 ## Demo sunumu
 
 Canlı demo **şimdilik yoktur**; demo yerel bilgisayarda gösterilir (kurulum: [Lokal kurulum (Windows)](#lokal-kurulum-windows--vs-code)).
-Kurulumdan sonra her sunumdan önce:
+Kurulumdan sonra, Docker Desktop açıkken repo kökünden:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -Reset   # sunumdan önce: demo kliniğini bugüne göre yeniden kurar ve açar
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1          # veriyi değiştirmeden açar
+powershell -ExecutionPolicy Bypass -File scripts\stop-demo.ps1           # kapatır; veritabanı verisi silinmez
+```
+- `start-demo.ps1` SQL Server ve Mailpit'i başlatır, API ile web'i ayrı pencerelerde açar, ikisi hazır olunca tarayıcıda tanıtım sayfasını
+  gösterir. Sunum boyunca bu iki pencereyi kapatmayın. İlk kullanımda `-Reset` ile çalıştırın.
+- `-Reset` yalnızca demo kliniğini silip yeniden kurar; demo kliniğinde elle yapılan değişiklikler kaybolur. API açıkken çalışmaz, önce `stop-demo.ps1`.
+
+Aynı işi elle yapmak için:
 
 ```powershell
 docker compose up -d sqlserver mailpit
@@ -142,7 +153,7 @@ cd frontend; npm run dev                                   # ikinci pencerede; w
 - **Önerilen gösterim sırası:** tanıtım sayfası → "Randevu Al" (şikâyet + "Uygun randevu türünü öner"; AI yerelde sahte sağlayıcıdır) →
   e-posta kodu Mailpit'ten → sonuç ve "Randevumu yönet" → yönetici panelinde takvim, sürükle-bırak, özet, raporlar (anket kartı), Veri talepleri
   → süper admin "Paneli görüntüle" (salt okunur) ve Denetim kayıtları.
-- Komut **yalnızca Development ortamında** şifresiz çalışır; tekrar çalıştırınca yalnızca demo kliniği silinip yeniden kurulur (diğer klinikler
+- `seed-demo` (`-Reset`) **yalnızca Development ortamında** şifresiz çalışır; tekrar çalıştırınca yalnızca demo kliniği silinip yeniden kurulur (diğer klinikler
   etkilenmez). Tarihler komutun çalıştığı güne göre üretildiği için sunumdan hemen önce çalıştırın.
 - Sunum/satış yaklaşınca 30 günlük Azure ücretsiz denemesiyle geçici canlı demo planlanıyor: [docs/azure-deploy.md](docs/azure-deploy.md) (askıda).
 
