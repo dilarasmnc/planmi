@@ -1,0 +1,19 @@
+# Metin dosyaları her bilgisayarda LF ile iner (Windows'ta core.autocrlf=true olsa bile).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# İkili dosyalar: satır sonu dönüşümü ve metin diff'i yok.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
