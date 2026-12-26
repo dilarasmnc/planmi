@@ -1,4 +1,4 @@
-import { parseLegal } from './legalText'
+import { parseLegal } from './legalTextParser'
 import './legal-text.css'
 
 /** KVKK metnini başlık/paragraf/madde olarak çizer. Metin düz metin olarak işlenir (HTML yorumlanmaz). */

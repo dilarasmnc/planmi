@@ -1,6 +1,6 @@
 /**
  * KVKK metinleri için küçük, güvenli biçim (HTML yok): "## " başlık, "- " madde, boş satır paragraf.
- * Ardışık düz satırlar aynı paragrafta satır sonuyla korunur (adres blokları gibi). Vitest: legalText.test.ts.
+ * Ardışık düz satırlar aynı paragrafta satır sonuyla korunur (adres blokları gibi). Vitest: legalTextParser.test.ts.
  */
 export type LegalBlock =
   | { type: 'heading'; text: string }

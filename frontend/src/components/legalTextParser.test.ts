@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLegal } from './legalText'
+import { parseLegal } from './legalTextParser'
 
 describe('parseLegal', () => {
   it('başlık, paragraf ve maddeleri ayırır', () => {
