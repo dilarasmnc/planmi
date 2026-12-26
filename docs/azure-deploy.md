@@ -1,5 +1,11 @@
 # PlanMi'yi Azure'a kurma rehberi (4.4)
 
+> **⏸ ASKIDA (Aralık 2026).** Bu rehber şimdilik uygulanmıyor. Sunum/satış yaklaşınca **Azure ücretsiz denemesi** açılıp
+> **30 gün demo** olarak kullanılacak; abonelik **yükseltilmeyecek** ("Upgrade" / kullandıkça öde seçilmez), hiçbir ücret ödenmeyecek,
+> kayıtta istenen kart dışında ödeme bilgisi girilmeyecek. Deneme bitince kaynaklar silinir. Satış olursa kurulum **müşterinin ücretli
+> aboneliğine** bu rehberle yapılır. `deploy.yml` repo değişkeni `AZURE_DEPLOY_ENABLED=true` girilmedikçe çalışmaz.
+> Uygulamaya başlamadan önce portal adımlarını (deneme koşulları, ücretsiz teklifler) yeniden doğrulayın.
+
 Bu rehber PlanMi'yi Azure'da ilk kez kurmak içindir ve Azure'u hiç kullanmamış biri düşünülerek yazıldı. Adımları sırayla izleyin;
 her adımın sonunda **"Not defterine yazın"** kutusunda o adımdan çıkan değerler var. Bu değerleri bilgisayarınızdaki bir dosyada
 toplayın; çoğunu sonradan ayarlara gireceksiniz.

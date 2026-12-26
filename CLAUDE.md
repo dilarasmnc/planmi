@@ -4,17 +4,58 @@ PlanMi, Devora Yazılım Ltd. Şti. ürünü; diş poliklinikleri için online r
 platformu. Faz 1 yalnızca diş klinikleri içindir; kod `ClinicType` ile başka klinik türlerine
 genişleyebilir ama onlara özel özellik **eklenmez**.
 
+## Devir notu (26.12.2026 — yeni oturum önce burayı okusun)
+Proje, bulut oturumundan Dilara'nın **Windows bilgisayarındaki yerel Claude Code oturumuna (VS Code eklentisi)** devredildi. Yeni oturum
+önceki konuşmayı görmez; bağlam bu dosya, README ve repodur. Kurulum: README → "Lokal kurulum (Windows + VS Code)", demo: README → "Demo sunumu".
+
+**Durum.** Tamamlanan aşamalar: **1, 2, 3, 4.1, 4.2, 4.3** ve **4.4 hazırlığı** (Azure rehberi, `deploy.yml`, canlı ortam denetimleri, gece kuralı).
+Son özellik commit'i `c9dcb97` (zamanlanmış hasta e-postalarında gece kuralı, demo bildirim zamanı 10:05 + 18:05); ardından yalnızca bu devir
+belgeleri (CLAUDE.md, README, `docs/azure-deploy.md`) commit'lendi. `c9dcb97`'de CI: Backend ✅, Repo hygiene ✅, E2E ✅, Deploy atlandı
+(anahtar kapalı), Frontend koşmadı (yol filtresi). Testler: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği. **Açık kodlama görevi yok**;
+Dilara'nın yeni talimatı beklenir.
+
+**Demo / Azure kararı (onaylı, Aralık 2026).**
+- Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
+- Sunum/satış yaklaşınca **Azure ücretsiz denemesi** açılır ve **30 gün demo** olarak kullanılır; abonelik **yükseltilmez**, hiçbir ücret
+  ödenmez, kayıtta istenen kart dışında ödeme bilgisi girilmez. Rehber: `docs/azure-deploy.md` (başında "askıda" notu; uygulamadan önce
+  portal adımları ve deneme koşulları yeniden doğrulanır). `deploy.yml` `AZURE_DEPLOY_ENABLED=true` olmadan çalışmaz; ikisi de repoda kalır.
+- Satış olursa kurulum **müşterinin ücretli aboneliğine** aynı rehberle yapılır (B1, ücretli veritabanı, `NotificationsSchedule` 15 dk).
+- **Ücretsiz canlı demo (Netlify + MonsterASP.NET) araştırıldı, vazgeçildi:** MonsterASP ücretsiz planının kullanım koşulları ticari
+  kullanımı ve "production processing of personal data"yı yasaklıyor (ürün demosu ticari sayılır, ziyaretçiler gerçek e-posta girer);
+  ayrıca ücretsiz planda HTTPS destek talebiyle açılıyor, yerel SMTP yok, uygulama ~20 dk boşta uyuyor (uygulama içi zamanlayıcı
+  güvenilmez), yedek yok, 6 ay kullanılmayan hesap silinebiliyor. Hiçbir kod yazılmadı. Yan bulgu (ileride işe yarar): API Release
+  derlemesi Linux'ta iş istasyonu GC + `DOTNET_GCHeapHardLimit` 96 MB + ReadyToRun + `DOTNET_TieredPGO=0` ile 12 E2E boyunca ~150 MB özel
+  bellekte kaldı (varsayılan sunucu GC ile ~364 MB RSS). Bundan sonra ücretsiz barındırma seçilirken **önce kullanım koşulları**
+  (ticari kullanım, kişisel veri) kontrol edilir.
+
+**Açık kararlar (Dilara verecek; iş bunlar için beklemez):** alan adı ve e-posta göndericisinin o alan adına taşınması; Azure denemesinin
+açılacağı tarih; kilometre taşı hedef tarihleri; ticari harita karo sağlayıcısı; CAPTCHA (canlıdan sonra); refresh token'ın httpOnly cookie'ye
+taşınması (gerçek kliniklerde); B1 + ücretli veritabanı (satışta); hukukçu teyitleri ve diş hekimi gözden geçirmesi. Ayrıntılı liste:
+aşağıdaki "Yapılacaklar".
+
 ## Çalışma kuralları
-- Küçük adımlarla ilerle; her adım sonunda ne yapıldığını ve nasıl test edileceğini yaz.
-- Her anlamlı adımda anlamlı commit (Conventional Commits: `feat:`, `fix:`, `chore:`, `test:`, `docs:`).
-- Emin olunmayan kararda varsayım yapma, Dilara'ya sor.
+- **Önce doğrula, sonra plan sun, onaydan sonra kodla:** kod yazmadan önce yapılacakları (dosyalar, kararlar, testler) plan olarak sun ve
+  Dilara'nın onayını bekle. Emin olunmayan kararda varsayım yapma, Dilara'ya sor. Kapsam dışında kendiliğinden yapılan bir değişiklik olursa
+  raporda açıkça belirtilir.
+- Küçük adımlarla ilerle; her adım sonunda **Türkçe** rapor: ne yapıldı ve nasıl test edilir.
+- Her anlamlı adımda anlamlı commit (Conventional Commits, Türkçe açıklama: `feat:`, `fix:`, `chore:`, `test:`, `docs:`).
+- **Geri alınamayan işlemlerde önce onay:** dosya/veri silme, veritabanı sıfırlama (`docker compose down -v`), `git push --force`, geçmişi
+  yeniden yazma, dal silme, dış bir servise veri gönderme/yayınlama, ücret doğurabilecek her işlem (abonelik yükseltme, ücretli plan).
+- **Gizli değerler** (şifre, anahtar, bağlantı dizesi, token) asla repoya, koda, loga, commit mesajına, ekrana/rapora yazılmaz ve sohbette
+  **sorulmaz**; anahtarları Dilara kendisi girer (`.env`, Azure portalı, GitHub Secrets). `.env` asla commit edilmez; yalnızca `.env.example`
+  (değişken adları, gizli olmayan örnekler). Loglarda e-posta adresi ve gizli değer yok (`SafeLog`).
+- **Repo public:** kişisel e-posta adresleri (demo gönderici Gmail adresi dahil; yalnızca `Email__FromAddress` ortam değişkeninde) repoda,
+  belgelerde ve testlerde geçmez. Commit e-postası GitHub noreply: `git config user.email "217093397+dilarasmnc@users.noreply.github.com"`.
+- Repoda build çıktısı (bin/obj, dist) olmaz (`scripts/check-no-build-output.sh`).
+- **Taşınabilirlik:** bir barındırma sağlayıcısına özel kod eklenip diğeri kaldırılmaz; yeni ortam yalnızca yapılandırmayla eklenir.
 - Kritik iş kurallarına test yaz: slot hesaplama, çakışma, yetkilendirme/tenant izolasyonu, bildirim tekrarı.
 - Repo: `github.com/dilarasmnc/planmi`. `.env` asla commit edilmez.
 - **Push öncesi tam doğrulama (onaylı):** her push'tan önce yerelde backend testleri (`dotnet test`, birim + entegrasyon),
   frontend kontrolleri (`tsc -b`, `npm run lint`, `npm test`, `npm run i18n:check`, `npm run build`) ve **tüm** E2E betikleri
   (`cd e2e && npm test`) çalıştırılır; yalnızca hepsi geçerse push edilir. Bir seçici/metin değişince tüm betiklerde aranır.
-- **Raporda CI durumu commit bazında** yazılır (her commit için iş akışları ayrı ayrı); arada başarısız olan bir commit
-  olduysa açıkça belirtilir.
+- **Raporda CI durumu commit bazında** tablo olarak yazılır (her commit için iş akışları ayrı ayrı: Backend, Frontend, Repo hygiene,
+  E2E, Deploy); arada başarısız olan bir commit olduysa açıkça belirtilir; yol filtresi nedeniyle koşmayan iş akışı "koşmadı" diye yazılır.
+- Testler başarısızsa çıktısıyla söylenir; atlanan adım varsa atlandığı yazılır.
 - GitHub Actions sürümleri Node 24 çalışma zamanlı güncel ana sürümlerdedir (checkout v7, setup-dotnet v6, setup-node v7,
   upload-artifact v7, download-artifact v8); yükseltmede sürüm notlarındaki kırıcı değişiklikler kontrol edilir.
 
@@ -597,7 +638,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         limitli; oturumlu personel uçlarında ayrı limit yok (bilinçli). Bilinen sınır: beklenmeyen hatalarda istisna ayrıntısı sunucu loguna
         yazılır (hata ayıklama için; kullanıcıya gitmez).
         **Vitrin README:** tanıtım, özellikler, `docs/screenshots/` (demo kliniğinden), Mermaid mimari şema, uygunluk özeti, demo komutları.
-- [ ] 4. aşama: bildirimler, anket, KVKK işleri, Azure deploy
+- [ ] 4. aşama: bildirimler, anket, KVKK işleri, Azure deploy (4.1–4.3 tamam; 4.4 hazırlık tamam, uygulama askıda)
   - [x] 4.1 bildirimler. **Kuyruk (outbox):** her hasta e-postası `Notifications` satırıdır (`Domain/Entities/Notification`; Kind, DedupKey
         benzersiz, Recipient, Language, DueAtUtc, Status, Attempts, NextAttemptAtUtc, LockedUntilUtc, LastError). Randevu değişikliğiyle **aynı
         işlemde** yazılır (`Application/Notifications/NotificationOutbox`), commit sonrası hemen gönderilir (`FlushAsync`); gönderim hatası
@@ -698,13 +739,16 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `ProductionSettings`, `DemoSeedPolicy`, `NotificationsSchedule`. Testler: `ProductionSettingsTests` (birim), `ProductionStartupTests` (entegrasyon), gece kuralı (`SurveyScheduleTests`,
         `NotificationTests`: 24 sa hatırlatması geceye düşüp 10:00'a ertelenir, 2 sa, anket, anlık e-posta etkilenmez); E2E `onboarding.e2e.js` şifre değiştirme.
         Toplam: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği.
-        **Sırada (Dilara):** rehberi uygulamak; Claude kontrol eder.
+        **Askıda (Aralık 2026):** Azure kurulumu iptal edildi; sunum öncesi 30 günlük ücretsiz denemeyle uygulanacak (Devir notu).
 
 ## Yapılacaklar (canlıya geçiş öncesi)
+- [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
+      Claude kontrol eder. Bitince kaynakları sil.
+- [ ] **Gerçek Brevo gönderim testi** (Dilara; yerelde `.env` ile veya Azure denemesinde; README → "E-posta (Brevo)").
 - [ ] **CANLIYA GEÇİŞ ÖNCESİ ZORUNLU — gerçek hasta verisi girilmeden önce:** aşağıdaki tüm hukukçu teyitleri alınacak (demo için gerekmez).
 - [ ] **Alan adı alınacak ve e-posta göndericisi o alan adına taşınacak** (SPF, DKIM, DMARC; README → "Alan adı alınınca"). Demo göndericisi
       Gmail adresidir; gerçek kliniklerde kullanılmaz.
-- [ ] Gerçek kliniklere geçişte App Service **B1**'e yükselt; veritabanını ücretli plana al ve `NotificationsSchedule`'ı `0 */15 * * * *` yap
+- [ ] Satış olursa (müşterinin ücretli aboneliğinde) App Service **B1**; veritabanını ücretli plana al ve `NotificationsSchedule`'ı `0 */15 * * * *` yap
       (yedek süresi değişirse KVKK metni + `DataRetention.BackupRetentionDays`; LTR kapalı).
 - [ ] **Gerçek kliniklere geçişte:** refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
@@ -718,7 +762,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): silinen/anonimleştirilen verinin **yedeklerde 7 gün kalması** ve KVKK metnindeki
       "yedeklerden en geç 7 gün içinde kalkar" ifadesi; saklama süresi dolan hastanın 30 gün ön bildirimle otomatik anonimleştirilmesi.
-- [ ] **Gerçek AI testi (Dilara, 4. aşamada Azure deploy'u sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
+- [ ] **Gerçek AI testi (Dilara; yerelde `.env` ile veya Azure denemesi sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
       asistanı (3.7); adımlar README → "Gerçek Groq/Gemini testi". O zamana kadar geliştirme/CI sahte sağlayıcıyla.
 - [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
 - [x] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** anonimleştirmede silinir (4.3, envanter 7).

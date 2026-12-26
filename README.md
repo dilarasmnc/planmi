@@ -114,23 +114,37 @@ Anonimleştirme (silme talebi onayı veya saklama süresinin dolması; ikisi ayn
 | 12 | Randevu satırı ve anket puanı | **Kalır** (rapor sayıları değişmez; testli) | — |
 | 13 | Veritabanı yedekleri (Azure SQL) | En geç **7 gün** içinde kendiliğinden kalkar | Azure yönetir (PITR 7 gün, uzun süreli yedek kapalı) |
 
-## Demoyu çalıştırma
+## Demo sunumu
 
-```bash
-cp .env.example .env
+Canlı demo **şimdilik yoktur**; demo yerel bilgisayarda gösterilir (kurulum: [Lokal kurulum (Windows)](#lokal-kurulum-windows--vs-code)).
+Kurulumdan sonra her sunumdan önce:
+
+```powershell
 docker compose up -d sqlserver mailpit
-dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini kurar (yalnızca Development)
-dotnet run --project backend/src/PlanMi.Api                # API: http://localhost:5080
-cd frontend && npm ci && npm run dev                       # web: http://localhost:5173
+dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini sıfırdan kurar (~430 randevu, bugüne göre)
+dotnet run --project backend/src/PlanMi.Api                # API: http://localhost:5080 (pencere açık kalır)
+```
+```powershell
+cd frontend; npm run dev                                   # ikinci pencerede; web: http://localhost:5173
 ```
 
-- **Tanıtım sayfası:** http://localhost:5173/klinik/demo · **Panel:** http://localhost:5173/login · **E-postalar (kodlar):** Mailpit http://localhost:8025
-- **Hesaplar** (şifre hepsinde `Demo-Sifre-2026`): yönetici `yonetici@demo.planmi.local`, hekim `hekim@demo.planmi.local`,
-  sekreter `sekreter@demo.planmi.local`.
-- **İçerik:** "Papatya Diş Kliniği" — 3 hekim, 2 ünite, çalışma saatleri ve molalar, bir hekim izni, acil blokları, geçmiş ve gelecek
-  üçer haftalık ~430 randevu (farklı durumlarda), çok seanslı kanal tedavisi serisi, TR/EN yayında tanıtım sayfası ve SSS.
-- Komut **yalnızca Development ortamında** çalışır; başka ortamda hiçbir şeye dokunmadan hata verir. Tekrar çalıştırınca yalnızca
-  demo kliniği silinip yeniden kurulur (diğer klinikler etkilenmez). AI Development'ta sahte sağlayıcıdır.
+| Ne | Adres |
+|---|---|
+| Kliniğin tanıtım sayfası (hasta gözü) | http://localhost:5173/klinik/demo (EN: `?lang=en`) |
+| Online randevu | http://localhost:5173/klinik/demo/randevu |
+| Personel paneli | http://localhost:5173/login |
+| Gönderilen e-postalar (doğrulama kodu, onay, hatırlatma) | Mailpit http://localhost:8025 |
+
+- **Demo hesapları** (şifre hepsinde `Demo-Sifre-2026`, yalnızca yerel geliştirme şifresi): yönetici `yonetici@demo.planmi.local`,
+  hekim `hekim@demo.planmi.local`, sekreter `sekreter@demo.planmi.local`. Süper admin (yerel): `admin@planmi.local` / `ChangeMe!12345`.
+- **İçerik:** "Papatya Diş Kliniği" (kurgusal): 3 hekim, 2 ünite, çalışma saatleri ve molalar, bir hekim izni, acil blokları, geçmiş ve gelecek
+  üçer haftalık ~430 randevu (farklı durumlarda), çok seanslı kanal tedavisi serisi, TR/EN yayında tanıtım sayfası, SSS, anket sonuçları.
+- **Önerilen gösterim sırası:** tanıtım sayfası → "Randevu Al" (şikâyet + "Uygun randevu türünü öner"; AI yerelde sahte sağlayıcıdır) →
+  e-posta kodu Mailpit'ten → sonuç ve "Randevumu yönet" → yönetici panelinde takvim, sürükle-bırak, özet, raporlar (anket kartı), Veri talepleri
+  → süper admin "Paneli görüntüle" (salt okunur) ve Denetim kayıtları.
+- Komut **yalnızca Development ortamında** şifresiz çalışır; tekrar çalıştırınca yalnızca demo kliniği silinip yeniden kurulur (diğer klinikler
+  etkilenmez). Tarihler komutun çalıştığı güne göre üretildiği için sunumdan hemen önce çalıştırın.
+- Sunum/satış yaklaşınca 30 günlük Azure ücretsiz denemesiyle geçici canlı demo planlanıyor: [docs/azure-deploy.md](docs/azure-deploy.md) (askıda).
 
 Teknik kurulum ayrıntıları aşağıdadır.
 
@@ -180,40 +194,92 @@ docker-compose.yml           lokal ortam: API + SQL Server + frontend + Mailpit
 
 ## Lokal kurulum (Windows + VS Code)
 
+Sıfırdan bir Windows 10/11 bilgisayarda. Komutlar **PowerShell** içindir (VS Code → Terminal → New Terminal; varsayılan PowerShell).
+
 ### Gereksinimler
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Node.js 22 LTS](https://nodejs.org/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (SQL Server ve Mailpit için)
-- VS Code eklentileri: C# Dev Kit, ESLint/Oxc (isteğe bağlı)
 
-### 1) Ortam değişkenleri
-```powershell
-copy .env.example .env
-```
-`.env` içinde en azından `Jwt__SigningKey` değerini değiştirin. Rastgele bir anahtarı şöyle üretebilirsiniz:
-```powershell
-[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Max 256 }))
-```
+| Program | Sürüm | Not |
+|---|---|---|
+| [Git for Windows](https://git-scm.com/download/win) | güncel | Kurulumdaki varsayılanlar uygundur ("Git Bash" da kurulur) |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | 10.0.x | Runtime değil **SDK** |
+| [Node.js](https://nodejs.org/) | **22 LTS** | CI ile aynı ana sürüm (npm birlikte gelir) |
+| WSL 2 | — | Yönetici PowerShell'de `wsl --install`, ardından yeniden başlatın |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | güncel | Ayarlar → General → "Use the WSL 2 based engine" işaretli. SQL Server, Mailpit ve entegrasyon testleri için |
+| [VS Code](https://code.visualstudio.com/) | güncel | Eklentiler: C# Dev Kit; isteğe bağlı ESLint/Oxc. Claude Code eklentisi |
 
-### 2a) Her şeyi Docker ile çalıştırmak
+Kurulumu doğrulayın (yeni bir PowerShell penceresinde):
 ```powershell
-docker compose up --build
+git --version; dotnet --list-sdks; node -v; npm -v; docker version
 ```
-- Web: http://localhost:5173
-- API: http://localhost:5080 (sağlık kontrolü için `/health`)
-- Mailpit (gönderilen e-postalar): http://localhost:8025
+`dotnet --list-sdks` çıktısında `10.0.` ile başlayan bir satır, `node -v` çıktısında `v22.` olmalı; `docker version` "Server" bölümünü de
+göstermelidir (Docker Desktop açık değilse göstermez).
 
-### 2b) Geliştirme modu (hot reload)
+> **`npm` "running scripts is disabled on this system" hatası verirse** (PowerShell yürütme ilkesi), bir kez:
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+> ```
+
+### 1) Klonlama ve commit kimliği
+```powershell
+New-Item -ItemType Directory -Force $HOME\source | Out-Null
+cd $HOME\source
+git clone https://github.com/dilarasmnc/planmi.git
+cd planmi
+git config user.name "Dilara"
+git config user.email "217093397+dilarasmnc@users.noreply.github.com"
+```
+Repo **public**'tir: commit e-postası her zaman GitHub **noreply** adresidir, kişisel e-posta adresi commit'e veya dosyalara yazılmaz.
+
+### 2) Ortam değişkenleri (`.env`)
+```powershell
+Copy-Item .env.example .env
+```
+- `.env` repo kökündedir ve `.gitignore` içindedir; **asla commit edilmez**. Gizli değerler (AI anahtarları, SMTP şifresi) yalnızca buraya yazılır.
+- Yerel geliştirme için örnek değerler olduğu gibi çalışır (Development ortamı, Mailpit, sahte AI). `Jwt__SigningKey`'i değiştirmek isterseniz
+  rastgele anahtar (PowerShell 7):
+  ```powershell
+  [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+  ```
+- API `.env`'i **çalıştığı klasörden yukarı doğru** arayıp okur (`DotEnv`); komutları repo kökünden çalıştırın. Pencerede `$env:Ad = "değer"`
+  ile verilen değişken `.env`'deki değerin önüne geçer.
+
+### 3) SQL Server ve Mailpit (Docker)
+Docker Desktop açıkken:
 ```powershell
 docker compose up -d sqlserver mailpit
-dotnet run --project backend/src/PlanMi.Api
+docker compose ps
 ```
+`sqlserver` satırında `healthy` görünene kadar bekleyin (ilk seferde imaj indirilir, birkaç dakika sürebilir). 1433 portu doluysa (bilgisayarda
+kurulu bir SQL Server varsa) onu durdurun. Veritabanı `sqldata` biriminde kalır; sıfırlamak için `docker compose down -v`
+(**tüm yerel veriyi siler**).
+
+### 4) Veritabanı (migration)
+Ayrı bir adım gerekmez: API her açılışta bekleyen migration'ları uygular, veritabanında süper admin yoksa ilk süper admini oluşturur
+(Development'ta `Seed__SuperAdmin*` boşsa `admin@planmi.local` / `ChangeMe!12345`; diğer ortamlarda e-posta ve güçlü şifre zorunludur).
+Yeni migration oluşturmak için: [Migration oluşturma](#migration-oluşturma).
+
+### 5) Demo verisi
+```powershell
+dotnet run --project backend/src/PlanMi.Api -- seed-demo
+```
+İlk çalıştırma derleme + migration nedeniyle biraz sürer. Ayrıntılar: [Demo sunumu](#demo-sunumu).
+
+### 6) API ve web
+```powershell
+dotnet run --project backend/src/PlanMi.Api          # http://localhost:5080 (sağlık: /health); pencere açık kalır
+```
+İkinci bir terminalde:
 ```powershell
 cd frontend
-npm install
-npm run dev
+npm ci
+npm run dev                                          # http://localhost:5173
 ```
-API ilk açılışta migration'ları uygular. Veritabanında hiç süper admin yoksa ilk süper admini oluşturur. **Yalnızca Development ortamında**, `Seed__SuperAdmin*` boş bırakılmışsa geliştirme hesabı `admin@planmi.local` / `ChangeMe!12345` kullanılır. Diğer ortamlarda e-posta ve güçlü bir şifre ortam değişkeni olarak verilmek zorundadır.
+Mailpit (gönderilen e-postalar): http://localhost:8025. Durdurmak için pencerelerde `Ctrl+C`; Docker konteynerleri: `docker compose stop`.
+
+**Alternatif — her şeyi Docker ile:** `docker compose up --build` (web 5173, API 5080, Mailpit 8025; hot reload yok).
+
+### 7) Testler ve E2E
+Ayrıntılar: [Testler](#testler) ve [Uçtan uca (E2E) testler](#uçtan-uca-e2e-testler--e2e). Push öncesi hepsi geçmelidir (CLAUDE.md).
 
 ### Gerçek Groq/Gemini testi
 
@@ -232,10 +298,10 @@ Gerçek servisi denemek için:
    ```
    Yalnızca Gemini denemek için `Ai__Provider=Gemini` ve `Ai__Gemini__ApiKey`. Modeller `Ai__Groq__Model` / `Ai__Gemini__Model` ile değişir.
 3. **API'yi başlatın.**
-   - Docker ile: `docker compose up --build` (`.env` otomatik okunur).
-   - `dotnet run` ile `.env` okunmaz; değişkenleri aynı PowerShell penceresinde verin:
+   - Repo kökünden `dotnet run --project backend/src/PlanMi.Api` (`.env` otomatik okunur) veya `docker compose up --build`.
+   - Anahtarı `.env`'e yazmak istemezseniz yalnızca o PowerShell penceresinde verebilirsiniz (pencereyi kapatınca silinir):
      ```powershell
-     $env:Ai__Provider = "Groq"; $env:Ai__Groq__ApiKey = "gsk_..."
+     $env:Ai__Provider = "Groq"; $env:Ai__Groq__ApiKey = "<anahtar>"
      dotnet run --project backend/src/PlanMi.Api
      ```
    Anahtar eksikse API açılmaz ve hangi değişkenin eksik olduğunu yazar (ör. `Ai__Groq__ApiKey`). `Fake` yalnızca Development'ta açılır.
@@ -260,7 +326,7 @@ Gerçek servisi denemek için:
 > Canlıya geçmeden önce: sağlayıcıların veri saklama koşulları ve sağlık verisinin yurt dışına aktarımı için hukukçu teyidi (CLAUDE.md → Yapılacaklar).
 
 ### Deneme senaryosu
-Hazır verilerle denemek için yukarıdaki [Demoyu çalıştırma](#demoyu-çalıştırma) adımları yeterlidir. Sıfırdan bir klinik kurmak için:
+Hazır verilerle denemek için yukarıdaki [Demo sunumu](#demo-sunumu) adımları yeterlidir. Sıfırdan bir klinik kurmak için:
 1. `admin@planmi.local` ile giriş yapın, ardından **Klinikler → Yeni klinik** ile bir klinik oluşturun.
 2. Mailpit'te (http://localhost:8025) yöneticiye giden davet e-postasını açın, bağlantıdan şifre belirleyin.
 3. Klinik yöneticisi olarak giriş yapın ve **Personel** sayfasından hekim ya da sekreter ekleyin.
@@ -318,11 +384,17 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 
 ## Testler
 
+Repo kökünden (PowerShell):
 ```powershell
-dotnet test backend/PlanMi.slnx      # Docker çalışıyor olmalı (entegrasyon testleri SQL Server container açar)
-cd frontend; npm run i18n:check; npm run lint; npm test; npm run build
-cd e2e; npm test                     # uçtan uca testler (aşağıya bakın)
+dotnet test backend/PlanMi.slnx      # birim + entegrasyon; Docker Desktop açık olmalı (entegrasyon testleri SQL Server konteyneri açar)
 ```
+```powershell
+cd frontend; npx tsc -b; npm run lint; npm test; npm run i18n:check; npm run build; cd ..
+```
+```powershell
+cd e2e; npm test; cd ..              # uçtan uca testler; API ve web açık olmalı (aşağıya bakın)
+```
+Repo temizliği (build çıktısı/.env repoda olmamalı; CI'da da çalışır), **Git Bash** penceresinde: `bash scripts/check-no-build-output.sh`.
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
 - **Entegrasyon testleri (canlı ortam açılışı, 4.4):** `ProductionStartupTests` — Production'da süper admin veritabanında varken `Seed__SuperAdmin*` olmadan API açılır ve süper admin girer; süper admin yokken Seed değişkenleri olmadan açılmaz.
@@ -429,8 +501,8 @@ Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açı
 $env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__OtpPerHour = "1000"; $env:RateLimits__BookingPerHour = "1000"; $env:RateLimits__AiPerHour = "1000"; $env:RateLimits__AiContentPerHour = "1000"
 dotnet run --project backend/src/PlanMi.Api        # Development'ta AI sahte sağlayıcıdır
 cd frontend; npm run dev                     # ayrı terminalde
-cd e2e; npm ci; npx playwright install chromium
-npm test                                     # hepsi
+cd e2e; npm ci; npx playwright install chromium   # üçüncü terminalde, repo kökünden; kurulum yalnızca ilk sefer
+npm test                                     # hepsi (12 betik)
 node run.js onboarding                       # yalnızca biri
 ```
 
@@ -445,6 +517,9 @@ node run.js onboarding                       # yalnızca biri
 ---
 
 ## Azure'a deploy
+
+> **Askıda:** sunum öncesi 30 günlük Azure ücretsiz denemesiyle (abonelik yükseltilmeden) kullanılacak; satış olursa müşterinin
+> ücretli aboneliğine kurulur. Ayrıntı: rehberin başındaki not ve CLAUDE.md → Devir notu.
 
 **Adım adım, ekran ekran rehber: [docs/azure-deploy.md](docs/azure-deploy.md)** (hesap → bütçe uyarısı → kaynak grubu → SQL → Storage →
 App Service → Functions → Static Web Apps → Brevo → ortam değişkenleri → OIDC → ilk deploy → doğrulama). Tüm ortam değişkenlerinin
