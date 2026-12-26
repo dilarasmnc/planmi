@@ -219,6 +219,9 @@ göstermelidir (Docker Desktop açık değilse göstermez).
 > Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 > ```
 
+> **Akıllı Uygulama Denetimi** (Smart App Control) açıksa derlenen dosyalar ve Node.js kurulumu engellenir; belirtisi `0x800711C7` /
+> `1603` hatası. Ayar: Windows Güvenliği → Uygulama ve tarayıcı denetimi → Akıllı Uygulama Denetimi ayarları.
+
 ### 1) Klonlama ve commit kimliği
 ```powershell
 New-Item -ItemType Directory -Force $HOME\source | Out-Null
@@ -228,6 +231,8 @@ cd planmi
 git config user.name "Dilara"
 git config user.email "217093397+dilarasmnc@users.noreply.github.com"
 ```
+Satır sonları `.gitattributes` ile her bilgisayarda **LF**'dir; Git'in `core.autocrlf` ayarını değiştirmeniz gerekmez.
+
 Repo **public**'tir: commit e-postası her zaman GitHub **noreply** adresidir, kişisel e-posta adresi commit'e veya dosyalara yazılmaz.
 
 ### 2) Ortam değişkenleri (`.env`)
@@ -394,7 +399,7 @@ cd frontend; npx tsc -b; npm run lint; npm test; npm run i18n:check; npm run bui
 ```powershell
 cd e2e; npm test; cd ..              # uçtan uca testler; API ve web açık olmalı (aşağıya bakın)
 ```
-Repo temizliği (build çıktısı/.env repoda olmamalı; CI'da da çalışır), **Git Bash** penceresinde: `bash scripts/check-no-build-output.sh`.
+Repo temizliği (build çıktısı/.env repoda olmamalı, yalnızca harf büyüklüğüyle ayrılan dosya adı olmamalı; CI'da da çalışır), **Git Bash** penceresinde: `bash scripts/check-no-build-output.sh`.
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
 - **Entegrasyon testleri (canlı ortam açılışı, 4.4):** `ProductionStartupTests` — Production'da süper admin veritabanında varken `Seed__SuperAdmin*` olmadan API açılır ve süper admin girer; süper admin yokken Seed değişkenleri olmadan açılmaz.
