@@ -28,7 +28,7 @@ yönetir. Tüm ekranlar Türkçe ve İngilizcedir; sağlık tanıtım mevzuatı 
 
 ## Ekran görüntüleri
 
-Demo kliniğinden (`seed-demo`, aşağıya bakın). Tüm kişi ve klinik bilgileri kurgusaldır.
+Demo kliniğinden (`seed-demo`, aşağıya bakın). Tüm kişi ve klinik bilgileri kurgusaldır. Yeniden üretmek için: [Ekran görüntülerini yenileme](#ekran-görüntülerini-yenileme).
 
 | Tanıtım sayfası (masaüstü) | Takvim (klinik paneli) |
 |---|---|
@@ -532,6 +532,23 @@ node run.js onboarding                       # yalnızca biri
 - **CI:** `.github/workflows/e2e.yml` main'e her push/merge'de ve elle (Actions → *E2E (Playwright)* → *Run workflow*)
   çalışır; SQL Server ve Mailpit servis konteynerleri, Release API ve derlenmiş web arayüzü (`vite preview`) kullanılır.
   Ekran görüntüleri `e2e-screenshots`, hata durumunda API/web logları `e2e-logs` artifact'ı olarak indirilebilir.
+
+#### Ekran görüntülerini yenileme
+
+Arayüz değişince bu README'deki görüntüler (`docs/screenshots/`) tek betikle, aynı adlarla yeniden üretilir:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\stop-demo.ps1            # demo açıksa kapatın
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -Reset    # demo kliniğini sıfırlar: elle girilmiş kayıtlar silinir
+cd e2e; npm ci; npx playwright install chromium; cd ..                    # yalnızca ilk sefer
+node e2e/screenshots.js
+```
+
+- `-Reset` adımını atlamayın: demoda denediğiniz gerçek ad veya telefonlar görüntüye girmesin (repo herkese açık). Betik yalnızca demo
+  kliniğiyle çalışır ve sayfada demo dışı e-posta adresi görürse durur; adları denetleyemez, commit'ten önce görüntülere bakın.
+- Randevu oluşturmaz, e-posta göndermez. İçerik asistanı görüntüsü için bir AI taslağı üretip vazgeçer; `Ai__Provider=Fake` ile çalıştırın.
+- Tarihler çalıştırılan güne göre değişir. Demo şifresini `Demo__Password` ile değiştirdiyseniz `$env:DEMO_PASSWORD` ile verin; başka klasöre
+  yazmak için `$env:SCREENSHOTS_DIR`.
 
 ---
 
