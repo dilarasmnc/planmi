@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { ClinicSettings, Dentist, LocalizedText, TreatmentType, Unit, WeeklySchedule } from '../../api/types'
+import { useAuth } from '../../auth/AuthContext'
 
 /** İki dilli metni arayüz diline göre seçer (boşsa diğer dile düşer). */
 export function useLocalized() {
@@ -34,6 +35,18 @@ export function useClinicData() {
     isLoading: settings.isLoading || dentists.isLoading || units.isLoading || treatments.isLoading,
     error,
   }
+}
+
+/**
+ * Hekim hesabının bağlı olduğu hekim profili. Bağlı değilse (`unlinked`) randevu, özet ve rapor uçları bilerek 403 döner:
+ * sayfalar bu uçları çağırmaz, yerine `DentistNotLinked` gösterir.
+ */
+export function useOwnDentist() {
+  const { user, viewSession } = useAuth()
+  const isDentist = !viewSession && user?.role === 'Dentist'
+  const dentists = useQuery({ queryKey: ['dentists'], queryFn: () => api<Dentist[]>('/api/v1/clinic/dentists'), enabled: isDentist })
+  const ownDentistId = isDentist ? dentists.data?.find((d) => d.userId === user?.id)?.id ?? null : null
+  return { isDentist, ownDentistId, unlinked: isDentist && !!dentists.data && !ownDentistId, error: isDentist ? dentists.error : null }
 }
 
 export const isOutsideHoursError = (e: unknown) => e instanceof ApiError && e.errorCode === 'appointment.outsideWorkingHours'

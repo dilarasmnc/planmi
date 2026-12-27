@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, qs } from '../../api/client'
 import type { AppointmentSource, ClinicSettings, Dentist, LocalizedText } from '../../api/types'
-import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { useClinicAccess } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
+import { DentistNotLinked } from '../../components/DentistNotLinked'
 import { ErrorAlert } from '../../components/ui'
-import { useLocalized } from '../calendar/data'
+import { useLocalized, useOwnDentist } from '../calendar/data'
 import { addDays, formatDate, formatWeek, mondayOf, todayIn, weekdayName } from '../calendar/time'
 import { formatNumber, formatPercent } from '../../i18n/format'
 import './reports.css'
@@ -47,7 +48,6 @@ function presetRange(p: Preset, today: string): [string, string] {
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation()
-  const { user, viewSession } = useAuth()
   const { isClinicAdmin } = useClinicAccess()
   const settings = useQuery({ queryKey: ['clinic-settings'], queryFn: () => api<ClinicSettings>('/api/v1/clinic/settings') }).data
   const isAdminView = isClinicAdmin
@@ -57,17 +57,18 @@ export function ReportsPage() {
   const [preset, setPreset] = useState<Preset>('month')
   const [[from, to], setRange] = useState(() => presetRange('month', today))
   const [dentistId, setDentistId] = useState('')
-  const isDentist = !viewSession && user?.role === 'Dentist'
+  const { isDentist, ownDentistId, unlinked, error: ownError } = useOwnDentist()
   const allowed = isClinicAdmin || isDentist
   const valid = from !== '' && to !== '' && from <= to
 
   const report = useQuery({
     queryKey: ['report', from, to, dentistId],
     queryFn: () => api<Report>(`/api/v1/clinic/reports${qs({ from, to, dentistId: dentistId || undefined })}`),
-    enabled: allowed && valid,
+    enabled: allowed && valid && (!isDentist || !!ownDentistId),
   })
 
   if (!allowed) return <div className="alert alert-warning">{t('reports.noAccess')}</div>
+  if (unlinked) return <DentistNotLinked title={t('reports.titleOwn')} />
 
   const pick = (p: Preset) => {
     setPreset(p)
@@ -111,7 +112,7 @@ export function ReportsPage() {
       </div>
 
       {!valid && <div className="alert alert-warning">{t('reports.invalidRange')}</div>}
-      <ErrorAlert error={report.error} />
+      <ErrorAlert error={report.error ?? ownError} />
       {report.isLoading && <p className="muted">{t('common.loading')}</p>}
 
       {d && (

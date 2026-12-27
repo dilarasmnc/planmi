@@ -11,11 +11,29 @@ function watchAll(page) {
   page.on('pageerror', (e) => seen.push(`istisna: ${e.message}`))
   page.on('console', (m) => m.type() === 'error' && seen.push(`konsol: ${m.text()}`))
   page.on('response', (r) => r.status() >= 400 && seen.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`))
+  const track = { open: 0, last: Date.now() }
+  const step = (n) => () => { track.open += n; track.last = Date.now() }
+  page.on('request', step(1))
+  page.on('requestfinished', step(-1))
+  page.on('requestfailed', step(-1))
+  traffic.set(page, track)
   return seen
 }
+const traffic = new WeakMap()
 
+/**
+ * Sayfa çizildi ve 200 ms'dir açık istek yok. `networkidle` yetmez: ilk yüklemede bir kez gerçekleşir, menüden sayfa
+ * değiştirince hemen döner; yeni sayfanın istekleri beklenmeden geçilir.
+ */
 async function settled(page) {
-  await page.waitForLoadState('networkidle')
+  const track = traffic.get(page)
+  track.last = Date.now()
+  await page.waitForSelector('main.content h1')
+  const until = Date.now() + 15_000
+  while (track.open > 0 || Date.now() - track.last < 200) {
+    if (Date.now() > until) throw new Error(`Sayfa durulmadı: ${page.url()} (açık istek: ${track.open})`)
+    await page.waitForTimeout(50)
+  }
   await page.waitForSelector('main.content h1')
 }
 
@@ -37,17 +55,17 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   const s = await call(c.admin, 'GET', '/api/v1/clinic/settings')
   await call(c.admin, 'PUT', '/api/v1/clinic/settings', { ...s, phone: '0216 555 00 11', address: 'Moda Cd. No: 12' })
   const staff = {}
-  for (const [role, name] of [['Dentist', 'Elif Kaya'], ['Receptionist', 'Sena Sekreter']]) {
-    const email = `${role.toLowerCase()}-${c.slug}@klinik.test`
+  for (const [role, name] of [['Dentist', 'Elif Kaya'], ['Dentist', 'Baran Yeni'], ['Receptionist', 'Sena Sekreter']]) {
+    const email = `${name.split(' ')[0].toLowerCase()}-${c.slug}@klinik.test`
     await call(c.admin, 'POST', '/api/v1/clinic/staff', { fullName: name, email, role })
     const token = decodeURIComponent(new URL(await resetLinkFor(email)).searchParams.get('token'))
     await call(null, 'POST', '/api/v1/auth/reset-password', { token, newPassword: c.password })
-    staff[role] = email
+    staff[name] = email
   }
-  const dentistUser = (await call(c.admin, 'GET', '/api/v1/clinic/staff')).find((u) => u.email === staff.Dentist)
-  check(!!dentistUser, 'hekim hesabı hazır (bağlı olmayan hekim hesabına API bilerek 403 verir)')
+  const users = await call(c.admin, 'GET', '/api/v1/clinic/staff')
+  const userId = (name) => users.find((u) => u.email === staff[name]).id
   const d = await call(c.admin, 'POST', '/api/v1/clinic/dentists', {
-    fullName: 'Elif Kaya', title: 'Dt.', userId: dentistUser.id, isBookableOnline: true, isVisibleOnPage: true, displayOrder: 0, isActive: true,
+    fullName: 'Elif Kaya', title: 'Dt.', userId: userId('Elif Kaya'), isBookableOnline: true, isVisibleOnPage: true, displayOrder: 0, isActive: true,
   })
   await call(c.admin, 'PUT', `/api/v1/clinic/dentists/${d.id}/schedule`, standardWeek())
   await call(c.admin, 'POST', '/api/v1/clinic/units', { name: 'Ünite 2', isActive: true, displayOrder: 1 })
@@ -91,10 +109,41 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   await sa.context.close()
 
   // 3) Klinik rolleri
-  for (const [who, email] of [['yönetici', c.email], ['hekim', staff.Dentist], ['sekreter', staff.Receptionist]]) {
+  for (const [who, email] of [['yönetici', c.email], ['hekim', staff['Elif Kaya']], ['sekreter', staff['Sena Sekreter']]]) {
     const x = await open(email, c.password)
     await visitMenu(x.page, x.seen, who)
     await x.context.close()
   }
+
+  // 4) Hesabı hekim profiline bağlı olmayan hekim: randevu/özet/rapor uçları 403 verir; sayfalar bunları çağırmaz, açıklama gösterir
+  const NOT_LINKED = {
+    tr: 'Hesabınız henüz bir hekim profiline bağlı değil. Klinik yöneticinizden Hekimler sayfasında hesabınızı bağlamasını isteyin.',
+    en: 'Your account is not linked to a dentist profile yet. Ask your clinic administrator to link your account on the Dentists page.',
+  }
+  const notice = '[data-testid=dentist-not-linked]'
+  const u = await open(staff['Baran Yeni'], c.password)
+  const unlinkedLinks = await visitMenu(u.page, u.seen, 'bağlı olmayan hekim')
+  const personal = ['/panel', '/panel/calendar', '/panel/schedule', '/panel/reports']
+  check(personal.every((x) => unlinkedLinks.includes(x)), 'bağlı olmayan hekim: kişisel sayfalar menüde')
+  for (const lang of ['tr', 'en']) {
+    await u.page.selectOption('.topbar select', lang)
+    for (const href of personal) {
+      await u.page.click(`nav.sidebar a[href="${href}"]`)
+      await u.page.waitForURL(WEB + href)
+      await settled(u.page)
+      check((await u.page.locator(notice).allTextContents()).join('|') === NOT_LINKED[lang], `bağlı olmayan hekim (${lang}): ${href} açıklama gösterir`)
+    }
+    await u.page.goto(WEB + '/panel')
+    await settled(u.page)
+    await u.page.screenshot({ path: shot('roles', `2-bagli-olmayan-hekim-${lang}`) })
+  }
+  check(u.seen.length === 0, `bağlı olmayan hekim: hata yok ${u.seen.join(' | ')}`)
+  await call(c.admin, 'POST', '/api/v1/clinic/dentists', {
+    fullName: 'Baran Yeni', title: 'Dt.', userId: userId('Baran Yeni'), isBookableOnline: true, isVisibleOnPage: true, displayOrder: 1, isActive: true,
+  })
+  await u.page.reload()
+  await u.page.waitForSelector('[data-stat=today]')
+  check(await u.page.locator(notice).count() === 0 && u.seen.length === 0, `hesap bağlanınca özet açılır, uyarı kalkar ${u.seen.join(' | ')}`)
+  await u.context.close()
   await browser.close()
 })

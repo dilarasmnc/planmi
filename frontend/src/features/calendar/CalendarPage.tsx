@@ -5,10 +5,11 @@ import { useSearchParams } from 'react-router-dom'
 import { api, qs } from '../../api/client'
 import type { AppointmentDetail, AppointmentItem, TimeOff, WeeklySchedule } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { DentistNotLinked } from '../../components/DentistNotLinked'
 import { ErrorAlert, Modal } from '../../components/ui'
 import { AppointmentDetailModal } from './AppointmentDetailModal'
 import { AppointmentForm, type FormPreset } from './AppointmentForm'
-import { isOutsideHoursError, useClinicData, useLocalized } from './data'
+import { isOutsideHoursError, useClinicData, useLocalized, useOwnDentist } from './data'
 import { DateInput } from '../../components/DateInput'
 import { addDays, DAY_NAMES, dayIndex, formatDate, formatDay, weekdayName, hhmm, mondayOf, parseHhmm, todayIn, utcToZoned, zonedToUtc } from './time'
 import './calendar.css'
@@ -34,9 +35,8 @@ export function CalendarPage() {
   const { settings, dentists, units, scheduleByDentist, isLoading, error } = useClinicData()
   const tz = settings?.timeZoneId ?? 'Europe/Istanbul'
   const step = settings?.slotStepMinutes ?? 15
-  const isDentistRole = user?.role === 'Dentist'
+  const { isDentist: isDentistRole, ownDentistId, unlinked } = useOwnDentist()
   const isFrontDesk = isClinicAdmin || user?.role === 'Receptionist'
-  const ownDentistId = isDentistRole ? dentists.find((d) => d.userId === user?.id)?.id ?? null : null
 
   const [params] = useSearchParams()
   const [date, setDate] = useState(() => {
@@ -78,7 +78,7 @@ export function CalendarPage() {
       unitId: view === 'week' && group === 'unit' ? selectedResource?.id : undefined,
       includeCancelled: showCancelled ? 'true' : undefined,
     })}`),
-    enabled: !!settings && (view === 'day' || !!selectedResource),
+    enabled: !!settings && (!isDentistRole || !!ownDentistId) && (view === 'day' || !!selectedResource),
   })
   const timeOffs = useQuery({
     queryKey: ['time-offs', fromIso, toIso],
@@ -144,7 +144,7 @@ export function CalendarPage() {
 
   if (isLoading) return <p>{t('common.loading')}</p>
   if (error) return <ErrorAlert error={error} />
-  if (isDentistRole && !ownDentistId) return <div className="alert alert-warning">{t('calendar.noDentistProfile')}</div>
+  if (unlinked) return <DentistNotLinked title={t('calendar.title')} />
 
   const today = todayIn(tz)
   const nowMin = utcToZoned(new Date(now).toISOString(), tz).minutes

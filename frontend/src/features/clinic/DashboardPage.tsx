@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { AppointmentItem, Dentist } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { DentistNotLinked } from '../../components/DentistNotLinked'
 import { ErrorAlert } from '../../components/ui'
-import { useClinicData, useLocalized } from '../calendar/data'
+import { useClinicData, useLocalized, useOwnDentist } from '../calendar/data'
 import { formatDate, formatDay, hhmm, utcToZoned } from '../calendar/time'
 import '../calendar/calendar.css'
 import './settings.css'
@@ -36,7 +37,7 @@ function ClinicDashboard() {
   const { t, i18n } = useTranslation()
   const { user, viewSession } = useAuth()
   const { isClinicAdmin } = useClinicAccess()
-  const isDentist = !viewSession && user?.role === 'Dentist'
+  const { isDentist, ownDentistId, unlinked, error: ownError } = useOwnDentist()
   // Tedavi listesi boş olan aktif hekimlere randevu atanamaz → yöneticiye uyarı.
   const { data: dentists } = useQuery({
     queryKey: ['dentists'],
@@ -48,7 +49,7 @@ function ClinicDashboard() {
   const dash = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api<Dashboard>('/api/v1/clinic/dashboard'),
-    enabled: !setupPending,
+    enabled: !setupPending && (!isDentist || !!ownDentistId),
     refetchInterval: 60_000,
   })
 
@@ -70,7 +71,8 @@ function ClinicDashboard() {
         </div>
       )}
       {setupPending && steps && <SetupSteps steps={steps} />}
-      <ErrorAlert error={dash.error} />
+      {unlinked && <DentistNotLinked />}
+      <ErrorAlert error={dash.error ?? ownError} />
       {dash.data && dash.data.stalePendingCount > 0 && <StalePending data={dash.data} />}
       {dash.data && (dash.data.openDataRequests > 0 || dash.data.retentionUpcoming > 0) && <PrivacyAttention data={dash.data} />}
       {dash.data && <TodayOverview data={dash.data} own={isDentist} dentists={dentists ?? []} />}

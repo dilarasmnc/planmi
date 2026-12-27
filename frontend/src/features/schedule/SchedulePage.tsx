@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { api, qs } from '../../api/client'
 import type { TimeOff, TimeOffType, WeeklySchedule } from '../../api/types'
-import { useAuth, useClinicAccess } from '../../auth/AuthContext'
+import { useClinicAccess } from '../../auth/AuthContext'
 import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
+import { DentistNotLinked } from '../../components/DentistNotLinked'
 import { ErrorAlert } from '../../components/ui'
-import { useClinicData } from '../calendar/data'
+import { useClinicData, useOwnDentist } from '../calendar/data'
 import { addDays, DAY_NAMES, formatDay, hhmm, parseHhmm, todayIn, utcToZoned, zonedToUtc } from '../calendar/time'
 import '../calendar/calendar.css'
 import './schedule.css'
@@ -25,11 +26,9 @@ type Week = Record<string, Day>
  */
 export function SchedulePage() {
   const { t } = useTranslation()
-  const { user } = useAuth()
   const { isClinicAdmin, readOnly } = useClinicAccess()
   const { settings, dentists, isLoading, error } = useClinicData()
-  const isDentistRole = user?.role === 'Dentist'
-  const ownDentistId = isDentistRole ? dentists.find((d) => d.userId === user?.id)?.id ?? null : null
+  const { isDentist: isDentistRole, ownDentistId, unlinked } = useOwnDentist()
   const visible = dentists.filter((d) => d.isActive && (!isDentistRole || d.id === ownDentistId))
   const [picked, setPicked] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -44,7 +43,7 @@ export function SchedulePage() {
 
   if (isLoading) return <p>{t('common.loading')}</p>
   if (error) return <ErrorAlert error={error} />
-  if (isDentistRole && !ownDentistId) return <div className="alert alert-warning">{t('calendar.noDentistProfile')}</div>
+  if (unlinked) return <DentistNotLinked title={t('schedule.title')} />
 
   const canEdit = !readOnly && !!dentist && (isClinicAdmin || dentist.id === ownDentistId)
   const pick = (id: string) => {
