@@ -4,15 +4,21 @@ PlanMi, Devora Yazılım Ltd. Şti. ürünü; diş poliklinikleri için online r
 platformu. Faz 1 yalnızca diş klinikleri içindir; kod `ClinicType` ile başka klinik türlerine
 genişleyebilir ama onlara özel özellik **eklenmez**.
 
-## Devir notu (26.12.2026 — yeni oturum önce burayı okusun)
-Proje, bulut oturumundan Dilara'nın **Windows bilgisayarındaki yerel Claude Code oturumuna (VS Code eklentisi)** devredildi. Yeni oturum
-önceki konuşmayı görmez; bağlam bu dosya, README ve repodur. Kurulum: README → "Lokal kurulum (Windows + VS Code)", demo: README → "Demo sunumu".
+## Devir notu (27.12.2026 — yeni oturum önce burayı okusun)
+Proje Dilara'nın **Windows bilgisayarındaki yerel Claude Code oturumunda (VS Code eklentisi)** sürüyor (klasör:
+masaüstünde `PlanMi_Proje`). Yeni oturum önceki konuşmayı görmez; bağlam bu dosya, README ve repodur. Kurulum: README → "Lokal
+kurulum (Windows + VS Code)", demo: README → "Demo sunumu", bu bilgisayara özgü bilgiler: aşağıdaki "Windows notları".
 
 **Durum.** Tamamlanan aşamalar: **1, 2, 3, 4.1, 4.2, 4.3** ve **4.4 hazırlığı** (Azure rehberi, `deploy.yml`, canlı ortam denetimleri, gece kuralı).
-Son özellik commit'i `c9dcb97` (zamanlanmış hasta e-postalarında gece kuralı, demo bildirim zamanı 10:05 + 18:05); ardından yalnızca bu devir
-belgeleri (CLAUDE.md, README, `docs/azure-deploy.md`) commit'lendi. `c9dcb97`'de CI: Backend ✅, Repo hygiene ✅, E2E ✅, Deploy atlandı
-(anahtar kapalı), Frontend koşmadı (yol filtresi). Testler: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği. **Açık kodlama görevi yok**;
-Dilara'nın yeni talimatı beklenir.
+**Yerel Windows kurulumu tamam** (27.12.2026): .NET 10 SDK, Node.js 22, WSL 2, Docker Desktop, C# Dev Kit; `.env` örnek değerlerle, demo kliniği
+kurulu. Aynı gün eklenenler:
+- Ad çakışması düzeltmesi (`legalTextParser.ts`) ve bunu yakalayan denetim (`scripts/check-no-build-output.sh`); `.gitattributes` ile her yerde LF.
+- Demo betikleri: `scripts/start-demo.ps1` (`-Reset`: `seed-demo`) ve `scripts/stop-demo.ps1` (veritabanı verisi silinmez).
+- Windows CI (`.github/workflows/windows.yml`): backend birim testleri + frontend tsc/lint/Vitest/build. Deploy'un ön kontrolü bu iş akışını beklemez.
+- Panel sayfaları ayrı paketlerde (ana paket 662 → 490 kB; "Tasarım" → "Panel paketleri").
+
+Testler: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+**Açık kodlama görevi yok**; Dilara'nın yeni talimatı beklenir.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -53,11 +59,27 @@ aşağıdaki "Yapılacaklar".
 - **Push öncesi tam doğrulama (onaylı):** her push'tan önce yerelde backend testleri (`dotnet test`, birim + entegrasyon),
   frontend kontrolleri (`tsc -b`, `npm run lint`, `npm test`, `npm run i18n:check`, `npm run build`) ve **tüm** E2E betikleri
   (`cd e2e && npm test`) çalıştırılır; yalnızca hepsi geçerse push edilir. Bir seçici/metin değişince tüm betiklerde aranır.
-- **Raporda CI durumu commit bazında** tablo olarak yazılır (her commit için iş akışları ayrı ayrı: Backend, Frontend, Repo hygiene,
-  E2E, Deploy); arada başarısız olan bir commit olduysa açıkça belirtilir; yol filtresi nedeniyle koşmayan iş akışı "koşmadı" diye yazılır.
+- **Raporda CI durumu commit bazında** tablo olarak yazılır (her commit için iş akışları ayrı ayrı: Backend, Frontend, Windows,
+  Repo hygiene, E2E, Deploy); arada başarısız olan bir commit olduysa açıkça belirtilir; yol filtresi nedeniyle koşmayan iş akışı "koşmadı" diye yazılır.
 - Testler başarısızsa çıktısıyla söylenir; atlanan adım varsa atlandığı yazılır.
 - GitHub Actions sürümleri Node 24 çalışma zamanlı güncel ana sürümlerdedir (checkout v7, setup-dotnet v6, setup-node v7,
   upload-artifact v7, download-artifact v8); yükseltmede sürüm notlarındaki kırıcı değişiklikler kontrol edilir.
+
+## Windows notları
+Yerel ortamda karşılaşılan sorunlar ve çözümleri:
+
+| Belirti | Neden | Çözüm |
+|---|---|---|
+| `0x800711C7` (derlenen DLL engellendi), Node.js kurulumunda `1603` | Akıllı Uygulama Denetimi (Smart App Control) imzasız dosyaları engeller | Bu bilgisayarda Dilara **kapattı**; Defender açık. Güvenlik ayarını Claude değiştirmez, Dilara'ya söyler |
+| Web boş sayfa, `tsc` TS1149/TS1261 | Yalnızca harf büyüklüğüyle ayrılan dosya adları (`LegalText.tsx` / `legalText.ts`) Windows'ta aynı modüle çözülür | Farklı ad verilir; `check-no-build-output.sh` ve Windows CI yakalar |
+| Yalnızca Windows'ta düşen metin testi | Git'in CRLF ile indirmesi | `.gitattributes` (LF; `.ps1/.cmd/.bat` CRLF). `core.autocrlf` değiştirilmez |
+| `dotnet build` "dosya kullanımda" | API çalışırken DLL'ler kilitlidir | Önce `stop-demo.ps1` veya API penceresinde Ctrl+C |
+| SQL Server konteyneri 137 ile kapanıyor | İmajın başlatma betiği kapanma sinyalini SQL Server'a iletmez | `stop-demo.ps1` sinyali konteynerin içinde gönderir; elle `docker compose stop` veriyi silmez ama zorla kapatır |
+| Yeni kurulan program "bulunamadı" | Açık pencere eski PATH'i kullanır | Yeni pencere açılır (VS Code dahil) |
+
+- PowerShell betikleri Windows PowerShell 5.1 ile çalışmalıdır: `&&`, `??` yok; Türkçe metin için dosya **UTF-8 BOM** ile kaydedilir.
+- npm komutları betiklerde `npm.cmd` / `npx.cmd` olarak çağrılır (yürütme ilkesinden etkilenmez).
+- E2E için API, README → "Uçtan uca (E2E) testler"deki yükseltilmiş `RateLimits__*` değerleriyle başlatılır; `start-demo.ps1` normal limitlerle açar.
 
 ## Teknoloji
 - Backend: ASP.NET Core Web API **.NET 10 (LTS)**, EF Core, SQL Server (dev: Docker, canlı: Azure SQL)
@@ -79,6 +101,7 @@ backend/src/PlanMi.Functions       yalnızca Timer tetikleyici
 backend/tests/PlanMi.UnitTests     saf iş kuralları
 backend/tests/PlanMi.IntegrationTests  WebApplicationFactory + Testcontainers SQL Server
 frontend/src/{api,i18n,theme,components,features/*}
+scripts/                           demo başlat/kapat (PowerShell), repo temizliği denetimi (bash)
 e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; CI: e2e.yml)
 ```
 
@@ -118,6 +141,10 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   `data-label` ile etiketli); E2E TR+EN'de yatay taşma olmadığını denetler.
 - Panel menüsünde etkin öğe CTA zemininde beyaz metin (ana renk #8C7CF0 beyaz metinle AA kontrastı sağlamıyor; axe, 4.3).
   Projede `btn-primary` sınıfı **yok**: birincil düğme `btn btn-cta`, tehlikeli işlem `btn btn-danger`.
+- **Panel paketleri:** panel sayfaları `App.tsx`'te `lazy` ile ayrı paketlerdedir (Suspense: `AppLayout`). Panel CSS'i ise `src/panel-styles.ts` ile
+  ana pakette ve sabit sırada kalır, çünkü sayfalar birbirinin sınıflarını kullanır; yeni panel CSS dosyası oraya da eklenir. Yeni sürümden sonra
+  eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 490 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
+  metinleridir; sınır yine aşılırsa ilk aday dil dosyalarını ayırmaktır.
 - Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
   "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
 - **Sıralama:** kullanıcıya 1'den gösterilir, sayı alanı yok; yukarı/aşağı ok düğmeleri (hekim, ünite, tedavi türü).
@@ -409,6 +436,8 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 
 ## Komutlar
 ```bash
+powershell -ExecutionPolicy Bypass -File scripts/start-demo.ps1 [-Reset]   # demoyu aç (Windows)
+powershell -ExecutionPolicy Bypass -File scripts/stop-demo.ps1             # demoyu kapat (veri kalır)
 docker compose up -d sqlserver mailpit        # bağımlılıklar
 dotnet run --project backend/src/PlanMi.Api   # API (http://localhost:5080)
 dotnet run --project backend/src/PlanMi.Api -- seed-demo   # demo kliniğini kur/sıfırla (yalnızca Development)
