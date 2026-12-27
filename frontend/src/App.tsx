@@ -2,27 +2,11 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
 import { RequireAuth } from './components/RequireAuth'
-import { AuditLogsPage } from './features/admin/AuditLogsPage'
-import { ClinicsPage } from './features/admin/ClinicsPage'
-import { UsersPage } from './features/admin/UsersPage'
 import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
-import { CalendarPage } from './features/calendar/CalendarPage'
-import { DashboardPage } from './features/clinic/DashboardPage'
-import { StaffPage } from './features/clinic/StaffPage'
-import { PageEditorPage } from './features/page/PageEditorPage'
-import { ReportsPage } from './features/reports/ReportsPage'
-import { SchedulePage } from './features/schedule/SchedulePage'
-import { DentistsPage } from './features/clinic/DentistsPage'
-import { SettingsPage } from './features/clinic/SettingsPage'
-import { UnitsPage } from './features/clinic/UnitsPage'
-import { ConsentTextsPage } from './features/consent/ConsentTextsPage'
-import { DataRequestsPage } from './features/privacy/DataRequestsPage'
-import { AccountPage } from './features/account/AccountPage'
-import { JobsPage } from './features/admin/JobsPage'
-import { TreatmentTypesPage } from './features/clinic/TreatmentTypesPage'
 import { HomePage } from './features/home/HomePage'
+import './panel-styles'
 
 // Herkese açık klinik sayfası ayrı pakette: ziyaretçi panel kodunu, panel kullanıcısı Leaflet'i indirmez.
 const PublicClinicPage = lazy(() => import('./features/public/PublicClinicPage'))
@@ -32,6 +16,25 @@ const ManageAppointmentPage = lazy(() => import('./features/booking/ManageAppoin
 const UnsubscribePage = lazy(() => import('./features/booking/UnsubscribePage'))
 const SurveyPage = lazy(() => import('./features/booking/SurveyPage'))
 const DataRequestPage = lazy(() => import('./features/booking/DataRequestPage'))
+
+// Panel sayfaları da ayrı paketlerde: her sayfanın kodu ilk açılışında iner (Suspense: AppLayout). Stiller: panel-styles.ts.
+const DashboardPage = lazy(() => import('./features/clinic/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage').then((m) => ({ default: m.CalendarPage })))
+const SchedulePage = lazy(() => import('./features/schedule/SchedulePage').then((m) => ({ default: m.SchedulePage })))
+const PageEditorPage = lazy(() => import('./features/page/PageEditorPage').then((m) => ({ default: m.PageEditorPage })))
+const ReportsPage = lazy(() => import('./features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const TreatmentTypesPage = lazy(() => import('./features/clinic/TreatmentTypesPage').then((m) => ({ default: m.TreatmentTypesPage })))
+const DentistsPage = lazy(() => import('./features/clinic/DentistsPage').then((m) => ({ default: m.DentistsPage })))
+const UnitsPage = lazy(() => import('./features/clinic/UnitsPage').then((m) => ({ default: m.UnitsPage })))
+const SettingsPage = lazy(() => import('./features/clinic/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const AccountPage = lazy(() => import('./features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
+const ConsentTextsPage = lazy(() => import('./features/consent/ConsentTextsPage').then((m) => ({ default: m.ConsentTextsPage })))
+const DataRequestsPage = lazy(() => import('./features/privacy/DataRequestsPage').then((m) => ({ default: m.DataRequestsPage })))
+const StaffPage = lazy(() => import('./features/clinic/StaffPage').then((m) => ({ default: m.StaffPage })))
+const ClinicsPage = lazy(() => import('./features/admin/ClinicsPage').then((m) => ({ default: m.ClinicsPage })))
+const UsersPage = lazy(() => import('./features/admin/UsersPage').then((m) => ({ default: m.UsersPage })))
+const AuditLogsPage = lazy(() => import('./features/admin/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })))
+const JobsPage = lazy(() => import('./features/admin/JobsPage').then((m) => ({ default: m.JobsPage })))
 
 export default function App() {
   return (

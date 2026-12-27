@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth, useClinicAccess } from '../auth/AuthContext'
@@ -63,7 +63,7 @@ export function AppLayout() {
         </nav>
         <main className="content">
           {inClinic && isClinicAdmin && <ConsentUpgradeBanner />}
-          <Outlet />
+          <Suspense fallback={<p className="muted">{t('common.loading')}</p>}><Outlet /></Suspense>
         </main>
       </div>
     </div>

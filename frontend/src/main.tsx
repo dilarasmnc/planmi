@@ -19,6 +19,14 @@ const queryClient = new QueryClient({
   },
 })
 
+// Yeni sürüm yayınlanınca açık sekmedeki eski sayfa paketleri sunucudan kalkar; paket inemezse sayfa bir kez yenilenir.
+window.addEventListener('vite:preloadError', () => {
+  const key = 'planmi.chunkReloadAt'
+  if (Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 60_000) return
+  sessionStorage.setItem(key, String(Date.now()))
+  window.location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
