@@ -16,17 +16,21 @@ kurulu. Aynı gün eklenenler:
 - Demo betikleri: `scripts/start-demo.ps1` (`-Reset`: `seed-demo`) ve `scripts/stop-demo.ps1` (veritabanı verisi silinmez).
 - Windows CI (`.github/workflows/windows.yml`): backend birim testleri + frontend tsc/lint/Vitest/build. Deploy'un ön kontrolü bu iş akışını beklemez.
 - Panel sayfaları ayrı paketlerde (ana paket 662 → 490 kB; "Tasarım" → "Panel paketleri").
-- Süper admin özeti klinik uçlarını çağırmıyor (403 düzeltmesi; yalnızca karşılama görünür). `e2e/roles.e2e.js` her rolün menüsündeki tüm sayfaları
-  gezer: 4xx/5xx yanıt veya konsol hatası testi düşürür.
+- Süper admin özeti klinik uçlarını çağırmıyor (403 düzeltmesi); karşılamanın altında platform özeti var (`GET /admin/summary`: toplam/aktif/askıda
+  klinik, tüm kullanıcılar, son **gerçek** KVKK gece işi ve hata sayısı; kuru çalıştırma sayılmaz). `e2e/roles.e2e.js` her rolün menüsündeki tüm
+  sayfaları gezer: 4xx/5xx yanıt veya konsol hatası testi düşürür.
+- Hesabı hekim profiline bağlı olmayan hekim Özet, Takvim, Çalışma planı ve Raporlar'da hata yerine açıklama görür (`useOwnDentist` +
+  `DentistNotLinked`; 403 veren uçlar çağrılmaz, API davranışı değişmedi).
 - npm, Playwright (1.66.1) ve System.IdentityModel.Tokens.Jwt küçük/yama güncellemeleri. Büyük sürümler bilinçli olarak bekliyor: @fontsource 6,
   .NET 11 paketleri (proje .NET 10 LTS'te), MailKit 5, Test.Sdk 18, coverlet 10, xunit.runner.visualstudio 4, xunit.v3.
 - README görüntüleri `node e2e/screenshots.js` ile demo kliniğinden üretilir (önce `start-demo.ps1 -Reset`; README → "Ekran görüntülerini yenileme").
-- **xunit.v3 geçişi (yalnızca plan, onay bekliyor):** geçici kopyada denendi, 326 + 127 test geçti. .NET 10 SDK'da `xunit.v3` 4.x şimdiki `dotnet test`
+- **xunit.v3 geçişi (yalnızca plan; Dilara'nın kararıyla ertelendi, bkz. Yapılacaklar):** geçici kopyada denendi, 326 + 127 test geçti. .NET 10 SDK'da `xunit.v3` 4.x şimdiki `dotnet test`
   (VSTest) kipinde çalışmaz; `xunit.v3.mtp-off` 4.0.4 + `xunit.runner.visualstudio` 4.0.2 + iki test projesinde `OutputType=Exe` +
   `PlanMiFactory`'de `ValueTask` yeter, CI komutları değişmez. 242 yerde xUnit1051 uyarısı (CancellationToken) çıkar.
 
-Testler: 326 birim + 127 entegrasyon + 24 Vitest + 13 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
-**Açık kodlama görevi yok**; Dilara'nın yeni talimatı beklenir.
+Testler: 326 birim + 130 entegrasyon + 24 Vitest + 13 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+**Açık bulgu (Dilara'nın onayı bekleniyor):** aynı sekmede çıkış yapıp başka hesapla girince önceki hesabın ekran verisi kısa süre görünüyor
+(Yapılacaklar'ın ilk maddesi). Başka açık kodlama görevi yok.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -779,6 +783,9 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         **Askıda (Aralık 2026):** Azure kurulumu iptal edildi; sunum öncesi 30 günlük ücretsiz denemeyle uygulanacak (Devir notu).
 
 ## Yapılacaklar (canlıya geçiş öncesi)
+- [ ] **Oturum değişince istemci önbelleğini temizle (gerçek hasta verisinden önce zorunlu):** TanStack Query önbelleği çıkış/girişte silinmiyor;
+      sayfa yenilenmeden başka hesapla (başka klinik dahil) girilince önceki hesabın verisi görünüyor (Hekimler sayfasıyla doğrulandı, 27.12.2026).
+      API izolasyonu etkilenmez. Öneri: giriş, çıkış, oturum sona ermesi ve görüntüleme oturumu başlangıç/bitişinde `queryClient.clear()` + E2E.
 - [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
       Claude kontrol eder. Bitince kaynakları sil.
 - [ ] **Gerçek Brevo gönderim testi** (Dilara; yerelde `.env` ile veya Azure denemesinde; README → "E-posta (Brevo)").
@@ -808,6 +815,8 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
       İYS'ye kayıt yükümlülüğü.
 - [x] 4.3: anket yorumları (`SatisfactionSurveys.Comment`) şikâyet metniyle aynı saklama süresinde temizlenir.
 - [x] 4.3: `Notifications` tablosunda gönderilmiş/başarısız/atlanmış satırların alıcı e-postası 30 gün sonra temizlenir.
+- [ ] **xunit.v3 geçişi** (canlıdan bağımsız, acil değil): şimdilik yapılmaz; .NET 11'e veya yeni test platformuna (Microsoft.Testing.Platform)
+      geçerken tek seferde ele alınacak. Denenmiş plan: Devir notu → "xunit.v3 geçişi".
 - [ ] CAPTCHA (canlıya geçişten sonra değerlendirilecek; şimdilik honeypot + IP limitleri).
 - [ ] Canlıya geçişte **ticari kullanıma uygun harita karo sağlayıcısı** seçilecek (OSM'nin kendi karo sunucuları
       ticari/yoğun kullanıma uygun değil); `VITE_MAP_TILE_*` repo değişkenlerine yazılacak, anahtar alan adına kısıtlanacak.
