@@ -25,6 +25,10 @@ export class ApiError extends Error {
 // XSS riskine karşı CSP ve kısa access token ömrü kullanılır — README'de açıklandı).
 let accessToken: string | null = null
 let onSessionExpired: () => void = () => {}
+/** Oturum her değiştiğinde artar; önceki oturumda başlamış istekler geç dönünce yeni oturuma dokunamaz. */
+let generation = 0
+
+export const sessionGeneration = () => generation
 
 export const tokenStore = {
   setSession(r: AuthResult) {
@@ -59,6 +63,25 @@ export const viewSessionStore = {
   clear: () => sessionStorage.removeItem(VIEW_KEY),
 }
 
+/** Süresi dolan görüntüleme oturumunu kapatır; tam yenileme bellekteki klinik verisini de siler. */
+export function expireViewSession() {
+  viewSessionStore.clear()
+  window.location.assign('/panel')
+}
+
+/**
+ * Oturum kapanırken ve yeni giriş yapılırken önceki oturumun izlerini siler. Süren token yenilemesi geçersiz sayılır (yanıtı yeni
+ * hesabın token'ının yerine geçemez) ve bu sekmede kalan kişisel veriler silinir: randevu formu taslağı (hasta adı, telefon,
+ * e-posta), hasta bağlantısı belirteçleri, görüntüleme oturumu. Yeni anahtarlar da `planmi.` ile başlamalıdır. Dil tercihi
+ * localStorage'dadır, kalır.
+ */
+export function forgetPreviousSession() {
+  generation++
+  refreshing = null
+  accessToken = null
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith('planmi.')) sessionStorage.removeItem(key)
+}
+
 /** Klinik paneli istekleri görüntüleme token'ını, diğerleri platform token'ını kullanır. */
 function tokenFor(path: string): string | null {
   const view = viewSessionStore.get()
@@ -71,7 +94,8 @@ let refreshing: Promise<boolean> | null = null
 /** Aynı anda birden çok 401 gelirse tek bir refresh isteği yapılır. */
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
-    refreshing = (async () => {
+    const startedIn = generation
+    const current = (async () => {
       const rt = tokenStore.getRefreshToken()
       if (!rt) return false
       try {
@@ -80,6 +104,7 @@ export function refreshSession(): Promise<boolean> {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: rt }),
         })
+        if (startedIn !== generation) return false
         if (!res.ok) {
           // Yalnızca token gerçekten geçersizse oturum silinir. 429 (hız sınırı) veya sunucu hatasında token korunur;
           // aksi hâlde geçici bir sorun kullanıcıyı oturumdan atar.
@@ -87,14 +112,16 @@ export function refreshSession(): Promise<boolean> {
           return false
         }
         const data = (await res.json()) as AuthResult
+        if (startedIn !== generation) return false
         tokenStore.setSession(data)
         return true
       } catch {
         return false
       } finally {
-        setTimeout(() => (refreshing = null), 0)
+        setTimeout(() => { if (refreshing === current) refreshing = null }, 0)
       }
     })()
+    refreshing = current
   }
   return refreshing
 }
@@ -112,6 +139,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const headers = new Headers(init.headers)
   if (init.json !== undefined) headers.set('Content-Type', 'application/json')
   const token = tokenFor(path)
+  const startedIn = generation
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
   let res: Response
@@ -125,15 +153,17 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     throw new ApiError(0, 'common.network')
   }
 
-  if (res.status === 401 && retry && !path.startsWith('/api/v1/auth/')) {
+  if (res.status === 401 && retry && startedIn === generation && !path.startsWith('/api/v1/auth/')) {
     const view = viewSessionStore.get()
     if (view && token === view.accessToken) {
-      viewSessionStore.clear() // görüntüleme oturumu süresi doldu
-      window.location.assign('/panel')
-    } else if (await refreshSession()) {
-      return api<T>(path, init, false)
+      expireViewSession()
     } else {
-      onSessionExpired()
+      const refreshed = await refreshSession()
+      // Bu arada oturum değiştiyse istek yeni hesabın token'ıyla tekrarlanmaz, yeni oturum da kapatılmaz.
+      if (startedIn === generation) {
+        if (refreshed) return api<T>(path, init, false)
+        onSessionExpired()
+      }
     }
   }
   if (!res.ok) throw await toApiError(res)

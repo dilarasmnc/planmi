@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import i18n from '../i18n'
-import { api, refreshSession, tokenStore, viewSessionStore } from '../api/client'
+import { api, forgetPreviousSession, expireViewSession, refreshSession, sessionGeneration, tokenStore, viewSessionStore } from '../api/client'
+import { createQueryClient } from '../api/queryClient'
 import type { AuthResult, UserDto, ViewSessionResult } from '../api/types'
 
 interface AuthState {
@@ -15,68 +17,101 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null)
 
+let cacheCount = 0
+const newCache = () => ({ key: ++cacheCount, client: createQueryClient() })
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [viewSession, setViewSession] = useState<ViewSessionResult | null>(() => viewSessionStore.get())
+  const [cache, setCache] = useState(newCache)
+  const currentCache = useRef(cache)
 
-  const loadMe = useCallback(async () => {
-    const me = await api<{ user: UserDto }>('/api/v1/auth/me')
-    setUser(me.user)
-    return me.user
+  /**
+   * Oturum değişince (giriş, çıkış, sona erme, görüntüleme oturumu) önceki hesabın verisi silinir. `clear()` tek başına yetmez: önceki
+   * oturumda başlamış bir kayıt sonradan dönüp yanıtını önbelleğe yazabilir. Bu yüzden yeni oturum yeni bir önbellekle başlar; `key`
+   * tüm ekranları da yeniden kurar (form durumu, açık pencereler).
+   */
+  const resetCache = useCallback(() => {
+    currentCache.current.client.clear()
+    currentCache.current = newCache()
+    setCache(currentCache.current)
   }, [])
+
+  const endSession = useCallback(() => {
+    tokenStore.clear()
+    forgetPreviousSession()
+    resetCache()
+    setViewSession(null)
+    setUser(null)
+  }, [resetCache])
 
   // Sayfa yenilendiğinde refresh token ile oturumu geri yükle.
   useEffect(() => {
-    tokenStore.onExpired(() => {
-      tokenStore.clear()
-      setUser(null)
-    })
+    tokenStore.onExpired(endSession)
     ;(async () => {
+      const startedIn = sessionGeneration()
       try {
-        if (tokenStore.hasRefreshToken() && (await refreshSession())) await loadMe()
+        if (tokenStore.hasRefreshToken() && (await refreshSession())) {
+          const me = await api<{ user: UserDto }>('/api/v1/auth/me')
+          if (startedIn === sessionGeneration()) setUser(me.user) // bu sırada başka hesapla giriş yapılmış olabilir
+        }
       } catch {
-        tokenStore.clear()
+        if (startedIn === sessionGeneration()) tokenStore.clear()
       } finally {
         setLoading(false)
       }
     })()
-  }, [loadMe])
+  }, [endSession])
+
+  // Süre ekran açıkken dolarsa klinik verisi ekranda kalmaz (süresi dolan token artık gönderilmediği için sunucu 401 vermez).
+  useEffect(() => {
+    if (!viewSession) return
+    const timer = setTimeout(expireViewSession, Math.max(0, new Date(viewSession.expiresAtUtc).getTime() - Date.now()))
+    return () => clearTimeout(timer)
+  }, [viewSession])
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api<AuthResult>('/api/v1/auth/login', { method: 'POST', json: { email, password } })
+    forgetPreviousSession()
     tokenStore.setSession(res)
+    resetCache()
+    setViewSession(null)
     setUser(res.user)
     if (!localStorage.getItem('planmi.lang')) void i18n.changeLanguage(res.user.preferredLanguage === 'En' ? 'en' : 'tr')
     return res.user
-  }, [])
+  }, [resetCache])
 
   const logout = useCallback(async () => {
     const rt = tokenStore.getRefreshToken()
     try {
       if (rt) await api('/api/v1/auth/logout', { method: 'POST', json: { refreshToken: rt } })
     } finally {
-      tokenStore.clear()
-      setViewSession(null)
-      setUser(null)
+      endSession()
     }
-  }, [])
+  }, [endSession])
 
+  // startTransition: çağıranın hemen ardından yaptığı navigate() ile aynı anda çizilir (BrowserRouter da geçişle günceller); eski sayfa
+  // yeni yetkiyle yeniden kurulup 403 almaz.
   const startViewSession = useCallback((v: ViewSessionResult) => {
     viewSessionStore.set(v)
-    setViewSession(v)
-  }, [])
+    startTransition(() => { resetCache(); setViewSession(v) })
+  }, [resetCache])
 
   const endViewSession = useCallback(() => {
     viewSessionStore.clear()
-    setViewSession(null)
-  }, [])
+    startTransition(() => { resetCache(); setViewSession(null) })
+  }, [resetCache])
 
   const value = useMemo(
     () => ({ user, loading, viewSession, login, logout, startViewSession, endViewSession }),
     [user, loading, viewSession, login, logout, startViewSession, endViewSession],
   )
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      <QueryClientProvider key={cache.key} client={cache.client}>{children}</QueryClientProvider>
+    </AuthContext.Provider>
+  )
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
