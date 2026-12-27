@@ -5,6 +5,9 @@
 const { chromium } = require('playwright')
 const fs = require('node:fs')
 const path = require('node:path')
+// Diğer betiklerden farklı olarak demo ortamına bağlanır (lib.js varsayılanı ayrı E2E ortamıdır).
+process.env.E2E_WEB_URL ??= 'http://localhost:5173'
+process.env.E2E_API_URL ??= 'http://localhost:5080'
 const { WEB, check, call, addDays, todayIstanbul, login, watchErrors, run } = require('./lib')
 
 const OUT = path.resolve(process.env.SCREENSHOTS_DIR ?? path.join(__dirname, '..', 'docs', 'screenshots'))
@@ -98,4 +101,4 @@ run('README ekran görüntüleri', async () => {
   check(seen.errors.length === 0 && seen.responses.length === 0, `konsol/ağ hatası yok ${[...seen.errors, ...seen.responses].join(' | ')}`)
   await browser.close()
   console.log(`Görüntüler: ${OUT}`)
-})
+}, { demo: true })

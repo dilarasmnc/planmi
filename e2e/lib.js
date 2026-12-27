@@ -1,9 +1,10 @@
 // Uçtan uca testlerin ortak yardımcıları. Adresler ortam değişkeniyle değişir (CI ve lokal aynı betikleri kullanır).
+// Varsayılanlar serve.js'in açtığı ayrı E2E ortamıdır; demo (5080 / 5173) değil.
 const fs = require('node:fs')
 const path = require('node:path')
 
-const WEB = (process.env.E2E_WEB_URL ?? 'http://localhost:5173').replace(/\/$/, '')
-const API = (process.env.E2E_API_URL ?? 'http://localhost:5080').replace(/\/$/, '')
+const WEB = (process.env.E2E_WEB_URL ?? 'http://localhost:5174').replace(/\/$/, '')
+const API = (process.env.E2E_API_URL ?? 'http://localhost:5081').replace(/\/$/, '')
 const MAILPIT = (process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025').replace(/\/$/, '')
 const SA_EMAIL = process.env.E2E_SUPERADMIN_EMAIL ?? 'admin@planmi.local'
 const SA_PASSWORD = process.env.E2E_SUPERADMIN_PASSWORD ?? 'ChangeMe!12345'
@@ -115,16 +116,28 @@ function watchErrors(page, sink = { errors: [], responses: [] }) {
   return sink
 }
 
-/** Betiği çalıştırır; hata olursa ekran görüntüsü alıp çıkış kodu 1 ile biter. */
-function run(name, fn) {
+/** Adres yanıt veriyor mu? (durum kodu 2xx) */
+const up = (url) => fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)
+
+/** Testler klinik ve hasta oluşturur: ortam açık olmalı ve demo veritabanı olmamalı (demo kliniği varsa durur). */
+async function requireE2eEnvironment() {
+  if (!await up(`${API}/health`)) throw new Error(`E2E ortamı kapalı (${API}). Önce başka bir pencerede: cd e2e; npm run serve`)
+  if (await up(`${API}/api/v1/public/clinics/demo`)) {
+    throw new Error(`${API} demo veritabanını kullanıyor; testler orada çalıştırılmaz. E2E_API_URL / E2E_WEB_URL değerlerini kaldırıp "npm run serve" kullanın.`)
+  }
+}
+
+/** Betiği çalıştırır; hata olursa çıkış kodu 1 ile biter. `demo`: yalnızca demo kliniğiyle çalışan betik (screenshots.js). */
+function run(name, fn, { demo = false } = {}) {
   const started = Date.now()
   console.log(`▶ ${name}`)
-  fn()
+  Promise.resolve(demo ? undefined : requireE2eEnvironment())
+    .then(fn)
     .then(() => console.log(`✔ ${name} (${((Date.now() - started) / 1000).toFixed(1)} sn)`))
     .catch((e) => { console.error(`✘ ${name}\n`, e); process.exit(1) })
 }
 
 module.exports = {
   WEB, API, MAILPIT, SA_EMAIL, SA_PASSWORD, SHOTS, FIXTURES, check, shot, call, upload, resetLinkFor, createClinicViaApi,
-  standardWeek, nextMonday, addDays, trDate, todayIstanbul, login, setPassword, watchErrors, run,
+  standardWeek, nextMonday, addDays, trDate, todayIstanbul, login, setPassword, watchErrors, up, run,
 }

@@ -3,6 +3,7 @@
   "private": true,
   "description": "PlanMi uçtan uca (Playwright) testleri",
   "scripts": {
+    "serve": "node serve.js",
     "test": "node run.js"
   },
   "devDependencies": {

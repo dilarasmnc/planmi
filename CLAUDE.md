@@ -4,7 +4,7 @@ PlanMi, Devora Yazılım Ltd. Şti. ürünü; diş poliklinikleri için online r
 platformu. Faz 1 yalnızca diş klinikleri içindir; kod `ClinicType` ile başka klinik türlerine
 genişleyebilir ama onlara özel özellik **eklenmez**.
 
-## Devir notu (27.12.2026 — yeni oturum önce burayı okusun)
+## Devir notu (28.12.2026 — yeni oturum önce burayı okusun)
 Proje Dilara'nın **Windows bilgisayarındaki yerel Claude Code oturumunda (VS Code eklentisi)** sürüyor (klasör:
 masaüstünde `PlanMi_Proje`). Yeni oturum önceki konuşmayı görmez; bağlam bu dosya, README ve repodur. Kurulum: README → "Lokal
 kurulum (Windows + VS Code)", demo: README → "Demo sunumu", bu bilgisayara özgü bilgiler: aşağıdaki "Windows notları".
@@ -28,9 +28,14 @@ kurulu. Aynı gün eklenenler:
   (VSTest) kipinde çalışmaz; `xunit.v3.mtp-off` 4.0.4 + `xunit.runner.visualstudio` 4.0.2 + iki test projesinde `OutputType=Exe` +
   `PlanMiFactory`'de `ValueTask` yeter, CI komutları değişmez. 242 yerde xUnit1051 uyarısı (CancellationToken) çıkar.
 
-Testler: 326 birim + 130 entegrasyon + 24 Vitest + 13 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
-**Açık bulgu (Dilara'nın onayı bekleniyor):** aynı sekmede çıkış yapıp başka hesapla girince önceki hesabın ekran verisi kısa süre görünüyor
-(Yapılacaklar'ın ilk maddesi). Başka açık kodlama görevi yok.
+- **Oturum değişince önbellek temizliği (28.12.2026):** her oturum yeni bir `QueryClient` ile başlar, eskisi `clear()` edilir (Mimari kurallar →
+  "İstemci oturumu"; `e2e/session.e2e.js`).
+- **E2E ayrı veritabanında:** `cd e2e; npm run serve` → `PlanMiE2E`, API 5081, web 5174 (derlenmiş; Vite aynı projede ikinci dev sunucusuna izin vermez). Demo `PlanMi`, 5080/5173. Eski test klinikleri demo
+  veritabanında duruyor; silme kararı Dilara'da (README → "Demo veritabanını tamamen sıfırlama", geri alınamaz).
+
+Testler: 326 birim + 130 entegrasyon + 24 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+**Açık bulgu (Dilara'nın kararı bekleniyor):** aynı tarayıcıda iki sekme açıkken birinde hesap değişirse öteki sekme eski hesabın ekranında kalır ve
+yaklaşık 15 dk sonra yeni hesabın verisini gösterir (Yapılacaklar'ın ilk maddesi). Başka açık kodlama görevi yok.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -91,7 +96,8 @@ Yerel ortamda karşılaşılan sorunlar ve çözümleri:
 
 - PowerShell betikleri Windows PowerShell 5.1 ile çalışmalıdır: `&&`, `??` yok; Türkçe metin için dosya **UTF-8 BOM** ile kaydedilir.
 - npm komutları betiklerde `npm.cmd` / `npx.cmd` olarak çağrılır (yürütme ilkesinden etkilenmez).
-- E2E için API, README → "Uçtan uca (E2E) testler"deki yükseltilmiş `RateLimits__*` değerleriyle başlatılır; `start-demo.ps1` normal limitlerle açar.
+- E2E ortamı `cd e2e; npm run serve` ile açılır (`PlanMiE2E`, 5081/5174, yüksek limitler, sahte AI, yalnızca Mailpit); E2E ve deneme betikleri
+  demo veritabanında **çalıştırılmaz** (`lib.js` denetler). `start-demo.ps1` `PlanMi` veritabanını normal limitlerle açar.
 
 ## Teknoloji
 - Backend: ASP.NET Core Web API **.NET 10 (LTS)**, EF Core, SQL Server (dev: Docker, canlı: Azure SQL)
@@ -114,7 +120,7 @@ backend/tests/PlanMi.UnitTests     saf iş kuralları
 backend/tests/PlanMi.IntegrationTests  WebApplicationFactory + Testcontainers SQL Server
 frontend/src/{api,i18n,theme,components,features/*}
 scripts/                           demo başlat/kapat (PowerShell), repo temizliği denetimi (bash)
-e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; CI: e2e.yml); screenshots.js: README görüntüleri
+e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; serve.js: yerel E2E ortamı; CI: e2e.yml); screenshots.js: README görüntüleri
 ```
 
 ## Mimari kurallar
@@ -135,6 +141,11 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
 - **DB taşınabilirliği:** EF migration; SQL Server'a özel özellik (JSON sütun, temporal tablo vb.) yok. Guid PK.
 - **Rate limit:** auth, public ve OTP uç noktalarında ASP.NET RateLimiter; dış AI çağrıları ayrıca `IAiQuota` ile sınırlı
   (tedavi önerisi IP başına, içerik asistanı klinik başına).
+- **İstemci oturumu (`AuthContext`, `api/client.ts`):** giriş, çıkış, oturumun sona ermesi ve görüntüleme oturumu başlangıç/bitişinde eski
+  `QueryClient` temizlenir ve yenisi kurulur (`key` ile tüm ekranlar yeniden kurulur). `clear()` tek başına yetmez: geç dönen bir kayıt yanıtını
+  yeni hesabın önbelleğine yazabilir (testli). Modül düzeyinde `queryClient` veya kullanıcı verisi tutan değişken **eklenmez**. Oturum değişince
+  `generation` artar, süren token yenilemesi yok sayılır. Sekme verisi `planmi.` önekli `sessionStorage` anahtarlarındadır, girişte ve çıkışta
+  silinir; localStorage'da yalnızca refresh token ve dil bulunur. Görüntüleme süresi dolunca ekran kendiliğinden kapanır.
 - **API:** `/api/v1` sürümlü REST; ileride mobil uygulama da aynı API'yi kullanır (cookie'ye bağımlı akış yok).
 - **Taşınabilirlik:** Docker/docker-compose; dış servisler arayüz arkasında (`INotificationSender`, `IFileStorage`,
   `IAiProvider`); iş mantığı `PlanMi.Jobs`'ta. README'de "Başka bir sağlayıcıya taşıma" bölümü güncel tutulur.
@@ -457,7 +468,8 @@ dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run   # KVKK gece 
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
 cd frontend && npm test                       # frontend birim testleri (Vitest)
-cd e2e && npm test                            # uçtan uca (API + web çalışıyor olmalı)
+cd e2e && npm run serve                       # E2E ortamı (PlanMiE2E, 5081/5174; açık kalır)
+cd e2e && npm test                            # uçtan uca (ikinci pencerede)
 dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Infrastructure -o Persistence/Migrations
 ```
 
@@ -783,9 +795,10 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         **Askıda (Aralık 2026):** Azure kurulumu iptal edildi; sunum öncesi 30 günlük ücretsiz denemeyle uygulanacak (Devir notu).
 
 ## Yapılacaklar (canlıya geçiş öncesi)
-- [ ] **Oturum değişince istemci önbelleğini temizle (gerçek hasta verisinden önce zorunlu):** TanStack Query önbelleği çıkış/girişte silinmiyor;
-      sayfa yenilenmeden başka hesapla (başka klinik dahil) girilince önceki hesabın verisi görünüyor (Hekimler sayfasıyla doğrulandı, 27.12.2026).
-      API izolasyonu etkilenmez. Öneri: giriş, çıkış, oturum sona ermesi ve görüntüleme oturumu başlangıç/bitişinde `queryClient.clear()` + E2E.
+- [ ] **İki sekmede farklı hesap (gerçek hasta verisinden önce):** refresh token localStorage'da sekmeler arası ortak. 2. sekmede hesap değişince
+      1. sekme önceki hesabın ekranında kalır; access token'ı bitince (15 dk) yeni hesabın token'ını alır ve onun verisini eski hesabın başlığı altında
+      gösterir (28.12.2026'da denendi). API yetkisi etkilenmez. Öneri: `storage` olayıyla diğer sekmeyi yenilemek + E2E.
+- [x] Oturum değişince istemci önbelleği temizlenir (28.12.2026; Mimari kurallar → "İstemci oturumu").
 - [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
       Claude kontrol eder. Bitince kaynakları sil.
 - [ ] **Gerçek Brevo gönderim testi** (Dilara; yerelde `.env` ile veya Azure denemesinde; README → "E-posta (Brevo)").

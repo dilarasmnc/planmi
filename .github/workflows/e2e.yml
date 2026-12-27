@@ -100,7 +100,10 @@ jobs:
           echo "Servisler başlamadı"; cat api.log; cat web.log; exit 1
       - name: Uçtan uca testler
         working-directory: e2e
-        env: { E2E_SHOTS_DIR: "${{ github.workspace }}/e2e-shots" }
+        env:
+          E2E_API_URL: http://localhost:5080
+          E2E_WEB_URL: http://localhost:5173
+          E2E_SHOTS_DIR: "${{ github.workspace }}/e2e-shots"
         run: npm test
       - uses: actions/upload-artifact@v7
         if: always()

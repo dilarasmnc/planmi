@@ -128,7 +128,23 @@ powershell -ExecutionPolicy Bypass -File scripts\stop-demo.ps1           # kapat
   gösterir. Sunum boyunca bu iki pencereyi kapatmayın. İlk kullanımda `-Reset` ile çalıştırın.
 - `-Reset` yalnızca demo kliniğini silip yeniden kurar; demo kliniğinde elle yapılan değişiklikler kaybolur. API açıkken çalışmaz, önce `stop-demo.ps1`.
 
-Aynı işi elle yapmak için:
+### Demo veritabanını tamamen sıfırlama
+
+`-Reset` yalnızca demo kliniğini yeniler. Eskiden kalan test kliniklerini de temizleyip boş bir veritabanıyla başlamak için:
+
+> ⚠️ **Geri alınamaz.** Bu bilgisayardaki tüm yerel PlanMi veritabanlarını siler: demo kliniği, elle açılan klinikler, kullanıcılar, randevular ve
+> E2E veritabanı. Yedek alınmaz. Yalnızca bilerek ve gerekli onay verildikten sonra çalıştırın; gerçek veri olan ortamda **asla** kullanmayın.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\stop-demo.ps1            # 1) demoyu kapatın (npm run serve açıksa onu da Ctrl+C ile)
+$onay = Read-Host 'Tüm yerel PlanMi verisi kalıcı olarak silinecek. Onaylıyorsanız SIL yazın'
+if ($onay -ceq 'SIL') { docker compose down -v } else { 'Vazgeçildi, hiçbir şey silinmedi.' }   # 2) geri alınamaz adım
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1 -Reset    # 3) boş veritabanını ve demo kliniğini yeniden kurar
+```
+
+Üç adımı sırayla, tek tek çalıştırın. Yüklenen görseller (`uploads/`) veritabanında değildir, bu adım onlara dokunmaz.
+
+Demoyu betiksiz, elle açmak için:
 
 ```powershell
 docker compose up -d sqlserver mailpit
@@ -267,7 +283,7 @@ docker compose ps
 ```
 `sqlserver` satırında `healthy` görünene kadar bekleyin (ilk seferde imaj indirilir, birkaç dakika sürebilir). 1433 portu doluysa (bilgisayarda
 kurulu bir SQL Server varsa) onu durdurun. Veritabanı `sqldata` biriminde kalır; sıfırlamak için `docker compose down -v`
-(**tüm yerel veriyi siler**).
+(**tüm yerel veriyi siler, geri alınamaz**; adımlar: [Demo veritabanını tamamen sıfırlama](#demo-veritabanını-tamamen-sıfırlama)).
 
 ### 4) Veritabanı (migration)
 Ayrı bir adım gerekmez: API her açılışta bekleyen migration'ları uygular, veritabanında süper admin yoksa ilk süper admini oluşturur
@@ -408,7 +424,7 @@ dotnet test backend/PlanMi.slnx      # birim + entegrasyon; Docker Desktop açı
 cd frontend; npx tsc -b; npm run lint; npm test; npm run i18n:check; npm run build; cd ..
 ```
 ```powershell
-cd e2e; npm test; cd ..              # uçtan uca testler; API ve web açık olmalı (aşağıya bakın)
+cd e2e; npm test; cd ..              # uçtan uca testler; önce başka pencerede: npm run serve (aşağıya bakın)
 ```
 **Windows CI** (`.github/workflows/windows.yml`, `windows-latest`): backend birim testleri + frontend tsc/lint/Vitest/build. Entegrasyon testleri ve E2E Linux'ta koşar.
 
@@ -511,22 +527,29 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, "isminiz olmadan iletilir" bilgisi, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, isimsiz yorumlar). |
 | `kvkk.e2e.js` | KVKK (4.3): hasta e-postasındaki "Verilerimin silinmesini istiyorum" bağlantısı (TR/EN) → talep sayfası (mobil TR + masaüstü EN; belirteç adresten silinir, onay kutusu zorunlu, yenilemede "alındı") → Özet uyarısı → Veri talepleri (kaç gündür bekliyor, "Bu işlem geri alınamaz" penceresi gelecek randevuyla, onay sonrası "Anonim hasta", gerekçeli red, saklama süresi uyarısı ve listesi, mobil) → Mailpit'te sonuç e-postaları (ayrı iptal e-postası yok) → süper admin "Zamanlanmış işler" kuru çalıştırma; panel ekranlarında axe taraması. |
 | `roles.e2e.js` | Her rol (süper admin, süper adminin salt okunur görüntüleme oturumu, yönetici, hekim, hesabı hekim profiline bağlı olmayan hekim, sekreter) menüsündeki tüm panel sayfalarını gezer: 4xx/5xx yanıt, konsol hatası ("Failed to load resource" dahil) ve hata kutusu olmamalı; süper admin kendi sayfalarında hiçbir klinik ucunu çağırmaz, Özet'te platform sayılarını ve son KVKK gece işini (hatasız/hatalı/hiç çalışmamış) görür; bağlı olmayan hekim Özet, Takvim, Çalışma planı ve Raporlar'da hata yerine açıklama görür (TR/EN), hesabı bağlanınca açıklama kalkar. |
+| `session.e2e.js` | Hesap değişince önceki hesabın verisi görünmez: iki klinikle aynı sekmede, yenilemeden çıkış → giriş, oturumun sona ermesi, çıkıştan sonra dönen kayıt ve token yenilemesi, süper admin görüntüleme oturumunun başlangıcı, bitişi ve süresinin dolması. Ekran her değişiklikte önceki kliniğin hekim, hasta, ünite ve telefonu için taranır; çıkışta tarayıcıda yalnızca dil tercihi kalır. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
-Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):
+Lokal çalıştırma (Docker Desktop açıkken, repo kökünden). Testler demo veritabanını (`PlanMi`) kullanmaz: ayrı `PlanMiE2E` veritabanı, ayrı
+portlar (API 5081, web 5174) ve ayrı görsel klasörü (`uploads/e2e`) vardır; demo açıkken de çalışır.
 
 ```powershell
-# API'yi giriş limiti yükseltilmiş olarak başlatın (testler aynı IP'den çok sayıda giriş yapar)
-$env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "1000"; $env:RateLimits__OtpPerHour = "1000"; $env:RateLimits__BookingPerHour = "1000"; $env:RateLimits__AiPerHour = "1000"; $env:RateLimits__AiContentPerHour = "1000"
-dotnet run --project backend/src/PlanMi.Api        # Development'ta AI sahte sağlayıcıdır
-cd frontend; npm run dev                     # ayrı terminalde
-cd e2e; npm ci; npx playwright install chromium   # üçüncü terminalde, repo kökünden; kurulum yalnızca ilk sefer
-npm test                                     # hepsi (13 betik)
+cd e2e; npm ci; npx playwright install chromium   # yalnızca ilk sefer (frontend paketleri de kurulu olmalı: cd frontend; npm ci)
+npm run serve                                # E2E ortamını açar; "E2E ortamı hazır" yazınca pencere açık kalsın, sonunda Ctrl+C
+```
+```powershell
+cd e2e; npm test                             # ikinci pencerede: hepsi (14 betik)
 node run.js onboarding                       # yalnızca biri
 ```
 
-- Adresler ortam değişkeniyle değişir: `E2E_WEB_URL` (varsayılan `http://localhost:5173`), `E2E_API_URL`
-  (`http://localhost:5080`), `E2E_MAILPIT_URL` (`http://localhost:8025`), `E2E_SUPERADMIN_EMAIL` / `E2E_SUPERADMIN_PASSWORD`
+- `npm run serve` (`e2e/serve.js`) SQL Server ve Mailpit'i başlatır, API'yi ve web'i derler, `PlanMiE2E` veritabanını yoksa kurar ve ikisini açar.
+  Kod değişince Ctrl+C ile kapatıp yeniden çalıştırın (derlenmiş sürüm sunulur, CI'daki gibi).
+  Bağlantı dizesini `.env`'den alır, yalnızca veritabanı adını değiştirir. Limitler yükseltilmiş, AI sahte, e-postalar yalnızca Mailpit'e
+  gider (`.env`'de Brevo veya Groq ayarı olsa bile). Ctrl+C yalnızca E2E API'sini ve web'ini kapatır; konteynerler için `stop-demo.ps1`.
+- Testler başlamadan önce ortamı denetler: E2E ortamı kapalıysa veya adres demo veritabanına bağlıysa (demo kliniği varsa) hiçbir şey
+  oluşturmadan durur. `start-demo.ps1` her zaman `.env`'deki veritabanını (`PlanMi`) kullanır.
+- Adresler ortam değişkeniyle değişir: `E2E_WEB_URL` (varsayılan `http://localhost:5174`), `E2E_API_URL`
+  (`http://localhost:5081`), `E2E_MAILPIT_URL` (`http://localhost:8025`, demo ile ortak), `E2E_SUPERADMIN_EMAIL` / `E2E_SUPERADMIN_PASSWORD`
   (varsayılan geliştirme hesabı). Ekran görüntüleri `e2e/shots/` klasörüne yazılır (`E2E_SHOTS_DIR`; repoya girmez).
 - Her betik kendi yeni kliniğini oluşturur; mevcut veriye dokunmaz, tekrar tekrar çalıştırılabilir.
 - **CI:** `.github/workflows/e2e.yml` main'e her push/merge'de ve elle (Actions → *E2E (Playwright)* → *Run workflow*)
@@ -727,7 +750,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 
 ## Güvenlik ve KVKK notları
 - **Şifreler:** ASP.NET Identity `PasswordHasher` (PBKDF2) ile hash'lenir. Politika: en az 10 karakter, harf ve rakam. 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.
-- **Token'lar:** Access token 15 dakika geçerlidir ve tarayıcıda yalnızca bellekte tutulur. Refresh token her kullanımda yenilenir; daha önce kullanılmış bir refresh token tekrar gelirse kullanıcının tüm oturumları kapatılır. Refresh token tarayıcıda `localStorage`'da tutulur. Bu, frontend ve API farklı alan adlarında çalıştığı için seçilmiş pratik bir çözümdür ve XSS riskine karşı hassastır. Canlıya özel alan adıyla geçildiğinde httpOnly cookie'ye geçiş değerlendirilecek.
+- **Token'lar:** Access token 15 dakika geçerlidir ve tarayıcıda yalnızca bellekte tutulur. Refresh token her kullanımda yenilenir; daha önce kullanılmış bir refresh token tekrar gelirse kullanıcının tüm oturumları kapatılır. Giriş, çıkış, oturumun sona ermesi ve görüntüleme oturumu geçişlerinde tarayıcıdaki veri önbelleği ve sekme verileri silinir, yalnızca dil tercihi kalır. Refresh token tarayıcıda `localStorage`'da tutulur. Bu, frontend ve API farklı alan adlarında çalıştığı için seçilmiş pratik bir çözümdür ve XSS riskine karşı hassastır. Canlıya özel alan adıyla geçildiğinde httpOnly cookie'ye geçiş değerlendirilecek.
 - **Veritabanındaki token'lar:** Şifre sıfırlama ve diğer tüm link token'ları veritabanında yalnızca SHA-256 hash'i olarak saklanır.
 - **Audit log:** Süper adminin tüm değiştirici işlemleri ve klinik paneline her erişimi; ayrıca giriş, şifre değişikliği ve personel değişiklikleri.
 - **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
