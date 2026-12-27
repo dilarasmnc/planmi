@@ -16,8 +16,16 @@ kurulu. Aynı gün eklenenler:
 - Demo betikleri: `scripts/start-demo.ps1` (`-Reset`: `seed-demo`) ve `scripts/stop-demo.ps1` (veritabanı verisi silinmez).
 - Windows CI (`.github/workflows/windows.yml`): backend birim testleri + frontend tsc/lint/Vitest/build. Deploy'un ön kontrolü bu iş akışını beklemez.
 - Panel sayfaları ayrı paketlerde (ana paket 662 → 490 kB; "Tasarım" → "Panel paketleri").
+- Süper admin özeti klinik uçlarını çağırmıyor (403 düzeltmesi; yalnızca karşılama görünür). `e2e/roles.e2e.js` her rolün menüsündeki tüm sayfaları
+  gezer: 4xx/5xx yanıt veya konsol hatası testi düşürür.
+- npm, Playwright (1.66.1) ve System.IdentityModel.Tokens.Jwt küçük/yama güncellemeleri. Büyük sürümler bilinçli olarak bekliyor: @fontsource 6,
+  .NET 11 paketleri (proje .NET 10 LTS'te), MailKit 5, Test.Sdk 18, coverlet 10, xunit.runner.visualstudio 4, xunit.v3.
+- README görüntüleri `node e2e/screenshots.js` ile demo kliniğinden üretilir (önce `start-demo.ps1 -Reset`; README → "Ekran görüntülerini yenileme").
+- **xunit.v3 geçişi (yalnızca plan, onay bekliyor):** geçici kopyada denendi, 326 + 127 test geçti. .NET 10 SDK'da `xunit.v3` 4.x şimdiki `dotnet test`
+  (VSTest) kipinde çalışmaz; `xunit.v3.mtp-off` 4.0.4 + `xunit.runner.visualstudio` 4.0.2 + iki test projesinde `OutputType=Exe` +
+  `PlanMiFactory`'de `ValueTask` yeter, CI komutları değişmez. 242 yerde xUnit1051 uyarısı (CancellationToken) çıkar.
 
-Testler: 326 birim + 127 entegrasyon + 24 Vitest + 12 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Testler: 326 birim + 127 entegrasyon + 24 Vitest + 13 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 **Açık kodlama görevi yok**; Dilara'nın yeni talimatı beklenir.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
@@ -102,7 +110,7 @@ backend/tests/PlanMi.UnitTests     saf iş kuralları
 backend/tests/PlanMi.IntegrationTests  WebApplicationFactory + Testcontainers SQL Server
 frontend/src/{api,i18n,theme,components,features/*}
 scripts/                           demo başlat/kapat (PowerShell), repo temizliği denetimi (bash)
-e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; CI: e2e.yml)
+e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; CI: e2e.yml); screenshots.js: README görüntüleri
 ```
 
 ## Mimari kurallar
