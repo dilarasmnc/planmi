@@ -18,7 +18,21 @@ interface Dashboard {
   openDataRequests: number; retentionUpcoming: number
 }
 
+/** Süper adminin (görüntüleme oturumu yokken) kliniği yoktur: klinik uçları 403 döner, bu yüzden hiçbiri çağrılmaz. */
 export function DashboardPage() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const { inClinic } = useClinicAccess()
+  if (inClinic) return <ClinicDashboard />
+  return (
+    <div>
+      <h1 style={{ marginBottom: '.15rem' }}>{t('auth.welcome', { name: user?.fullName })}</h1>
+      <p className="muted" style={{ margin: 0 }}>{t(`roles.${user?.role}`)}</p>
+    </div>
+  )
+}
+
+function ClinicDashboard() {
   const { t, i18n } = useTranslation()
   const { user, viewSession } = useAuth()
   const { isClinicAdmin } = useClinicAccess()
@@ -27,7 +41,6 @@ export function DashboardPage() {
   const { data: dentists } = useQuery({
     queryKey: ['dentists'],
     queryFn: () => api<Dentist[]>('/api/v1/clinic/dentists'),
-    enabled: !!viewSession || user?.role !== 'SuperAdmin',
   })
   const withoutTreatments = (dentists ?? []).filter((d) => d.isActive && d.hasNoTreatmentTypes)
   const steps = useSetupSteps(isClinicAdmin)

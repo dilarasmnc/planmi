@@ -510,6 +510,7 @@ Gerçek API + SQL Server + Mailpit + web arayüzü üzerinde Chromium ile panel 
 | `reminders.e2e.js` | Kontrol hatırlatması ayarı varsayılan kapalı ve açıklaması, personel formunda isteğe bağlı işaretsiz onay kutusu, Özet'te uzun süredir onay bekleyenler uyarısı, e-postadaki "bu hatırlatmaları almak istemiyorum" sayfası (geçersiz bağlantı, başarı, belirteç adreste değil başlıkta ve adres çubuğundan silinir; mobil TR + masaüstü EN). |
 | `survey.e2e.js` | İç memnuniyet anketi sayfası (mobil TR + masaüstü EN): geçersiz bağlantı, puansız gönderim engeli ve odak, isteğe bağlı yorum + "sağlık bilgisi yazmayın" uyarısı + karakter sayacı, "isminiz olmadan iletilir" bilgisi, belirteç adreste değil başlıkta, teşekkür; yanıtlanmış / süresi dolmuş bağlantı; kart içi taşma yok; panel raporundaki anket kartı (ortalama, yanıt oranı, dağılım, isimsiz yorumlar). |
 | `kvkk.e2e.js` | KVKK (4.3): hasta e-postasındaki "Verilerimin silinmesini istiyorum" bağlantısı (TR/EN) → talep sayfası (mobil TR + masaüstü EN; belirteç adresten silinir, onay kutusu zorunlu, yenilemede "alındı") → Özet uyarısı → Veri talepleri (kaç gündür bekliyor, "Bu işlem geri alınamaz" penceresi gelecek randevuyla, onay sonrası "Anonim hasta", gerekçeli red, saklama süresi uyarısı ve listesi, mobil) → Mailpit'te sonuç e-postaları (ayrı iptal e-postası yok) → süper admin "Zamanlanmış işler" kuru çalıştırma; panel ekranlarında axe taraması. |
+| `roles.e2e.js` | Her rol (süper admin, süper adminin salt okunur görüntüleme oturumu, yönetici, hekim, sekreter) menüsündeki tüm panel sayfalarını gezer: 4xx/5xx yanıt, konsol hatası ("Failed to load resource" dahil) ve hata kutusu olmamalı; süper admin kendi sayfalarında hiçbir klinik ucunu çağırmaz. |
 | `schedule.e2e.js` | Çalışma planı (bölünmüş mesai, mola doğrulaması), hekim izni (etkilenen randevu uyarısı), klinik tatili, takvimde "İzinli" / "Tatil" gölgeleri, mobil. |
 
 Lokal çalıştırma (API, web ve `docker compose up -d sqlserver mailpit` açıkken):
@@ -520,7 +521,7 @@ $env:RateLimits__AuthPerMinute = "1000"; $env:RateLimits__PublicPerMinute = "100
 dotnet run --project backend/src/PlanMi.Api        # Development'ta AI sahte sağlayıcıdır
 cd frontend; npm run dev                     # ayrı terminalde
 cd e2e; npm ci; npx playwright install chromium   # üçüncü terminalde, repo kökünden; kurulum yalnızca ilk sefer
-npm test                                     # hepsi (12 betik)
+npm test                                     # hepsi (13 betik)
 node run.js onboarding                       # yalnızca biri
 ```
 
