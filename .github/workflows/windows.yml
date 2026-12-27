@@ -1,0 +1,46 @@
+name: Windows
+
+# Yalnızca Windows'ta görülen sorunları yakalar: dosya adında büyük/küçük harf farkı, CRLF satır sonları, yol ayırıcıları.
+# Bilerek hafif: entegrasyon testleri ve E2E Linux'ta koşar (backend.yml, e2e.yml). Deploy bu iş akışını beklemez.
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", ".gitattributes", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["backend/**", "frontend/**", ".gitattributes", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  backend:
+    name: Backend birim testleri
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - run: dotnet test backend/tests/PlanMi.UnitTests -c Release
+
+  frontend:
+    name: Frontend (tsc, lint, Vitest, build)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_API_BASE_URL: "http://localhost:5080"   # yalnızca derleme denetimi; çıktı yayınlanmaz

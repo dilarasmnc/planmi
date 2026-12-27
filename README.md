@@ -410,6 +410,8 @@ cd frontend; npx tsc -b; npm run lint; npm test; npm run i18n:check; npm run bui
 ```powershell
 cd e2e; npm test; cd ..              # uçtan uca testler; API ve web açık olmalı (aşağıya bakın)
 ```
+**Windows CI** (`.github/workflows/windows.yml`, `windows-latest`): backend birim testleri + frontend tsc/lint/Vitest/build. Entegrasyon testleri ve E2E Linux'ta koşar.
+
 Repo temizliği (build çıktısı/.env repoda olmamalı, yalnızca harf büyüklüğüyle ayrılan dosya adı olmamalı; CI'da da çalışır), **Git Bash** penceresinde: `bash scripts/check-no-build-output.sh`.
 - **Birim testleri:** tenant filtresi ve klinikler arası yazma koruması, şifre politikası, slug kuralları,
   slot motoru (mesai/mola/izin/acil blok/yaz saati), randevu durum geçişleri, telefon doğrulama.
