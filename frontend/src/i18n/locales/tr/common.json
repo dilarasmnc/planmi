@@ -109,6 +109,17 @@
     "start": "Başlat"
   },
   "admin": {
+    "summary": {
+      "clinicsTotal": "Toplam klinik",
+      "clinicsActive": "Aktif klinik",
+      "clinicsSuspended": "Askıdaki klinik",
+      "users": "Toplam kullanıcı",
+      "openJobs": "Zamanlanmış işleri aç",
+      "lastRun": "Son çalışma",
+      "noErrors": "Hatasız",
+      "neverRun": "Henüz çalışmadı.",
+      "dryRunNote": "Kuru çalıştırmalar sayılmaz."
+    },
     "clinicsTitle": "Klinikler",
     "newClinic": "Yeni klinik",
     "clinicName": "Klinik adı",

@@ -4,6 +4,7 @@ using PlanMi.Api.Auth;
 using PlanMi.Application.Admin;
 using PlanMi.Application.Common;
 using PlanMi.Domain.Enums;
+using PlanMi.Jobs.Privacy;
 
 namespace PlanMi.Api.Controllers;
 
@@ -13,6 +14,10 @@ namespace PlanMi.Api.Controllers;
 [Authorize(Policy = Policies.SuperAdmin)]
 public sealed class AdminController(SuperAdminService svc) : ControllerBase
 {
+    /// <summary>Süper adminin özet sayfası: platform sayıları ve son KVKK gece işi.</summary>
+    [HttpGet("summary")]
+    public Task<PlatformSummary> Summary(CancellationToken ct) => svc.SummaryAsync(KvkkJob.JobName, ct);
+
     // ---- Klinikler ----
     [HttpGet("clinics")]
     public Task<PagedResult<ClinicListItem>> ListClinics([FromQuery] string? search, [FromQuery] ClinicStatus? status,

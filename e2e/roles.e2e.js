@@ -90,6 +90,45 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   await sa.page.goto(WEB + '/panel')
   await settled(sa.page)
   await sa.page.screenshot({ path: shot('roles', '1-super-admin-ozet') })
+  const saToken = (await call(null, 'POST', '/api/v1/auth/login', { email: SA_EMAIL, password: SA_PASSWORD })).accessToken
+  // Aynı anda çalışan başka betikler klinik ekleyebilir: ekrandaki sayılar sayfanın kendi aldığı yanıtla karşılaştırılır.
+  const [res] = await Promise.all([sa.page.waitForResponse('**/api/v1/admin/summary'), sa.page.reload()])
+  const sum = await res.json()
+  await settled(sa.page)
+  const tile = async (k) => Number((await sa.page.locator(`[data-stat=${k}] .stat-value`).textContent()).replace(/\D/g, ''))
+  const shown = [await tile('clinicsTotal'), await tile('clinicsActive'), await tile('clinicsSuspended'), await tile('users')]
+  check(shown.join() === [sum.clinicsTotal, sum.clinicsActive, sum.clinicsSuspended, sum.userCount].join() && shown[0] === shown[1] + shown[2],
+    `platform özeti: toplam/aktif/askıda/kullanıcı ${shown.join(' / ')}`)
+  const listed = await call(saToken, 'GET', '/api/v1/admin/clinics?pageSize=1')
+  check(shown[0] > 0 && shown[0] <= listed.total, 'platform özeti klinik listesiyle tutarlı')
+  await sa.page.click('[data-testid=summary-kvkk] a')
+  await sa.page.waitForURL('**/panel/admin/jobs')
+  // Gece işinin üç durumu (gerçek iş çalıştırılmaz, yanıt taklit edilir): hatasız, hatalı, hiç çalışmamış
+  const kvkkCard = async (lastKvkkRun, lang) => {
+    await sa.page.route('**/api/v1/admin/summary', (r) => r.fulfill({
+      json: { ...sum, lastKvkkRun }, headers: { 'Access-Control-Allow-Origin': WEB, 'Access-Control-Allow-Credentials': 'true' },
+    }))
+    await sa.page.goto(WEB + '/panel')
+    await sa.page.selectOption('.topbar select', lang)
+    await settled(sa.page)
+    const text = await sa.page.locator('[data-testid=summary-kvkk]').innerText()
+    await sa.page.unroute('**/api/v1/admin/summary')
+    return text
+  }
+  const startedAtUtc = '2026-12-26T00:00:00Z'
+  let card = await kvkkCard({ startedAtUtc, trigger: 'Schedule', errorCount: 0 }, 'tr')
+  check(/Son çalışma: 2[56]\.12\.2026/.test(card) && card.includes('Hatasız'), 'KVKK gece işi: tarih ve "Hatasız"')
+  card = await kvkkCard({ startedAtUtc, trigger: 'Schedule', errorCount: 2 }, 'tr')
+  check(card.includes('2 hata') && !card.includes('Hatasız'), 'KVKK gece işi: hata sayısı')
+  await sa.page.setViewportSize({ width: 375, height: 800 })
+  card = await kvkkCard({ startedAtUtc, trigger: 'Schedule', errorCount: 1 }, 'en')
+  check(/Last run: 2[56]\/12\/2026/.test(card) && card.includes('1 error'), 'KVKK gece işi (EN): tarih ve hata')
+  check(await sa.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'platform özeti mobilde taşmaz')
+  await sa.page.screenshot({ path: shot('roles', '1-super-admin-ozet-mobil-en') })
+  await sa.page.setViewportSize({ width: 1280, height: 900 })
+  card = await kvkkCard(null, 'tr')
+  check(card.includes('Henüz çalışmadı.'), 'KVKK gece işi: hiç çalışmamış')
+  check(clinicCalls.length === 0 && sa.seen.length === 0, `platform özeti: klinik ucu yok, hata yok ${[...clinicCalls, ...sa.seen].join(' | ')}`)
 
   // 2) Süper admin salt okunur görüntüleme oturumunda klinik panelini gezer, sonra çıkar
   await sa.page.goto(WEB + '/panel/admin/clinics')

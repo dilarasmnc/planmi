@@ -109,6 +109,17 @@
     "start": "Start"
   },
   "admin": {
+    "summary": {
+      "clinicsTotal": "Total clinics",
+      "clinicsActive": "Active clinics",
+      "clinicsSuspended": "Suspended clinics",
+      "users": "Total users",
+      "openJobs": "Open scheduled jobs",
+      "lastRun": "Last run",
+      "noErrors": "No errors",
+      "neverRun": "Has not run yet.",
+      "dryRunNote": "Dry runs are not counted."
+    },
     "clinicsTitle": "Clinics",
     "newClinic": "New clinic",
     "clinicName": "Clinic name",

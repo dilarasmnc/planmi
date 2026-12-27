@@ -6,6 +6,7 @@ import type { AppointmentItem, Dentist } from '../../api/types'
 import { useAuth, useClinicAccess } from '../../auth/AuthContext'
 import { DentistNotLinked } from '../../components/DentistNotLinked'
 import { ErrorAlert } from '../../components/ui'
+import { PlatformSummary } from '../admin/PlatformSummary'
 import { useClinicData, useLocalized, useOwnDentist } from '../calendar/data'
 import { formatDate, formatDay, hhmm, utcToZoned } from '../calendar/time'
 import '../calendar/calendar.css'
@@ -19,16 +20,19 @@ interface Dashboard {
   openDataRequests: number; retentionUpcoming: number
 }
 
-/** Süper adminin (görüntüleme oturumu yokken) kliniği yoktur: klinik uçları 403 döner, bu yüzden hiçbiri çağrılmaz. */
+/** Süper adminin (görüntüleme oturumu yokken) kliniği yoktur: klinik uçları 403 döner, bu yüzden hiçbiri çağrılmaz, platform özeti gösterilir. */
 export function DashboardPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const { inClinic } = useClinicAccess()
   if (inClinic) return <ClinicDashboard />
   return (
-    <div>
-      <h1 style={{ marginBottom: '.15rem' }}>{t('auth.welcome', { name: user?.fullName })}</h1>
-      <p className="muted" style={{ margin: 0 }}>{t(`roles.${user?.role}`)}</p>
+    <div className="stack">
+      <div>
+        <h1 style={{ marginBottom: '.15rem' }}>{t('auth.welcome', { name: user?.fullName })}</h1>
+        <p className="muted" style={{ margin: 0 }}>{t(`roles.${user?.role}`)}</p>
+      </div>
+      <PlatformSummary />
     </div>
   )
 }

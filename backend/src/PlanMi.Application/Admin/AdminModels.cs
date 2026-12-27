@@ -4,6 +4,10 @@ namespace PlanMi.Application.Admin;
 
 public sealed record ClinicListItem(Guid Id, string Name, string Slug, ClinicStatus Status, string? City, int UserCount, DateTime CreatedAtUtc);
 
+/// <summary>Süper admin özeti: yalnızca platform sayıları; klinik verisi ve hata ayrıntısı yok (ayrıntı: Zamanlanmış işler).</summary>
+public sealed record PlatformSummary(int ClinicsTotal, int ClinicsActive, int ClinicsSuspended, int UserCount, LastJobRun? LastKvkkRun);
+public sealed record LastJobRun(DateTime StartedAtUtc, JobTrigger Trigger, int ErrorCount);
+
 public sealed record ClinicDetail(
     Guid Id, string Name, string Slug, ClinicType ClinicType, ClinicStatus Status, string TimeZoneId, Language DefaultLanguage,
     string? Phone, string? Email, string? Address, string? City, string? District,

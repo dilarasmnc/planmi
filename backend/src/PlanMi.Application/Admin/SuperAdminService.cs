@@ -20,6 +20,22 @@ public sealed class SuperAdminService(
     ITokenService tokens,
     IAuditLogger audit)
 {
+    // ---------------- Özet ----------------
+
+    /// <summary>
+    /// Klinik ve kullanıcı sayıları (kullanıcı: pasifler ve süper adminler dahil, Kullanıcılar sayfasının toplamı) ile işin son gerçek
+    /// çalıştırması. Kuru çalıştırma hiçbir şey yapmadığı için "son çalışma" sayılmaz.
+    /// </summary>
+    public async Task<PlatformSummary> SummaryAsync(string kvkkJobName, CancellationToken ct)
+    {
+        var active = await db.Clinics.CountAsync(c => c.Status == ClinicStatus.Active, ct);
+        var suspended = await db.Clinics.CountAsync(c => c.Status == ClinicStatus.Suspended, ct);
+        var users = await db.Users.CountAsync(ct);
+        var last = await db.JobRuns.AsNoTracking().Where(r => r.Job == kvkkJobName && !r.DryRun).OrderByDescending(r => r.CreatedAtUtc)
+            .Select(r => new LastJobRun(r.CreatedAtUtc, r.Trigger, r.ErrorCount)).FirstOrDefaultAsync(ct);
+        return new(active + suspended, active, suspended, users, last);
+    }
+
     // ---------------- Klinikler ----------------
 
     public async Task<PagedResult<ClinicListItem>> ListClinicsAsync(string? search, ClinicStatus? status, int page, int pageSize, CancellationToken ct)
