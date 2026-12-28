@@ -150,7 +150,7 @@ export function AppointmentDetailModal({ id, isFrontDesk, onClose, onBookSession
 
         {move && (
           <div className="card inset">
-            <div className="grid-3">
+            <div className="grid-3 move-grid">
               <div className="field"><label htmlFor="md">{t('appointment.date')}</label>
                 <DateInput id="md" value={move.date} onChange={(v) => setMove({ ...move, date: v })} /></div>
               <div className="field"><label htmlFor="mt">{t('appointment.time')}</label>

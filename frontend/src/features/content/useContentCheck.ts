@@ -5,7 +5,8 @@ import type { ContentCheckResponse, ContentFinding } from './types'
 
 /**
  * Yasak ifade denetimi (sunucudaki tek liste: `Ai/ProhibitedPhrases.cs`). Yazarken 500 ms bekleyip denetler; yalnızca uyarı
- * içindir, hiçbir kaydı engellemez. Hata olursa (ör. süper admin salt okunur oturumu) sessizce uyarı göstermez.
+ * içindir, hiçbir kaydı engellemez. Hata olursa sessizce uyarı göstermez.
+ * Salt okunur oturumda çağrılmaz (`enabled`): sunucu isteği engeller ve denetim kaydına yazar.
  */
 export function useContentCheck(texts: Record<string, string | null | undefined>, enabled = true): (field: string) => ContentFinding[] {
   const payload = JSON.stringify(Object.fromEntries(Object.entries(texts).filter(([, v]) => v && v.trim())))

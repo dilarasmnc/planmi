@@ -207,7 +207,7 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
   const w = useContentCheck({
     'tagline.tr': f.tagline.tr, 'tagline.en': f.tagline.en, 'about.tr': f.about.tr, 'about.en': f.about.en,
     'seoTitle.tr': f.seoTitle.tr, 'seoTitle.en': f.seoTitle.en, 'seoDescription.tr': f.seoDescription.tr, 'seoDescription.en': f.seoDescription.en,
-  })
+  }, canEdit)
   const warn = (k: string) => ({ tr: w(`${k}.tr`), en: w(`${k}.en`) })
   // "Uygula": taslak yalnızca forma aktarılır; sayfa "Kaydet" ile değişir
   const applyTo = (k: 'tagline' | 'about' | 'seoTitle' | 'seoDescription') => (lang: DraftLang, d: { text: string }) =>

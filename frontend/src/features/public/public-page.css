@@ -71,7 +71,7 @@ main#top { flex: 1; }
 
 .pp-faq { display: flex; flex-direction: column; gap: .6rem; max-width: 48rem; }
 .pp-faq details { background: #fff; border: 1px solid var(--pm-border); border-radius: 10px; padding: 0 1rem; }
-.pp-faq summary { cursor: pointer; font-weight: 600; padding: .85rem 0; list-style-position: outside; }
+.pp-faq summary { cursor: pointer; font-weight: 600; padding: .85rem 0; margin-left: .9rem; list-style-position: outside; }
 .pp-faq details[open] summary { border-bottom: 1px solid var(--pm-border); margin-bottom: .5rem; }
 
 .pp-hours { border-collapse: collapse; width: 100%; max-width: 420px; font-variant-numeric: tabular-nums; }

@@ -98,8 +98,8 @@
     "welcome": "Hoş geldiniz, {{name}}"
   },
   "viewSession": {
-    "readonlyBanner": "{{clinic}} kliniğini SALT OKUNUR görüntülüyorsunuz. Tüm erişimleriniz denetim kaydına yazılır.",
-    "editBanner": "{{clinic}} kliniğinde DÜZENLEME MODUNDASINIZ. Tüm işlemleriniz denetim kaydına yazılır.",
+    "readonlyBanner": "{{clinic}} panelini SALT OKUNUR görüntülüyorsunuz. Tüm erişimleriniz denetim kaydına yazılır.",
+    "editBanner": "{{clinic}} panelinde DÜZENLEME MODUNDASINIZ. Tüm işlemleriniz denetim kaydına yazılır.",
     "exit": "Görüntülemeyi bitir",
     "open": "Paneli görüntüle",
     "title": "Klinik panelini görüntüle",
@@ -123,7 +123,7 @@
     "clinicsTitle": "Klinikler",
     "newClinic": "Yeni klinik",
     "clinicName": "Klinik adı",
-    "slug": "Sayfa adresi (slug)",
+    "slug": "Sayfa adresi",
     "slugHelp": "Küçük harf, rakam ve tire. Ör. ornek-dis → planmi.com/klinik/ornek-dis",
     "phone": "Telefon",
     "clinicEmail": "Klinik e-postası",
@@ -897,7 +897,7 @@
     "directions": "Yol tarifi al",
     "mapLabel": "{{name}} konumu",
     "emergency": "Acil durumda lütfen kliniği arayın:",
-    "poweredBy": "Bu sayfa şununla hazırlandı:",
+    "poweredBy": "Altyapı:",
     "book": "Randevu Al",
     "bookTreatment": "Bu tedavi için randevu al",
     "bookByPhoneAria": "{{label}}: kliniği arayın ({{phone}})",

@@ -69,6 +69,11 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   })
   await call(c.admin, 'PUT', `/api/v1/clinic/dentists/${d.id}/schedule`, standardWeek())
   await call(c.admin, 'POST', '/api/v1/clinic/units', { name: 'Ünite 2', isActive: true, displayOrder: 1 })
+  // Dolu sayfa metni: salt okunur oturumda düzenleyicinin yasak ifade denetimi (POST) çağrılmamalı
+  const empty = { tr: '', en: '' }
+  await call(c.admin, 'PUT', '/api/v1/clinic/page', {
+    tagline: { tr: 'Kadıköy diş kliniği', en: '' }, about: { tr: 'Muayene ve dolgu yapılır.', en: '' }, seoTitle: empty, seoDescription: empty, showMap: false,
+  })
 
   const browser = await chromium.launch()
   const open = async (email, password) => {

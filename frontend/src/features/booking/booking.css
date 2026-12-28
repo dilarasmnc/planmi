@@ -18,8 +18,8 @@
   padding: 0; font: inherit; color: var(--pm-muted); font-size: .78rem; text-align: center; }
 .bk-progress li > *::before { content: ''; display: block; height: 4px; width: 100%; border-radius: 4px; background: var(--pm-border); order: -1; }
 .bk-progress-done > *::before, .bk-progress-current > *::before { background: var(--pm-cta) !important; }
-.bk-progress-done button { cursor: pointer; color: var(--pm-cta); }
-.bk-progress-current > * { color: var(--pm-text); font-weight: 600; }
+.bk-progress .bk-progress-done button { cursor: pointer; color: var(--pm-cta); }
+.bk-progress .bk-progress-current > * { color: var(--pm-text); font-weight: 600; }
 .bk-dot { display: none; }
 .bk-pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .bk-progress-todo .bk-pname, .bk-progress-done .bk-pname { opacity: 0; height: 0; }

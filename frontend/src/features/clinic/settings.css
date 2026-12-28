@@ -40,6 +40,7 @@
 .setup-steps li.done .step-text { color: var(--pm-muted); text-decoration: line-through; }
 .setup-steps .step-text { flex: 1; }
 .sched-h2 { font-size: 1.1rem; margin: 0; }
+.sched-h2 + .grid-2, .sched-h2 + .alert, .sched-h2 + .stat-row { margin-top: .75rem; }
 .person-actions { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; flex-wrap: wrap; }
 .hours-row .sched-range { justify-self: start; }
 

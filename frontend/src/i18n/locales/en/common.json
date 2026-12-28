@@ -123,7 +123,7 @@
     "clinicsTitle": "Clinics",
     "newClinic": "New clinic",
     "clinicName": "Clinic name",
-    "slug": "Page address (slug)",
+    "slug": "Page address",
     "slugHelp": "Lowercase letters, digits and hyphens, e.g. sample-dental → planmi.com/klinik/sample-dental",
     "phone": "Phone",
     "clinicEmail": "Clinic email",

@@ -373,7 +373,7 @@ public sealed class DemoSeeder(AppDbContext db, IHostEnvironment env, IConfigura
             });
             if (rnd.NextDouble() > 0.55) continue;
             var score = Pick(rnd, (0.55, 5), (0.25, 4), (0.10, 3), (0.06, 2), (0.04, 1));
-            var options = DemoContent.SurveyComments.Where(c => score >= 4 ? c.MinScore >= 3 : c.MinScore <= 3).ToArray();
+            var options = DemoContent.SurveyComments.Where(c => score >= 4 ? c.MinScore >= 3 : score == 3 ? c.MinScore <= 3 : c.MinScore == 1).ToArray();
             var comment = rnd.Next(3) == 0 ? options[rnd.Next(options.Length)] : default;
             db.SatisfactionSurveys.Add(new SatisfactionSurvey
             {

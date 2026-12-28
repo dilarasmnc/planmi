@@ -153,6 +153,6 @@ public static class DemoContent
         (4, "Hekim yapılacak işlemi adım adım anlattı.", "The dentist explained each step."),
         (3, "Resepsiyonla iletişim kolaydı.", "It was easy to reach the front desk."),
         (1, "Bekleme süresi uzundu.", "The waiting time was long."),
-        (1, "Yakında park yeri bulmak zordu.", "Parking nearby was hard to find."),
+        (1, "Yakınlarda park yeri bulmak zordu.", "Parking nearby was hard to find."),
     ];
 }

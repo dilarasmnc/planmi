@@ -117,7 +117,7 @@ export function ReportsPage() {
 
       {d && (
         <>
-          <p className="hint" style={{ margin: 0 }} data-testid="report-range">
+          <p className="hint" style={{ marginBottom: 0 }} data-testid="report-range">
             {formatDate(d.from, i18n.language)} – {formatDate(d.to, i18n.language)}
           </p>
           <StatTiles totals={d.totals} />
@@ -169,7 +169,8 @@ function StatTiles({ totals }: { totals: Totals }) {
 function niceMax(v: number) {
   if (v <= 4) return 4
   const step = Math.pow(10, Math.floor(Math.log10(v)))
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * step >= v) return m * step
+  for (const m of [1, 2, 3, 4, 6, 8, 10]) // eksenin ortası da tam sayı olsun
+    if (m * step >= v) return m * step
   return v
 }
 

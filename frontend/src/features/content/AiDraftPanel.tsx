@@ -69,7 +69,7 @@ export function AiDraftPanel({ target, targetId, label, testId, onApply }: {
       <div className="ai-draft-row">
         <button type="button" className="btn btn-outline btn-sm ai-draft-btn" data-testid={`${testId}-open`}
           onClick={() => { setOpen(true); setApplied(null) }} disabled={!info.data}>
-          <span aria-hidden="true">✦</span> {t('content.openDraft')}
+          <span aria-hidden="true">✦</span> {t('content.openDraft')}: {label}
         </button>
         {applied && <span className="hint ai-draft-applied" aria-live="polite" data-testid={`${testId}-applied`}>{t('content.appliedHint', { lang: applied.toUpperCase() })}</span>}
       </div>
