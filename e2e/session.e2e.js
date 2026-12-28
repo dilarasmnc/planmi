@@ -1,5 +1,6 @@
 // Oturum değişince önceki hesabın verisi ekranda kalmamalı: aynı sekmede, sayfa yenilenmeden çıkış → başka klinikle giriş, oturumun
-// sona ermesi ve süper admin görüntüleme oturumunun başlangıcı, bitişi ve süresinin dolması.
+// sona ermesi ve süper admin görüntüleme oturumunun başlangıcı, bitişi ve süresinin dolması. Ayrıca aynı tarayıcıda birden çok sekme:
+// bir sekmedeki değişiklik diğer panel sekmelerini kapatır, herkese açık sayfalara dokunmaz.
 const { chromium } = require('playwright')
 const {
   WEB, SA_EMAIL, SA_PASSWORD, check, shot, call, createClinicViaApi, standardWeek, todayIstanbul, login, run,
@@ -66,6 +67,29 @@ async function loginInPlace(page, c) {
   await page.click('button.btn-cta')
   await page.waitForURL('**/panel**')
 }
+/**
+ * Başka sekmeden yenilenen sayfa için gözcü: `forbid`den farklı olarak sayfa yenilense de çalışır. Dönen `start()` çağrısından sonra yasak
+ * sözcüklerden biri görünür olursa `seen`e yazılır (gizlenmiş sayfa sayılmaz).
+ */
+async function watchTab(page, words) {
+  const w = { seen: new Set(), on: false, start() { this.seen.clear(); this.on = true } }
+  await page.exposeFunction('__seen', (x) => { if (w.on) w.seen.add(x) })
+  await page.addInitScript((list) => {
+    const scan = () => {
+      if (!document.body || getComputedStyle(document.documentElement).display === 'none') return
+      const text = [document.body.textContent, ...[...document.querySelectorAll('input, textarea')].map((e) => e.value)].join('\n')
+      for (const x of list) if (text.includes(x)) window.__seen(`${x} @ ${location.pathname}`)
+    }
+    new MutationObserver(scan).observe(document, { childList: true, subtree: true, characterData: true })
+  }, Object.values(words))
+  return w
+}
+const markPage = (page) => page.evaluate(() => { window.__same = true })
+const samePage = (page) => page.evaluate(() => window.__same === true)
+/** Sekme, kendisine dokunulmadan verilen adrese yeniden yüklendi mi? */
+const reloadedTo = (page, path, why) => page.waitForFunction((x) => !window.__same && location.pathname === x && document.querySelector('h1, #email'), path, { timeout: 8000 })
+  .catch(() => { throw new Error(`CHECK FAILED: ${why} (sekme ${new URL(page.url()).pathname} adresinde kaldı)`) })
+
 const logout = (page) => page.locator('header.topbar button.btn-outline').click()
 const storedKeys = (page) => page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => k.startsWith('planmi.')).sort())
 
@@ -74,13 +98,19 @@ run('Oturum: hesap değişince önceki hesabın verisi görünmez', async () => 
   const B = { patient: 'Beril İkinci', dentist: 'Berk Sonraki', unit: 'Ünite Beta', phone: '0216 555 22 22' }
   const a = await clinicWith('oturum-a', A)
   const b = await clinicWith('oturum-b', B)
+  // Üçüncü sekmedeki hasta akışı için yayında bir sayfa
+  const settings = await call(a.admin, 'GET', '/api/v1/clinic/settings')
+  await call(a.admin, 'PUT', '/api/v1/clinic/settings', { ...settings, address: 'Moda Cd. No: 12', city: 'İstanbul', district: 'Kadıköy' })
+  const L = (tr) => ({ tr, en: null })
+  await call(a.admin, 'PUT', '/api/v1/clinic/page', { tagline: L(''), about: L('Kliniğimiz Moda’da.'), seoTitle: L(''), seoDescription: L(''), showMap: false })
+  await call(a.admin, 'POST', '/api/v1/clinic/page/publish', { publish: true })
   const browser = await chromium.launch()
   // Senaryolar ayrı tarayıcı oturumlarında aynı anda koşar; biri düşse de diğerlerinin sonucu görülür.
   const failures = []
   const running = []
   const scenario = (name, fn) => running.push((async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-    try { await fn(await context.newPage()) } catch (e) { failures.push(`${name}: ${e.message}`) }
+    try { await fn(await context.newPage(), context) } catch (e) { failures.push(`${name}: ${e.message}`) }
   })())
 
   // 1) Çıkış → başka klinikle giriş. Sunucu yanıtları geciktirilir ki önbellekten çizilen eski veri kaçmasın.
@@ -230,6 +260,102 @@ run('Oturum: hesap değişince önceki hesabın verisi görünmez', async () => 
     await page.waitForSelector('.view-banner', { state: 'detached', timeout: 10_000 }).catch(() => { throw new Error('CHECK FAILED: süre doldu ama klinik ekranı açık kaldı') })
     await page.waitForSelector('[data-testid=summary-kvkk]')
     check(!(await page.locator('body').innerText()).includes(A.dentist), 'görüntüleme süresi dolunca klinik ekranı kendiliğinden kapandı')
+  })
+
+  // 6) İki panel sekmesi + açık bir hasta randevu akışı. 1. sekmede çıkış → 2. sekme girişe gider; 1. sekmede B girer → 2. sekme B'ye geçer.
+  //    Hem BroadcastChannel hem de desteklenmeyen tarayıcıdaki `storage` yolu.
+  for (const mode of ['BroadcastChannel', 'storage']) {
+    scenario(`iki sekme: çıkış ve hesap değişimi (${mode})`, async (one, context) => {
+      if (mode === 'storage') await context.addInitScript(() => { delete window.BroadcastChannel })
+      const [two, patient] = [await context.newPage(), await context.newPage()]
+      const watch = await watchTab(two, A)
+      await login(one, a.email, a.password)
+      await two.goto(`${WEB}/panel`)
+      await visit(two, A)
+      await two.fill('#cn', 'Kaydedilmemiş klinik adı')
+      await two.evaluate(() => sessionStorage.setItem('planmi.manage.token', 'x'))
+      await patient.goto(`${WEB}/klinik/${a.slug}/randevu`)
+      await patient.locator('[data-testid=bk-step-1] button', { hasText: 'Muayene' }).first().click()
+      await patient.waitForSelector('[data-testid=bk-step-2]')
+      await Promise.all([two, patient].map(markPage))
+
+      await logout(one)
+      await reloadedTo(two, '/login', 'bir sekmede çıkış yapılınca diğer sekme giriş sayfasına gitti')
+      watch.start()
+      const keys = await storedKeys(two)
+      check(!keys.some((k) => k !== 'planmi.lang'), `${mode}: çıkışta diğer sekmenin verisi de silindi (${keys.join(', ')})`)
+
+      await markPage(two)
+      await loginInPlace(one, b)
+      await reloadedTo(two, '/panel', 'bir sekmede başka hesapla girilince diğer sekme yeni hesaba geçti')
+      await visit(two, B)
+      await visit(one, B)
+      check(watch.seen.size === 0, `${mode}: diğer sekmede önceki kliniğin verisi hiç görünmedi ${[...watch.seen].join(' | ')}`)
+      check(await samePage(patient) && await patient.locator('[data-testid=bk-step-2]').isVisible(), `${mode}: hasta randevu akışı etkilenmedi, adımında kaldı`)
+    })
+  }
+
+  // 7) Haberi kaçıran sekme (ör. uykuda): token yenilemeye kalkınca yeni hesabın token'ını almaz, yeni hesaba geçer.
+  scenario('iki sekme: kaçan haber', async (one, context) => {
+    const two = await context.newPage()
+    await two.addInitScript(() => { BroadcastChannel.prototype.addEventListener = () => {} })
+    await login(one, a.email, a.password)
+    await two.goto(`${WEB}/panel`)
+    await visit(two, A)
+    await markPage(two)
+    await logout(one)
+    await loginInPlace(one, b)
+    check(await samePage(two), 'haberi kaçıran sekme henüz eski ekranında')
+    // Süresi dolan access token: ilk istek 401 alır, eski kod 1. sekmenin (B) refresh token'ıyla sürdürürdü.
+    let first = true
+    await two.route('**/api/v1/clinic/staff**', (r) => {
+      if (!first) return r.continue()
+      first = false
+      return r.fulfill({ status: 401, json: {}, headers: { 'Access-Control-Allow-Origin': WEB } })
+    })
+    await two.click('nav.sidebar a[href="/panel/staff"]')
+    await reloadedTo(two, '/panel', 'haberi kaçıran sekme eski hesabın başlığı altında yeni hesabın verisini göstermedi')
+    await visit(two, B)
+    await visit(one, B)
+  })
+
+  // 8) Süper admin: 1. sekmede görüntüleme başlar/biter → 2. sekmenin görüntüleme oturumu kapanır, sayfaları yenilenir, oturum sürer.
+  scenario('iki sekme: görüntüleme oturumu', async (one, context) => {
+    const two = await context.newPage()
+    const watch = await watchTab(two, A)
+    await login(one, SA_EMAIL, SA_PASSWORD)
+    await one.click('nav.sidebar a[href="/panel/admin/clinics"]')
+    await two.goto(`${WEB}/panel/admin/clinics`)
+    await openView(two, a)
+    await visit(two, A)
+    await one.bringToFront()
+    await one.reload()
+    await one.waitForSelector('main.content input')
+    await markPage(two)
+    await openView(one, b)
+    await reloadedTo(two, '/panel', 'görüntüleme başlayınca diğer sekmedeki klinik ekranı kapandı')
+    watch.start()
+    await two.waitForSelector('[data-testid=summary-kvkk]')
+    check(await two.locator('.view-banner').count() === 0, 'diğer sekmenin görüntüleme oturumu kapandı')
+    await visit(one, B)
+    await two.click('nav.sidebar a[href="/panel/admin/clinics"]')
+    await two.waitForSelector('main.content h1')
+    await markPage(two)
+    await one.click('.view-banner button')
+    await reloadedTo(two, '/panel/admin/clinics', 'görüntüleme bitince diğer sekme bulunduğu sayfada yenilendi')
+    check(watch.seen.size === 0, `görüntülenen kliniğin verisi diğer sekmede kalmadı ${[...watch.seen].join(' | ')}`)
+  })
+
+  // 9) Aynı anda yenilenen sekmeler aynı refresh token'ı iki kez kullanmamalı: sunucu bunu çalınma sayıp tüm oturumları kapatır.
+  scenario('aynı anda yenilenen sekmeler', async (one, context) => {
+    await login(one, b.email, b.password)
+    const tabs = [one, ...await Promise.all([1, 2, 3].map(() => context.newPage()))]
+    for (let round = 0; round < 3; round++) {
+      await Promise.all(tabs.map((p) => p.goto(`${WEB}/panel`)))
+      await Promise.all(tabs.map((p) => p.waitForSelector('nav.sidebar, #email')))
+      const out = (await Promise.all(tabs.map((p) => p.locator('#email').count()))).filter(Boolean).length
+      check(out === 0, `${tabs.length} sekme aynı anda yenilenince oturum açık kaldı (${out} sekme girişe düştü)`)
+    }
   })
 
   await Promise.all(running)

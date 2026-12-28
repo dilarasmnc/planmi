@@ -30,12 +30,13 @@ kurulu. Aynı gün eklenenler:
 
 - **Oturum değişince önbellek temizliği (28.12.2026):** her oturum yeni bir `QueryClient` ile başlar, eskisi `clear()` edilir (Mimari kurallar →
   "İstemci oturumu"; `e2e/session.e2e.js`).
-- **E2E ayrı veritabanında:** `cd e2e; npm run serve` → `PlanMiE2E`, API 5081, web 5174 (derlenmiş; Vite aynı projede ikinci dev sunucusuna izin vermez). Demo `PlanMi`, 5080/5173. Eski test klinikleri demo
-  veritabanında duruyor; silme kararı Dilara'da (README → "Demo veritabanını tamamen sıfırlama", geri alınamaz).
+- **E2E ayrı veritabanında:** `cd e2e; npm run serve` → `PlanMiE2E`, API 5081, web 5174 (derlenmiş; Vite aynı projede ikinci dev sunucusuna izin vermez). Demo `PlanMi`, 5080/5173.
+- **Sekmeler arası oturum (28.12.2026):** bir sekmede çıkış, giriş veya görüntüleme oturumu başlangıcı/bitişi diğer panel sekmelerini gizleyip
+  yeniler (`api/tabSync.ts`; Mimari kurallar → "Sekmeler arası oturum"). Aynı anda yenilenen sekmelerin oturumu düşürmesi de düzeltildi.
+- **Demo veritabanı sıfırlandı (28.12.2026, Dilara'nın onayıyla):** `PlanMi` ve `PlanMiE2E` silinip yeniden kuruldu; demoda yalnızca demo kliniği var.
 
 Testler: 326 birim + 130 entegrasyon + 24 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
-**Açık bulgu (Dilara'nın kararı bekleniyor):** aynı tarayıcıda iki sekme açıkken birinde hesap değişirse öteki sekme eski hesabın ekranında kalır ve
-yaklaşık 15 dk sonra yeni hesabın verisini gösterir (Yapılacaklar'ın ilk maddesi). Başka açık kodlama görevi yok.
+Açık kodlama görevi yok.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -145,7 +146,13 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   `QueryClient` temizlenir ve yenisi kurulur (`key` ile tüm ekranlar yeniden kurulur). `clear()` tek başına yetmez: geç dönen bir kayıt yanıtını
   yeni hesabın önbelleğine yazabilir (testli). Modül düzeyinde `queryClient` veya kullanıcı verisi tutan değişken **eklenmez**. Oturum değişince
   `generation` artar, süren token yenilemesi yok sayılır. Sekme verisi `planmi.` önekli `sessionStorage` anahtarlarındadır, girişte ve çıkışta
-  silinir; localStorage'da yalnızca refresh token ve dil bulunur. Görüntüleme süresi dolunca ekran kendiliğinden kapanır.
+  silinir; localStorage'da yalnızca refresh token, oturum işareti ve dil bulunur. Görüntüleme süresi dolunca ekran kendiliğinden kapanır.
+- **Sekmeler arası oturum (`api/tabSync.ts`, `leaveForOtherTab`):** giriş, çıkış (oturumun sona ermesi dahil) ve görüntüleme oturumunun başlangıcı/bitişi
+  BroadcastChannel ile, desteklenmezse `storage` olayıyla duyurulur. Diğer panel sekmeleri ve `?preview=1` sayfaları hemen gizlenir, verileri
+  silinir, **tam yenilenir** (kaydedilmemiş form korunmaz): çıkışta `/login`, başka hesapta `/panel`; başka sekmedeki görüntüleme oturumu da kapanır.
+  Hastanın açtığı sayfalar etkilenmez. Haberi kaçıran sekme localStorage `planmi.session` işaretini (rastgele, her girişte yeni) öne gelince, sayfa
+  değişince ve token yenilemeden önce denetler. Token yenileme sekmeler arasında sıralıdır (Web Locks), çünkü sunucu iki kez kullanılan refresh
+  token'da tüm oturumları iptal eder. Süresi dolan görüntüleme oturumu duyurulmaz (her sekme kendi süresini izler).
 - **API:** `/api/v1` sürümlü REST; ileride mobil uygulama da aynı API'yi kullanır (cookie'ye bağımlı akış yok).
 - **Taşınabilirlik:** Docker/docker-compose; dış servisler arayüz arkasında (`INotificationSender`, `IFileStorage`,
   `IAiProvider`); iş mantığı `PlanMi.Jobs`'ta. README'de "Başka bir sağlayıcıya taşıma" bölümü güncel tutulur.
@@ -166,7 +173,7 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   Projede `btn-primary` sınıfı **yok**: birincil düğme `btn btn-cta`, tehlikeli işlem `btn btn-danger`.
 - **Panel paketleri:** panel sayfaları `App.tsx`'te `lazy` ile ayrı paketlerdedir (Suspense: `AppLayout`). Panel CSS'i ise `src/panel-styles.ts` ile
   ana pakette ve sabit sırada kalır, çünkü sayfalar birbirinin sınıflarını kullanır; yeni panel CSS dosyası oraya da eklenir. Yeni sürümden sonra
-  eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 490 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
+  eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 494 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
   metinleridir; sınır yine aşılırsa ilk aday dil dosyalarını ayırmaktır.
 - Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
   "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
@@ -795,9 +802,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         **Askıda (Aralık 2026):** Azure kurulumu iptal edildi; sunum öncesi 30 günlük ücretsiz denemeyle uygulanacak (Devir notu).
 
 ## Yapılacaklar (canlıya geçiş öncesi)
-- [ ] **İki sekmede farklı hesap (gerçek hasta verisinden önce):** refresh token localStorage'da sekmeler arası ortak. 2. sekmede hesap değişince
-      1. sekme önceki hesabın ekranında kalır; access token'ı bitince (15 dk) yeni hesabın token'ını alır ve onun verisini eski hesabın başlığı altında
-      gösterir (28.12.2026'da denendi). API yetkisi etkilenmez. Öneri: `storage` olayıyla diğer sekmeyi yenilemek + E2E.
+- [x] İki sekmede farklı hesap: diğer sekmeler kendiliğinden kapanır ve yenilenir (28.12.2026; Mimari kurallar → "Sekmeler arası oturum").
 - [x] Oturum değişince istemci önbelleği temizlenir (28.12.2026; Mimari kurallar → "İstemci oturumu").
 - [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
       Claude kontrol eder. Bitince kaynakları sil.

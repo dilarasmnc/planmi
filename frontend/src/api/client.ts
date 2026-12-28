@@ -1,3 +1,4 @@
+import { accountChange, sessionMark, type SessionEvent } from './tabSync'
 import type { AuthResult, ViewSessionResult } from './types'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
@@ -37,6 +38,7 @@ export const tokenStore = {
   },
   clear() {
     accessToken = null
+    sessionMark.clear()
     localStorage.removeItem(REFRESH_KEY)
     sessionStorage.removeItem(VIEW_KEY)
   },
@@ -82,6 +84,40 @@ export function forgetPreviousSession() {
   for (const key of Object.keys(sessionStorage)) if (key.startsWith('planmi.')) sessionStorage.removeItem(key)
 }
 
+/** Personel oturumunun verisini gösteren sayfalar. Hastanın açtığı sayfalar başka sekmedeki giriş/çıkıştan etkilenmez. */
+const showsSessionData = () =>
+  /^\/(panel|login)(\/|$)/.test(window.location.pathname) || new URLSearchParams(window.location.search).get('preview') === '1'
+
+/**
+ * Oturum başka bir sekmede değişti: ekran hemen gizlenir (kaydedilmemiş form olsa bile), bu sekmedeki veri silinir ve sayfa tam
+ * yenilenir. Çıkışta giriş sayfasına, başka hesapta yeni hesabın Özet'ine gidilir. Paylaşılan localStorage'a dokunmaz: orada artık yeni
+ * oturum vardır.
+ */
+export function leaveForOtherTab(event: SessionEvent) {
+  if (!showsSessionData()) return
+  const { pathname } = window.location
+  if (pathname === '/login' && event !== 'signedIn') return
+  document.documentElement.style.display = 'none'
+  if (event === 'viewChanged') {
+    const wasViewing = !!sessionStorage.getItem(VIEW_KEY)
+    viewSessionStore.clear()
+    // Hesap aynı: yarıda kesilen token yenilemesi yeni token'ı kaybettirir ve oturumu kapatırdı, bitmesi beklenir.
+    void Promise.resolve(refreshing).finally(() => (wasViewing ? window.location.replace('/panel') : window.location.reload()))
+    return
+  }
+  forgetPreviousSession()
+  if (!pathname.startsWith('/klinik/')) window.location.replace(event === 'signedOut' ? '/login' : '/panel')
+  else window.location.reload() // sayfa önizlemesi
+}
+
+/** Haberi kaçırmış sekme (uykuda, geri tuşuyla dönülen) için: hesap değiştiyse sayfadan ayrılır ve true döner. */
+export function leaveIfAccountChanged(): boolean {
+  const change = accountChange()
+  if (!change || !showsSessionData()) return false
+  leaveForOtherTab(change)
+  return true
+}
+
 /** Klinik paneli istekleri görüntüleme token'ını, diğerleri platform token'ını kullanır. */
 function tokenFor(path: string): string | null {
   const view = viewSessionStore.get()
@@ -91,11 +127,26 @@ function tokenFor(path: string): string | null {
 
 let refreshing: Promise<boolean> | null = null
 
+/**
+ * Sekmeler arasında sıra: aynı refresh token iki sekmeden birden gönderilirse sunucu bunu çalınma sayıp tüm oturumları kapatır.
+ * Token kilidin içinde okunur; sıradaki sekme bir öncekinin yazdığı yeni token'ı kullanır.
+ */
+const inTabOrder = <T>(work: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request('planmi.refresh', work) as Promise<T> : work()
+
 /** Aynı anda birden çok 401 gelirse tek bir refresh isteği yapılır. */
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
     const startedIn = generation
-    const current = (async () => {
+    // Hesap bu sırada bu sekmede veya (haberi henüz gelmemiş olabilir) başka sekmede değiştiyse sonuç ortak depoya yazılmaz.
+    const stale = () => {
+      if (startedIn !== generation) return true
+      if (!accountChange()) return false
+      leaveIfAccountChanged()
+      return true
+    }
+    const current = inTabOrder(async () => {
+      if (stale()) return false
       const rt = tokenStore.getRefreshToken()
       if (!rt) return false
       try {
@@ -104,7 +155,7 @@ export function refreshSession(): Promise<boolean> {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: rt }),
         })
-        if (startedIn !== generation) return false
+        if (stale()) return false
         if (!res.ok) {
           // Yalnızca token gerçekten geçersizse oturum silinir. 429 (hız sınırı) veya sunucu hatasında token korunur;
           // aksi hâlde geçici bir sorun kullanıcıyı oturumdan atar.
@@ -112,7 +163,7 @@ export function refreshSession(): Promise<boolean> {
           return false
         }
         const data = (await res.json()) as AuthResult
-        if (startedIn !== generation) return false
+        if (stale()) return false
         tokenStore.setSession(data)
         return true
       } catch {
@@ -120,7 +171,7 @@ export function refreshSession(): Promise<boolean> {
       } finally {
         setTimeout(() => { if (refreshing === current) refreshing = null }, 0)
       }
-    })()
+    })
     refreshing = current
   }
   return refreshing

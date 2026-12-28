@@ -1,8 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import i18n from '../i18n'
-import { api, forgetPreviousSession, expireViewSession, refreshSession, sessionGeneration, tokenStore, viewSessionStore } from '../api/client'
+import {
+  api, expireViewSession, forgetPreviousSession, leaveForOtherTab, leaveIfAccountChanged, refreshSession, sessionGeneration, tokenStore, viewSessionStore,
+} from '../api/client'
 import { createQueryClient } from '../api/queryClient'
+import { accountChange, announce, onAnnounce, sessionMark } from '../api/tabSync'
 import type { AuthResult, UserDto, ViewSessionResult } from '../api/types'
 
 interface AuthState {
@@ -44,7 +48,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetCache()
     setViewSession(null)
     setUser(null)
+    announce('signedOut')
   }, [resetCache])
+
+  // Aynı tarayıcının başka sekmesinde oturum değişirse bu sekme önceki hesabın ekranında kalmaz.
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === 'visible') leaveIfAccountChanged() }
+    const stop = onAnnounce(leaveForOtherTab)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('pageshow', check)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('pageshow', check)
+    }
+  }, [])
+  // Herkese açık sayfa değişiklikte yenilenmez; oradan panele geçilirse ilk çizimden önce denetlenir.
+  const { pathname } = useLocation()
+  useLayoutEffect(() => { leaveIfAccountChanged() }, [pathname])
 
   // Sayfa yenilendiğinde refresh token ile oturumu geri yükle.
   useEffect(() => {
@@ -57,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (startedIn === sessionGeneration()) setUser(me.user) // bu sırada başka hesapla giriş yapılmış olabilir
         }
       } catch {
-        if (startedIn === sessionGeneration()) tokenStore.clear()
+        if (startedIn === sessionGeneration() && !accountChange()) tokenStore.clear()
       } finally {
         setLoading(false)
       }
@@ -74,7 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await api<AuthResult>('/api/v1/auth/login', { method: 'POST', json: { email, password } })
     forgetPreviousSession()
+    sessionMark.renew()
     tokenStore.setSession(res)
+    announce('signedIn')
     resetCache()
     setViewSession(null)
     setUser(res.user)
@@ -95,11 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // yeni yetkiyle yeniden kurulup 403 almaz.
   const startViewSession = useCallback((v: ViewSessionResult) => {
     viewSessionStore.set(v)
+    announce('viewChanged')
     startTransition(() => { resetCache(); setViewSession(v) })
   }, [resetCache])
 
   const endViewSession = useCallback(() => {
     viewSessionStore.clear()
+    announce('viewChanged')
     startTransition(() => { resetCache(); setViewSession(null) })
   }, [resetCache])
 
