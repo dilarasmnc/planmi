@@ -13,7 +13,8 @@ namespace PlanMi.Application.Pages;
 // iç kimlikler (UserId), anket sonuçları ASLA burada yer almaz (yönetmelik + KVKK). Testler bunu denetler.
 public sealed record PublicDentistDto(Guid Id, string FullName, string? Title, LocalizedText Specialty, LocalizedText Education,
     LocalizedText Bio, int? ExperienceYears, string? PhotoUrl);
-public sealed record PublicTreatmentDto(Guid Id, LocalizedText Name, LocalizedText Description, int DurationMinutes, bool IsMultiSession);
+/// <summary><c>CanBookOnline</c> false ise (acil tür veya online kapalı) sayfa randevu bağlantısı yerine klinik telefonunu gösterir.</summary>
+public sealed record PublicTreatmentDto(Guid Id, LocalizedText Name, LocalizedText Description, int DurationMinutes, bool IsMultiSession, bool CanBookOnline);
 public sealed record PublicOpeningHourDto(DayOfWeek DayOfWeek, TimeOnly? Open, TimeOnly? Close, bool IsClosed);
 public sealed record PublicFaqDto(LocalizedText Question, LocalizedText Answer);
 public sealed record PublicGalleryImageDto(string Url, LocalizedText Caption);
@@ -88,7 +89,8 @@ public sealed class PublicPageService(IAppDbContext db, ClinicAccess access, IOp
             faqs.Select(f => new PublicFaqDto(Localized.Copy(f.Question), Localized.Copy(f.Answer))).ToList(),
             dentists.Select(d => new PublicDentistDto(d.Id, d.FullName, d.Title, Localized.Copy(d.Specialty), Localized.Copy(d.Education),
                 Localized.Copy(d.Bio), d.ExperienceYears, d.PhotoUrl)).ToList(),
-            treatments.Select(t => new PublicTreatmentDto(t.Id, Localized.Copy(t.Name), Localized.Copy(t.Description), t.DurationMinutes, t.IsMultiSession)).ToList(),
+            treatments.Select(t => new PublicTreatmentDto(t.Id, Localized.Copy(t.Name), Localized.Copy(t.Description), t.DurationMinutes, t.IsMultiSession,
+                t.IsOnlineBookable && !t.IsEmergencyType)).ToList(),
             Enum.GetValues<DayOfWeek>().OrderBy(d => ((int)d + 6) % 7).Select(day =>
             {
                 var h = hours.FirstOrDefault(x => x.DayOfWeek == day);

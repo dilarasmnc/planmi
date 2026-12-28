@@ -16,14 +16,18 @@ public static class PrivacyEmails
         TimeZoneInfo.ConvertTimeFromUtc(utc, tz).ToString(lang == Language.Tr ? "dd.MM.yyyy" : "dd/MM/yyyy");
 
     private static OutgoingMessage Build(string to, string? name, string subject, IEnumerable<string> paragraphs, string? link = null,
-        string? button = null)
+        string? button = null, string? clinicName = null)
     {
         var ps = paragraphs.ToList();
         var html = EmailTemplates.Layout(string.Concat(ps.Select(p => $"<p>{E(p)}</p>"))
-            + (link is null ? "" : $"""<p><a href="{E(link)}" style="background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">{E(button!)}</a></p>"""));
+            + (link is null ? "" : $"""<p><a href="{E(link)}" style="background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">{E(button!)}</a></p>"""), clinicName);
         var text = string.Join("\n\n", ps) + (link is null ? "" : $"\n\n{button}: {link}");
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
     }
+
+    /// <summary>Hastaya giden e-posta: üstte klinik adı. Personel ve süper admin e-postaları platform başlığıyla kalır.</summary>
+    private static OutgoingMessage ForPatient(string to, string clinicName, string subject, IEnumerable<string> paragraphs) =>
+        Build(to, null, subject, paragraphs, clinicName: clinicName);
 
     /// <summary>Hasta e-postasının altına silme talebi bağlantısı ekler (Layout'taki işaretin yerine; metin sürümünün sonuna).</summary>
     public static OutgoingMessage WithDataRequestLink(OutgoingMessage m, string link, Language lang)
@@ -36,12 +40,12 @@ public static class PrivacyEmails
     }
 
     public static OutgoingMessage Received(string to, string clinicName, Language lang) => lang == Language.Tr
-        ? Build(to, null, $"Veri silme talebiniz alındı – {clinicName}", [
+        ? ForPatient(to, clinicName, $"Veri silme talebiniz alındı – {clinicName}", [
             "Merhaba,",
             $"{clinicName} kliniğindeki kişisel verilerinizin silinmesi talebiniz alındı. Talebiniz klinik tarafından değerlendirilecek ve en geç 30 gün içinde sonucu size e-postayla bildirilecektir.",
             "Talebiniz onaylanırsa kimlik ve iletişim bilgileriniz silinir, ileri tarihli randevularınız iptal edilir; randevu istatistikleri kimliğiniz olmadan kalabilir.",
         ])
-        : Build(to, null, $"Your data deletion request has been received – {clinicName}", [
+        : ForPatient(to, clinicName, $"Your data deletion request has been received – {clinicName}", [
             "Hello,",
             $"Your request to delete your personal data at {clinicName} has been received. The clinic will review it and tell you the outcome by email within 30 days at the latest.",
             "If it is approved, your identity and contact details are deleted and your future appointments are cancelled; appointment statistics may be kept without your identity.",
@@ -51,7 +55,7 @@ public static class PrivacyEmails
     {
         var days = DataRetention.BackupRetentionDays;
         return lang == Language.Tr
-            ? Build(to, null, $"Veri silme talebiniz tamamlandı – {clinicName}", [
+            ? ForPatient(to, clinicName, $"Veri silme talebiniz tamamlandı – {clinicName}", [
                 "Merhaba,",
                 $"{clinicName} kliniğindeki kişisel verilerinizin silinmesi talebiniz onaylandı ve tamamlandı. Kimlik ve iletişim bilgileriniz, şikâyet açıklamalarınız, randevu notları ve anket yorumlarınız silindi; randevu istatistikleri kimliğiniz olmadan kalır.",
                 cancelledAppointments > 0
@@ -59,7 +63,7 @@ public static class PrivacyEmails
                     : "İleri tarihli randevunuz yoktu.",
                 $"Silinen veriler sistem yedeklerinden de en geç {days} gün içinde kendiliğinden kalkar. Daha önce aldığınız e-postalardaki bağlantılar artık çalışmaz.",
             ])
-            : Build(to, null, $"Your data deletion request has been completed – {clinicName}", [
+            : ForPatient(to, clinicName, $"Your data deletion request has been completed – {clinicName}", [
                 "Hello,",
                 $"Your request to delete your personal data at {clinicName} has been approved and completed. Your identity and contact details, complaint descriptions, appointment notes and survey comments have been deleted; appointment statistics are kept without your identity.",
                 cancelledAppointments > 0
@@ -73,13 +77,13 @@ public static class PrivacyEmails
     {
         var contact = clinicPhone is null ? "" : (lang == Language.Tr ? $" Telefon: {clinicPhone}." : $" Phone: {clinicPhone}.");
         return lang == Language.Tr
-            ? Build(to, null, $"Veri silme talebiniz hakkında – {clinicName}", [
+            ? ForPatient(to, clinicName, $"Veri silme talebiniz hakkında – {clinicName}", [
                 "Merhaba,",
                 $"{clinicName} kliniği kişisel verilerinizin silinmesi talebinizi şu gerekçeyle reddetti:",
                 reason,
                 $"Sorularınız için klinikle iletişime geçebilirsiniz.{contact} KVKK kapsamındaki haklarınız saklıdır; Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.",
             ])
-            : Build(to, null, $"About your data deletion request – {clinicName}", [
+            : ForPatient(to, clinicName, $"About your data deletion request – {clinicName}", [
                 "Hello,",
                 $"{clinicName} has declined your request to delete your personal data for the following reason:",
                 reason,

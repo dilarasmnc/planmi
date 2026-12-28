@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, formatSlot, formatZoned, insideChangeWindow, weekdayShort, zoned } from './time'
+import { addDays, daysBetween, formatSlot, formatZoned, insideChangeWindow, monthShort, weekdayShort, zoned } from './time'
 
 describe('booking time (klinik saat dilimi)', () => {
   it('UTC anını klinik saat diliminde gösterir, cihaz saat diliminden bağımsız', () => {
@@ -18,6 +18,7 @@ describe('booking time (klinik saat dilimi)', () => {
     expect(formatSlot('2027-01-05T07:30:00Z', 'Europe/Istanbul', 'tr')).toBe('Salı, 05.01.2027 · 10:30')
     expect(formatSlot('2027-01-05T07:30:00Z', 'Europe/Istanbul', 'en')).toBe('Tuesday, 05/01/2027 · 10:30')
     expect(weekdayShort('2027-01-04', 'tr')).toBe('Pzt')
+    expect([monthShort('2026-12-29', 'tr'), monthShort('2026-12-29', 'en'), monthShort('2027-09-01', 'en')]).toEqual(['Ara', 'Dec', 'Sep'])
   })
 })
 

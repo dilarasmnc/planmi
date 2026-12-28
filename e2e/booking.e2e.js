@@ -74,6 +74,10 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   check(new URL(page.url()).pathname === `/klinik/${c.slug}/randevu`, `${tag}: "Randevu Al" akışı açtı`)
   check(await page.locator('[data-testid=bk-emergency]').isVisible(), `${tag}: acil durum için telefon notu`)
   check(!(await page.content()).match(/price|fiyat|₺/i), `${tag}: fiyat yok`)
+  const step1 = await page.locator('[data-testid=bk-step-1]').innerText()
+  check(step1.includes(tx(lang, 'Hangi tedavi için', 'Which treatment')) && !/işlem|randevu tür|appointment type/i.test(step1), `${tag}: hasta tarafında tek terim "Tedavi / Treatment"`)
+  check(!(await page.locator('[data-testid=bk-assist-explicit]').isVisible()), `${tag}: şikâyet paneli kapalı geliyor`)
+  await page.click('[data-testid=bk-assist-toggle]')
   check(await page.locator('[data-testid=bk-assist-locked]').isVisible() && await page.locator('[data-testid=bk-ai-consent]').count() === 0
     && await page.locator('[data-testid=bk-assist-complaint]').count() === 0, `${tag}: açık rıza yokken şikâyet ve AI onayı kapalı`)
   // Rıza istenmeden önce aydınlatma ve açık rıza metinleri 1. adımda okunabilir (kutudan ÖNCE)
@@ -85,6 +89,7 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   await page.waitForSelector('[data-testid=bk-assist-read-notice] .legal-text')
   check((await page.locator('[data-testid=bk-assist-read-notice] .legal-text').textContent()).length > 200, `${tag}: 1. adımda aydınlatma metni açılıyor`)
   await page.locator('[data-testid=bk-assist-read-notice] summary').click()
+  await page.click('[data-testid=bk-assist-toggle]')
   check(await noOverflow(page), `${tag}: yatay taşma yok (adım 1)`)
   await page.screenshot({ path: out(`${tag}-1-islem`), fullPage: !mobile })
   await page.locator('[data-testid=bk-treatment]', { hasText: tx(lang, 'Muayene', 'Examination') }).click()
@@ -103,6 +108,9 @@ async function fullFlow(browser, c, { tag, lang, mobile }) {
   const tzNote = await page.locator('.bk-tz').textContent()
   check(tzNote === tx(lang, 'Saatler klinik saatine göredir.', "Times are shown in the clinic's local time.") && !/Europe|Istanbul/.test(tzNote),
     `${tag}: saat dilimi notunda teknik ad yok`)
+  const days = await page.locator('.bk-day-date').allTextContents()
+  check(days.length > 5 && days.every((d) => (lang === 'en' ? /^\d{1,2} [A-Z][a-z]{2}$/ : /^\d{1,2} (Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)$/).test(d)), `${tag}: gün düğmesi "29 Ara" biçiminde (${days[0]})`)
+  check(await page.locator('.bk-time small').evaluateAll((e) => e.length > 0 && e.every((x) => x.scrollWidth <= x.clientWidth + 1)), `${tag}: saatin altındaki hekim adı kesilmiyor`)
   // Birkaç gün sonrası: değişiklik süresi (24 saat) dolmamış olsun.
   await page.locator('[data-testid=bk-days] button:not([disabled])').nth(3).click()
   await page.screenshot({ path: out(`${tag}-3-saat`), fullPage: !mobile })
@@ -171,6 +179,7 @@ async function aiScenarios(browser, c, { tag, lang, mobile }) {
 
   // 1) Öneri: açık rıza → şikâyet → AI onayı (varsayılan işaretsiz) → öner
   await open()
+  await page.click('[data-testid=bk-assist-toggle]')
   await page.check('[data-testid=bk-assist-explicit]')
   check(!(await page.isChecked('[data-testid=bk-ai-consent]')), `${tag}: AI onay kutusu varsayılan işaretsiz`)
   check((await page.locator('label:has([data-testid=bk-ai-consent])').textContent()).includes(AI_CONSENT[lang]), `${tag}: AI onay metni birebir`)
@@ -203,6 +212,7 @@ async function aiScenarios(browser, c, { tag, lang, mobile }) {
 
   // 2) Acil: AI onayı YOK, "Devam et" → sunucuda acil kontrolü, telefon
   await open()
+  await page.click('[data-testid=bk-assist-toggle]')
   await page.check('[data-testid=bk-assist-explicit]')
   await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Dün düştüm, ön dişim kırıldı ve diş etim kanıyor', 'I fell yesterday, my front tooth broke and my gum is bleeding'))
   await page.click('[data-testid=bk-assist-submit]')
@@ -216,6 +226,7 @@ async function aiScenarios(browser, c, { tag, lang, mobile }) {
 
   // 2b) Fırçalarken diş eti kanaması acil değil (onaylı); "ateşim yok" gibi olumsuzluk da tetiklemez
   await open()
+  await page.click('[data-testid=bk-assist-toggle]')
   await page.check('[data-testid=bk-assist-explicit]')
   await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Fırçalarken diş etim kanıyor, ateşim yok', 'My gums bleed when I brush, no fever'))
   await page.click('[data-testid=bk-assist-submit]')
@@ -226,6 +237,7 @@ async function aiScenarios(browser, c, { tag, lang, mobile }) {
   await open()
   await page.route('**/booking/complaint-check', (r) => r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ emergency: true, aiStatus: 'Unavailable', suggestedTreatmentTypeId: null }) }))
+  await page.click('[data-testid=bk-assist-toggle]')
   await page.check('[data-testid=bk-assist-explicit]')
   await page.fill('[data-testid=bk-assist-complaint]', tx(lang, 'Yanağım çok şişti', 'My cheek is very swollen'))
   await page.check('[data-testid=bk-ai-consent]')
@@ -247,6 +259,7 @@ async function emergencyBooking(browser, c) {
   const page = await ctx.newPage()
   await page.goto(`${WEB}/klinik/${c.slug}/randevu`)
   await page.waitForSelector('[data-testid=bk-step-1]')
+  await page.click('[data-testid=bk-assist-toggle]')
   await page.check('[data-testid=bk-assist-explicit]')
   await page.fill('[data-testid=bk-assist-complaint]', 'Dayanılmaz ağrı var, ağrıdan uyuyamıyorum')
   const exam = page.locator('[data-testid=bk-treatment]', { hasText: 'Muayene' })
@@ -335,6 +348,9 @@ run('Hasta online randevu akışı', async () => {
     const full = await (await fetch(`${MAILPIT}/api/v1/message/${booked.ID}`)).json()
     check(/^Gülümseme Diş Kliniği · \S/.test(full.From.Name), `${tag}: gönderen adı klinik adıyla ("${full.From.Name}")`)
     check(full.ReplyTo?.[0]?.Address === 'info@gulumseme.example', `${tag}: Reply-To kliniğin e-postası`)
+    const html = full.HTML.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))) // ü → &#252;
+    const [clinicAt, bodyAt, brandAt] = ['>Gülümseme Diş Kliniği</div>', '<p>', '>PlanMi</div>'].map((x) => html.indexOf(x))
+    check(clinicAt >= 0 && clinicAt < bodyAt && brandAt > bodyAt, `${tag}: e-postada üstte klinik adı, altta PlanMi`)
     if (mobile) {
       const link = full.Text.match(/(https?:\/\/\S+\/randevu\S*#t=[^\s]+)/)?.[1]
       check(!!link && !link.includes('/randevu/'), `${tag}: e-postada yönetim bağlantısı (#t=)`)
@@ -383,6 +399,9 @@ run('Hasta online randevu akışı', async () => {
       await page.waitForSelector('[data-testid=mg-status].mg-cancelled')
       check(await page.locator('[data-testid=mg-status]').textContent() === tx(lang, 'İptal edildi', 'Cancelled'), `${tag}: iptal edildi`)
       check(await page.locator('[data-testid=mg-reschedule]').count() === 0, `${tag}: iptalden sonra değişiklik düğmesi yok`)
+      const again = page.locator('[data-testid=mg-book-again]')
+      check(await again.textContent() === tx(lang, 'Yeni randevu al', 'Book a new appointment')
+        && await again.getAttribute('href') === `/klinik/${c.slug}/randevu${lang === 'en' ? '?lang=en' : ''}`, `${tag}: iptalden sonra "Yeni randevu al"`)
       await page.screenshot({ path: out(`${tag}-10-iptal-edildi`), fullPage: !mobile })
       // Sayfa yenilenince (token yalnızca bu sekmede) randevu yine görünür
       await page.reload()

@@ -39,17 +39,28 @@
  */
 .appt { position: absolute; left: 3px; right: 3px; z-index: 1; text-align: left; border: 1px solid var(--st, var(--pm-cta)); border-left: 4px solid var(--st, var(--pm-cta));
   border-radius: 8px; background: var(--st-bg, #E6E1FF); color: var(--pm-text); padding: .2rem .4rem; overflow: hidden; cursor: pointer; font: inherit; font-size: .78rem; line-height: 1.25;
-  display: flex; flex-direction: column; gap: 1px; box-shadow: 0 1px 3px rgba(42, 42, 56, .14); }
+  display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 0 .3rem; container-type: inline-size; box-shadow: 0 1px 3px rgba(42, 42, 56, .14); }
 .appt:hover { box-shadow: 0 2px 8px rgba(42, 42, 56, .22); }
 .appt[draggable='true'] { cursor: grab; }
 .appt:focus-visible { outline: 2px solid var(--pm-cta); outline-offset: 1px; }
-.appt-time { font-weight: 600; font-size: .72rem; }
-.appt-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appt-sub { color: #4A4A5E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.appt-status { align-self: flex-start; font-size: .66rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: #fff; color: var(--st-ink, var(--pm-cta)); border: 1px solid var(--st); }
-.appt.is-compact .appt-status { order: 2; align-self: auto; font-size: .62rem; line-height: 1.3; }
-.appt-flag { align-self: flex-start; font-size: .68rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: var(--pm-secondary); color: #7a3d00; }
+.appt-time { font-weight: 600; font-size: .72rem; white-space: nowrap; }
+.appt-name { flex: 1 1 0; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.appt-sub { flex: 1 1 100%; min-width: 0; color: #4A4A5E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appt-status { font-size: .66rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: #fff; color: var(--st-ink, var(--pm-cta)); border: 1px solid var(--st); }
+.appt-flag { font-size: .68rem; font-weight: 700; padding: 0 .35rem; border-radius: 999px; background: var(--pm-secondary); color: #7a3d00; }
+.appt-flag::before { content: attr(data-icon) ' '; }
 .appt-flag-emg { background: var(--pm-danger-bg); color: var(--pm-danger); }
+/* Saat satırı adın altında tek başına başlar (onaylı dışındaki rozetler adın yanında). */
+.appt::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+.appt-time { order: 2; }
+.appt-sub { order: 3; }
+/* Dar sütun: rozette yalnızca simge; yazı ekran okuyucuda ve ipucunda kalır, yer hastanın adına bırakılır. */
+@container (max-width: 210px) {
+  .appt-badge-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .appt-status, .appt-flag { padding: 0 .2rem; }
+  .appt-status::before { content: attr(data-icon); }
+  .appt-flag::before { content: attr(data-icon); }
+}
 
 /* Durum renkleri: --st = kenar, --st-bg = arka plan tonu, --st-ink = durum yazısı */
 .status-Confirmed { --st: #5B4FD1; --st-bg: #E6E1FF; --st-ink: #4A3FBF; }
@@ -112,13 +123,20 @@
 .cal-toolbar input, .cal-toolbar select { width: auto; padding: .35rem .6rem; }
 .field input:focus, .field select:focus, .field textarea:focus, .note-input:focus { border-color: var(--pm-primary); outline: none; box-shadow: 0 0 0 3px rgba(140,124,240,.2); }
 
-/* Kısa randevu (≈45 dk altı): saat + ad tek satırda, işaret sağda */
-.appt.is-compact { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; row-gap: 0; padding-top: 1px; padding-bottom: 0; line-height: 1.15; font-size: .74rem; }
-.appt.is-compact .appt-name { order: 1; flex: 1; min-width: 0; }
-.appt.is-compact .appt-flag { order: 2; }
-.appt.is-compact .appt-sub { order: 3; width: 100%; }
-.appt.is-tiny .appt-sub { display: none; } /* tek satırlık blok: yarım satır görünmesin, ipucunda yazar */
+/* Kısa randevu (≈45 dk altı): 1. satır ad + rozet, 2. satır saat + tedavi */
+.appt.is-compact { padding-top: 1px; padding-bottom: 0; line-height: 1.15; font-size: .74rem; }
+.appt.is-compact .appt-status, .appt.is-compact .appt-flag { font-size: .62rem; line-height: 1.2; }
+.appt.is-compact .appt-sub { flex-basis: 0; white-space: nowrap; }
+.appt.is-tiny .appt-sub, .appt.is-tiny .appt-time { display: none; } /* tek satırlık blok: ad kalır, saat ızgaradan ve ipucundan okunur */
 .select-sm { width: auto; border: 1px solid var(--pm-border); border-radius: 8px; padding: .3rem .5rem; font: inherit; font-size: .9rem; background: #fff; color: var(--pm-text); }
+/* Sürükleme yalnızca fareyle: dokunmatikte ipucu "ayrıntıdaki Taşı"yı söyler. */
+.cal-hint-touch { display: none; }
+@media (hover: none) and (pointer: coarse) { .cal-hint-mouse { display: none; } .cal-hint-touch { display: inline; } }
+/* Randevu formu: isteğe bağlı alanlar kapalı gelir, Kaydet satırı her zaman görünür */
+.more-options { border: 1px solid var(--pm-border); border-radius: 12px; padding: .6rem .9rem; margin: 0 0 1rem; }
+.more-options summary { cursor: pointer; font-weight: 600; }
+.more-options[open] summary { margin-bottom: .75rem; }
+.form-actions { position: sticky; bottom: -1.5rem; margin: 0 -1.5rem -1.5rem; padding: .75rem 1.5rem; background: #fff; border-top: 1px solid var(--pm-border); z-index: 1; }
 .cal-toggle { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
 .consent-block { border: 1px solid var(--pm-border); border-radius: 12px; padding: .75rem .9rem .9rem; margin: 0 0 1rem; }
 .consent-block legend { font-weight: 600; padding: 0 .3rem; }

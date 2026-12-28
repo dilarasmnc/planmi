@@ -5,9 +5,10 @@ import { api, qs } from '../../api/client'
 import type { AuditLogItem, ClinicListItem, PagedResult } from '../../api/types'
 import { ErrorAlert, Pagination } from '../../components/ui'
 import { useDateTime } from '../../components/hooks'
+import { AUDIT_ACTION_CODES, auditActionLabel } from './auditActions'
 
 export function AuditLogsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const fmt = useDateTime()
   const [clinicId, setClinicId] = useState('')
   const [action, setAction] = useState('')
@@ -33,7 +34,11 @@ export function AuditLogsPage() {
             <option value="">{t('admin.allClinics')}</option>
             {clinics.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input className="input" style={{ maxWidth: 260 }} placeholder={t('admin.filterAction')} value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} />
+          <input className="input" style={{ maxWidth: 260 }} placeholder={t('admin.filterAction')} aria-label={t('admin.filterAction')} list="audit-actions"
+            value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} />
+          <datalist id="audit-actions">
+            {AUDIT_ACTION_CODES.map((c) => <option key={c} value={c}>{auditActionLabel(c, i18n.language)}</option>)}
+          </datalist>
         </div>
         {isLoading ? <p className="muted">{t('common.loading')}</p> : (
           <div className="table-wrap">
@@ -48,9 +53,14 @@ export function AuditLogsPage() {
                   <tr key={a.id}>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmt(a.createdAtUtc)}</td>
                     <td>{a.actorEmail ?? '—'}{a.actorRole && <div className="hint">{t(`roles.${a.actorRole}`)}</div>}</td>
-                    <td><code>{a.action}</code></td>
+                    <td data-testid="audit-action" title={a.action}>{auditActionLabel(a.action, i18n.language)}</td>
                     <td>{clinicName(a.clinicId)}</td>
-                    <td><code style={{ fontSize: '.75rem', wordBreak: 'break-all' }}>{a.details ?? ''}</code></td>
+                    <td>
+                      <details data-testid="audit-details">
+                        <summary>{t('admin.rawDetails')}</summary>
+                        <code style={{ fontSize: '.75rem', wordBreak: 'break-all' }}>{a.action}{a.details ? ` ${a.details}` : ''}</code>
+                      </details>
+                    </td>
                     <td>{a.ipAddress ?? '—'}</td>
                   </tr>
                 ))}

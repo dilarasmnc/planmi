@@ -35,13 +35,17 @@ public static class EmailTemplates
     /// <summary>Hasta e-postalarında "verilerimin silinmesini istiyorum" alt notunun yeri (PrivacyEmails.WithDataRequestLink).</summary>
     public const string FooterMarker = "<!--planmi-footer-->";
 
-    public static string Layout(string inner) => $"""
+    /// <summary>Klinik e-postasında üstte klinik adı, altta küçük "PlanMi"; platform e-postasında (klinik adı yok) üstte PlanMi.</summary>
+    public static string Layout(string inner, string? clinicName = null) => $"""
         <div style="font-family:Inter,Arial,sans-serif;background:#F5F3FE;padding:24px;color:#2A2A38">
           <div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:24px">
-            <div style="font-family:'Dancing Script',cursive;font-size:28px;color:#8C7CF0;margin-bottom:16px">PlanMi</div>
+            {(clinicName is null
+                ? "<div style=\"font-family:'Dancing Script',cursive;font-size:28px;color:#8C7CF0;margin-bottom:16px\">PlanMi</div>"
+                : $"<div style=\"font-size:22px;line-height:1.3;font-weight:700;color:#2A2A38;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #8C7CF0\">{WebUtility.HtmlEncode(clinicName)}</div>")}
             {inner}
             {FooterMarker}
           </div>
+          {(clinicName is null ? "" : "<div style=\"font-family:'Dancing Script',cursive;font-size:15px;color:#6b6b7b;text-align:center;margin-top:12px\">PlanMi</div>")}
         </div>
         """;
 }

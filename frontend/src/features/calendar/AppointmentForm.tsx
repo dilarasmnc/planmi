@@ -109,7 +109,8 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
     save.mutate(false)
   }
 
-  const missingEmail = !isSeries && (patientMode === 'new' ? !newPatient.email.trim() : !!patient && !patient.email)
+  const missingEmail = !isSeries && (patientMode === 'new'
+    ? !newPatient.email.trim() && !!(newPatient.fullName.trim() || newPatient.phone.trim()) : !!patient && !patient.email)
   const err = save.error
   const canSubmit = consent && !!treatmentTypeId && !!dentistId && (isSeries || (patientMode === 'new' ? !!newPatient.fullName.trim() : !!patient))
 
@@ -160,12 +161,6 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
                     <FieldError error={err} field="patient.email" />
                   </div>
                 </div>
-                <div className="field">
-                  <label htmlFor="pl">{t('appointment.patientLanguage')}</label>
-                  <select id="pl" value={newPatient.language} onChange={(e) => setNewPatient({ ...newPatient, language: e.target.value as Language })}>
-                    <option value="Tr">Türkçe</option><option value="En">English</option>
-                  </select>
-                </div>
               </>
             )}
             {missingEmail && <div className="alert alert-warning">{t('warnings.patient.noEmail')}</div>}
@@ -181,7 +176,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           </select>
         </div>
 
-        <div className="grid-2">
+        <div>
           <div className="field">
             <label htmlFor="dt">{t('appointment.dentist')}</label>
             <select id="dt" value={dentistId} onChange={(e) => setDentistId(e.target.value)} disabled={!!ownDentistId}>
@@ -194,16 +189,9 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
               })}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="un">{t('appointment.unit')}</label>
-            <select id="un" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-              <option value="">{t('appointment.unitAuto')}</option>
-              {unitOptions.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
-          </div>
         </div>
 
-        <div className="grid-3">
+        <div className="grid-2">
           <div className="field">
             <label htmlFor="dd">{t('appointment.date')}</label>
             <DateInput id="dd" value={date} onChange={setDate} />
@@ -211,11 +199,6 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           <div className="field">
             <label htmlFor="tm">{t('appointment.time')}</label>
             <TimeInput id="tm" value={time} onChange={(v) => setTime(v)} />
-          </div>
-          <div className="field">
-            <label htmlFor="du">{t('appointment.duration')}</label>
-            <input id="du" type="number" min={5} max={480} step={5} placeholder={treatment ? String(treatment.durationMinutes) : ''}
-              value={duration} onChange={(e) => setDuration(e.target.value === '' ? '' : Number(e.target.value))} />
           </div>
         </div>
         {slotTimes.length > 0 && (
@@ -232,13 +215,6 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
 
         <div className="row" style={{ marginBottom: '1rem' }}>
           <label><input type="checkbox" checked={isEmergency} onChange={(e) => setIsEmergency(e.target.checked)} /> {t('appointment.emergency')}</label>
-          <span className="spacer" />
-          <label htmlFor="src" className="hint">{t('appointment.source')}</label>
-          <select id="src" className="select-sm" value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
-            <option value="Phone">{t('appointment.sources.Phone')}</option>
-            <option value="WalkIn">{t('appointment.sources.WalkIn')}</option>
-            <option value="Staff">{t('appointment.sources.Staff')}</option>
-          </select>
         </div>
 
         <fieldset className="consent-block" data-testid="staff-consents">
@@ -266,12 +242,46 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
             </label>
           )}
         </fieldset>
-        <div className="field">
-          <label htmlFor="nt">{t('appointment.note')}</label>
-          <textarea id="nt" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <span className="hint">{t('appointment.noteHint')}</span>
-        </div>
 
+        {/* Çoğu randevuda gerekmeyen alanlar kapalı gelir; ünite sütunundan açıldıysa seçili ünite görünsün. */}
+        <details className="more-options" open={!!preset.unitId} data-testid="more-options">
+          <summary>{t('appointment.moreOptions')}</summary>
+          <div className="grid-2">
+            <div className="field">
+              <label htmlFor="un">{t('appointment.unit')}</label>
+              <select id="un" value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+                <option value="">{t('appointment.unitAuto')}</option>
+                {unitOptions.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="du">{t('appointment.duration')}</label>
+              <input id="du" type="number" min={5} max={480} step={5} placeholder={treatment ? String(treatment.durationMinutes) : ''}
+                value={duration} onChange={(e) => setDuration(e.target.value === '' ? '' : Number(e.target.value))} />
+            </div>
+            <div className="field">
+              <label htmlFor="src">{t('appointment.source')}</label>
+              <select id="src" value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
+                <option value="Phone">{t('appointment.sources.Phone')}</option>
+                <option value="WalkIn">{t('appointment.sources.WalkIn')}</option>
+                <option value="Staff">{t('appointment.sources.Staff')}</option>
+              </select>
+            </div>
+            {!isSeries && patientMode === 'new' && (
+              <div className="field">
+                <label htmlFor="pl">{t('appointment.patientLanguage')}</label>
+                <select id="pl" value={newPatient.language} onChange={(e) => setNewPatient({ ...newPatient, language: e.target.value as Language })}>
+                  <option value="Tr">Türkçe</option><option value="En">English</option>
+                </select>
+              </div>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="nt">{t('appointment.note')}</label>
+            <textarea id="nt" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <span className="hint">{t('appointment.noteHint')}</span>
+          </div>
+        </details>
 
         {isOutsideHoursError(err) ? (
           <div className="alert alert-warning">
@@ -282,7 +292,7 @@ export function AppointmentForm({ preset, ownDentistId, onClose, onSaved }: {
           </div>
         ) : <ErrorAlert error={err} />}
 
-        <div className="row">
+        <div className="row form-actions">
           <span className="spacer" />
           <button type="button" className="btn btn-outline" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="btn btn-cta" disabled={!canSubmit || save.isPending}>{t('common.save')}</button>

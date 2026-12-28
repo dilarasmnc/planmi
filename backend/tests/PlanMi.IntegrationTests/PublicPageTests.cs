@@ -56,6 +56,10 @@ public class PublicPageTests(PlanMiFactory f)
         Assert.Equal(["Dt. Görünür"], p.GetProperty("dentists").EnumerateArray().Select(d => d.GetProperty("fullName").GetString()));
         Assert.Equal(["Açık soru?"], p.GetProperty("faqs").EnumerateArray().Select(q => q.GetProperty("question").GetProperty("tr").GetString()));
         Assert.Contains("Diş beyazlatma", p.GetProperty("treatments").EnumerateArray().Select(t => t.GetProperty("name").GetProperty("tr").GetString()));
+        // Acil tedavi türü online alınamaz (kayıtta "online açık" kalmış olsa da): sayfa randevu yerine telefonu gösterir.
+        var bookable = p.GetProperty("treatments").EnumerateArray().ToDictionary(t => t.GetProperty("name").GetProperty("tr").GetString()!, t => t.GetProperty("canBookOnline").GetBoolean());
+        Assert.True(bookable["Diş beyazlatma"]);
+        Assert.False(bookable["Acil muayene (ağrı, şişlik, kanama)"]);
         Assert.Equal(40.98, p.GetProperty("latitude").GetDouble());
         Assert.Equal(7, p.GetProperty("openingHours").GetArrayLength());
         Assert.Equal("Monday", p.GetProperty("openingHours")[0].GetProperty("dayOfWeek").GetString());

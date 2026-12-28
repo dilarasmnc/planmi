@@ -125,6 +125,7 @@ run('Erişilebilirlik (hasta tarafı)', async () => {
     await page.goto(`${WEB}/klinik/${c.slug}/randevu${q}`)
     await page.waitForSelector('[data-testid=bk-step-1]')
     await scan(page, `${tag} randevu 1 (işlem)`, findings)
+    await page.click('[data-testid=bk-assist-toggle]')
     await page.check('[data-testid=bk-assist-explicit]')
     await page.waitForSelector('[data-testid=bk-assist-complaint]')
     await scan(page, `${tag} randevu 1 (şikâyet paneli)`, findings)

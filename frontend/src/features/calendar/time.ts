@@ -114,6 +114,9 @@ export function formatInstant(iso: string, lang: string): string {
   return `${formatDate(date, lang)} ${pad(t.getHours())}:${pad(t.getMinutes())}`
 }
 
+/** Anın yalnızca günü (saatin önemi olmadığı yerler, ör. KVKK metninin yürürlük tarihi). */
+export const formatInstantDay = (iso: string, lang: string): string => formatInstant(iso, lang).split(' ')[0]
+
 /** "21.12.2026", "21/12/2026", "21-12-2026", "21122026", "1.2.2027" → 'yyyy-MM-dd'; geçersizse null. */
 export function parseDateText(raw: string): string | null {
   const s = raw.trim()

@@ -210,7 +210,11 @@ function Treatments({ page }: { page: PageData }) {
             <span>{t('public.duration', { count: tr.durationMinutes })}</span>
             {tr.isMultiSession && <span className="pp-chip">{t('public.multiSession')}</span>}
           </p>
-          <BookButton page={page} treatmentId={tr.id} className="pp-book-link" testId="book-treatment" label={t('public.bookTreatment')} />
+          {/* Acil veya online kapalı tedavi: online randevu yok, yalnızca klinik telefonu. */}
+          {tr.canBookOnline
+            ? <BookButton page={page} treatmentId={tr.id} className="pp-book-link" testId="book-treatment" label={t('public.bookTreatment')} />
+            : page.phone && <a className="pp-book-link" href={telHref(page.phone)} data-testid="call-treatment"
+                aria-label={t('public.callAria', { phone: page.phone })}>{t('public.callClinic')}</a>}
         </li>
       ))}
     </ul>

@@ -167,7 +167,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
               <Progress step={step} onStep={(s) => s < step && go(s)} />
               {step === 1 && (
                 <StepCard title={t('booking.step1')} testId="bk-step-1">
-                  {unknownPreselect && <p className="alert alert-warning" data-testid="bk-unknown-treatment">{t('booking.treatmentNotOnline', { phone: o.phone ?? '' })}</p>}
+                  {unknownPreselect && <p className="alert alert-warning" data-testid="bk-unknown-treatment">{t('booking.treatmentNotOnline')} {o.phone && <a href={telHref(o.phone)}>{o.phone}</a>}</p>}
                   {o.treatments.length > 0 && (
                     <ComplaintAssist slug={o.slug} s={assist} checking={checkComplaint.isPending} error={assistError}
                       consentChanged={assistConsentChanged}
@@ -227,7 +227,7 @@ function Flow({ o, lang, onLang, preselect }: { o: BookingOptions; lang: 'tr' | 
                     earliestUtc={o.earliestStartUtc} latestUtc={o.latestStartUtc} selected={slot} refreshKey={refreshKey}
                     fetchSlots={(from, days) => bookingApi<BookingSlot[]>(`${bookingBase(o.slug)}/slots?treatmentTypeId=${treatment.id}`
                       + `${dentist === ANY ? '' : `&dentistId=${dentist}`}&from=${from}&days=${days}`)}
-                    dentistName={dentist === ANY ? dentistName : undefined}
+                    dentistName={dentist === ANY ? (id) => o.dentists.find((x) => x.id === id)?.fullName : undefined}
                     onSelect={(s) => { setSlot(s); setSlotNotice(null); setReached4(true); go(4) }} />
                 </StepCard>
               )}

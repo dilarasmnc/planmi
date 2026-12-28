@@ -63,10 +63,10 @@ export function TreatmentTypesPage() {
                 <td>{x.isMultiSession ? t('treatments.sessionSummary', { count: x.defaultSessionCount ?? 2, days: x.defaultSessionIntervalDays ?? 7 }) : '—'}</td>
                 <td>
                   {x.isEmergencyType && <span className="badge badge-off">{t('treatments.emergency')}</span>}{' '}
-                  {x.isOnlineBookable && <span className="badge badge-info">{t('treatments.online')}</span>}
+                  {x.isOnlineBookable && !x.isEmergencyType && <span className="badge badge-info">{t('treatments.online')}</span>}
                 </td>
                 <td><span className={`badge ${x.isActive ? 'badge-ok' : 'badge-off'}`}>{x.isActive ? t('common.active') : t('common.inactive')}</span></td>
-                {canEdit && <td><button className="btn-link" onClick={() => setEditing(x)}>{t('common.edit')}</button></td>}
+                {canEdit && <td><button className="btn btn-outline btn-sm" onClick={() => setEditing(x)}>{t('common.edit')}</button></td>}
               </tr>
             ))}
           </tbody>
@@ -98,7 +98,7 @@ function TreatmentForm({ item, nextOrder, units, onClose }: { item: TreatmentTyp
         durationMinutes: f.durationMinutes, isMultiSession: f.isMultiSession,
         defaultSessionCount: f.isMultiSession ? num(f.defaultSessionCount) : null,
         defaultSessionIntervalDays: f.isMultiSession ? num(f.defaultSessionIntervalDays) : null,
-        isEmergencyType: f.isEmergencyType, isOnlineBookable: f.isOnlineBookable, price: num(f.price),
+        isEmergencyType: f.isEmergencyType, isOnlineBookable: f.isOnlineBookable && !f.isEmergencyType, price: num(f.price),
         isActive: f.isActive, displayOrder: f.displayOrder, allowedUnitIds: f.allowedUnitIds,
         addToAllDentists: item ? undefined : f.addToAllDentists,
       },
@@ -152,8 +152,9 @@ function TreatmentForm({ item, nextOrder, units, onClose }: { item: TreatmentTyp
         )}
         <div className="row" style={{ marginBottom: '1rem' }}>
           <label><input type="checkbox" checked={f.isEmergencyType} onChange={(e) => set('isEmergencyType', e.target.checked)} /> {t('treatments.emergency')}</label>
-          <label><input type="checkbox" checked={f.isOnlineBookable} onChange={(e) => set('isOnlineBookable', e.target.checked)} /> {t('treatments.online')}</label>
+          <label><input type="checkbox" checked={f.isOnlineBookable && !f.isEmergencyType} disabled={f.isEmergencyType} onChange={(e) => set('isOnlineBookable', e.target.checked)} /> {t('treatments.online')}</label>
           <label><input type="checkbox" checked={f.isActive} onChange={(e) => set('isActive', e.target.checked)} /> {t('common.active')}</label>
+          {f.isEmergencyType && <span className="hint" data-testid="emergency-phone-only">{t('treatments.emergencyPhoneOnly')}</span>}
         </div>
 
         {units.length > 0 && (

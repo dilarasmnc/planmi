@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { telHref } from '../public/links'
 import { ConsentText } from './ConsentText'
@@ -19,9 +20,15 @@ export function ComplaintAssist({ slug, s, onChange, onCheck, checking, error, c
   checking: boolean; error: string | null; consentChanged: boolean
 }) {
   const { t } = useTranslation()
+  // Kapalı gelir (tedavi listesi ilk ekranda görünsün); rıza veya şikâyet varsa geri dönüldüğünde açık kalır.
+  const [open, setOpen] = useState(s.explicit || !!s.complaint)
   return (
-    <fieldset className="bk-assist" data-testid="bk-assist">
-      <legend>{t('booking.assistTitle')} <span className="bk-opt">{t('booking.optional')}</span></legend>
+    <details className="bk-assist" data-testid="bk-assist" open={open || consentChanged}
+      onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open) }}>
+      <summary className="bk-assist-toggle" data-testid="bk-assist-toggle">
+        {t('booking.assistTitle')} <span className="bk-opt">{t('booking.optional')}</span>
+        {!open && <span className="hint">{t('booking.assistSummary')}</span>}
+      </summary>
       <p className="hint">{t('booking.assistIntro')}</p>
       {consentChanged && <p className="alert alert-warning" role="alert" data-testid="bk-assist-consent-changed">{t('booking.err.consentChanged')}</p>}
       {/* Rıza istenmeden ÖNCE iki metin de okunabilir: hasta neye rıza verdiğini görmeden rıza vermez (onaylı). */}
@@ -59,7 +66,7 @@ export function ComplaintAssist({ slug, s, onChange, onCheck, checking, error, c
           </button>
         </>
       )}
-    </fieldset>
+    </details>
   )
 }
 

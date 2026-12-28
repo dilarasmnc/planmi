@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../calendar/time'
 import type { BookingSlot } from './types'
-import { addDays, daysBetween, weekdayShort, zoned } from './time'
+import { addDays, daysBetween, monthShort, weekdayShort, zoned } from './time'
 
 /** Bir istekte en fazla 14 gün (API sınırı). */
 export const PAGE_DAYS = 14
@@ -81,14 +81,12 @@ export function SlotPicker({ queryKey, fetchSlots, timeZone, earliestUtc, latest
       <div className="bk-days" role="listbox" aria-label={t('booking.chooseDay')} data-testid="bk-days">
         {dayList.map((d) => {
           const n = byDay.get(d)?.length ?? 0
-          const [, m, dd] = d.split('-')
           return (
             <button key={d} type="button" role="option" aria-selected={day === d} disabled={!slots.data || n === 0}
               className="bk-day" onClick={() => setDay(d)} data-date={d}>
               {/* Erişilebilir ad görünen metni içerir (WCAG 2.5.3); tam tarih ve boş saat sayısı ekran okuyucuya ayrıca okunur. */}
               <span className="bk-day-wd">{weekdayShort(d, lang)}</span>
-              <span className="bk-day-num">{dd}</span>
-              <span className="bk-day-mo">{lang.startsWith('en') ? `/${m}` : `.${m}`}</span>
+              <span className="bk-day-date"><span className="bk-day-num">{Number(d.slice(8))}</span> <span className="bk-day-mo">{monthShort(d, lang)}</span></span>
               <span className="sr-only"> · {formatDate(d, lang)} · {n > 0 ? t('booking.freeCount', { count: n }) : t('booking.noFree')}</span>
             </button>
           )

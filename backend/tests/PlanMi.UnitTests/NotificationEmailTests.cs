@@ -77,6 +77,29 @@ public class NotificationEmailTests
     }
 
     [Fact]
+    public void Patient_mail_is_headed_by_the_clinic_and_platform_mail_by_PlanMi()
+    {
+        PatientAppointmentDto a = Appt(canChange: true) with { ClinicName = "Diş & Gülüş" };
+        OutgoingMessage[] patient =
+        [
+            BookingEmails.VerificationCode("h@example.com", a.ClinicName, "123456", Language.Tr, 10),
+            BookingEmails.Booked("h@example.com", "Ayşe", a, "http://web/randevu#t=abc"),
+            BookingEmails.Survey("h@example.com", "Ayşe", a, "http://web/anket#t=abc"),
+            BookingEmails.Checkup("h@example.com", "Ayşe", Language.Tr, a.ClinicName, null, null, "http://web/hatirlatma-iptal#t=abc"),
+            PrivacyEmails.Received("h@example.com", a.ClinicName, Language.Tr),
+        ];
+        Assert.All(patient, m =>
+        {
+            var html = m.HtmlBody!;
+            var title = html.IndexOf($">{System.Net.WebUtility.HtmlEncode("Diş & Gülüş")}</div>", StringComparison.Ordinal);
+            Assert.InRange(title, 0, html.IndexOf("<p>", StringComparison.Ordinal)); // klinik adı (kaçırılmış) gövdeden önce
+            Assert.True(html.IndexOf(">PlanMi</div>", StringComparison.Ordinal) > html.IndexOf(EmailTemplates.FooterMarker, StringComparison.Ordinal)); // PlanMi en altta
+        });
+        var platform = EmailTemplates.PasswordReset("p@example.com", "Personel", "http://web/x", Language.Tr, isInvitation: false).HtmlBody!;
+        Assert.InRange(platform.IndexOf(">PlanMi</div>", StringComparison.Ordinal), 0, platform.IndexOf("<p>", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Invitations_offer_booking_link_or_phone_and_an_opt_out_note()
     {
         var withLink = BookingEmails.NextSession("h@example.com", "Ayşe", Language.Tr, "Papatya", "0216", "Kanal tedavisi", 2, 3,

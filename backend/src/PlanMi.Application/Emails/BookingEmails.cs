@@ -26,7 +26,7 @@ public static class BookingEmails
             <p>{E(intro)}</p>
             <p style="font-size:32px;letter-spacing:8px;font-weight:700;color:#5B4FD1;margin:16px 0">{E(code)}</p>
             <p style="color:#6b6b7b;font-size:14px">{E(ignore)}</p>
-            """);
+            """, clinicName);
         return new OutgoingMessage(NotificationChannel.Email, to, null, subject, html, $"{intro}\n\n{code}\n\n{ignore}");
     }
 
@@ -95,7 +95,7 @@ public static class BookingEmails
             <p>{E(intro)}</p>
             <p><a href="{E(surveyLink)}" style="background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">{E(button)}</a></p>
             <p style="color:#6b6b7b;font-size:13px">{E(privacy)}</p>
-            """);
+            """, a.ClinicName);
         var text = $"{hello}\n\n{intro}\n\n{button}: {surveyLink}\n\n{privacy}";
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
     }
@@ -159,7 +159,7 @@ public static class BookingEmails
             {(bookingLink is null ? "" : $"<p><a href=\"{E(bookingLink)}\" style=\"background:#5B4FD1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block\">{E(button)}</a></p>")}
             {(call is null ? "" : $"<p>{E(call)}</p>")}
             <p style="color:#6b6b7b;font-size:13px">{E(optOut)}{(unsubscribeLink is null ? "" : $" <a href=\"{E(unsubscribeLink)}\" style=\"color:#5B4FD1\">{E(unsubscribeText)}</a>")}</p>
-            """);
+            """, clinicName);
         var text = $"{hello}\n\n{intro}" + (bookingLink is null ? "" : $"\n\n{button}: {bookingLink}") + (call is null ? "" : $"\n{call}") + $"\n\n{optOut}"
                    + (unsubscribeLink is null ? "" : $"\n{unsubscribeText}: {unsubscribeLink}");
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);
@@ -199,7 +199,7 @@ public static class BookingEmails
             <p>{E(intro)}</p>
             <table style="border-collapse:collapse;margin:12px 0">{table}</table>
             {manageHtml}
-            """);
+            """, a.ClinicName);
         var text = $"{hello}\n\n{intro}\n\n{string.Join("\n", rows.Select(r => $"{r.Label}: {r.Value}"))}"
                    + (manageLink is null ? (locked is null ? "" : $"\n\n{locked}") : $"\n\n{manageText}\n{manageLink}");
         return new OutgoingMessage(NotificationChannel.Email, to, name, subject, html, text);

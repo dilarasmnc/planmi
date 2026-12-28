@@ -135,10 +135,34 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   check(card.includes('Henüz çalışmadı.'), 'KVKK gece işi: hiç çalışmamış')
   check(clinicCalls.length === 0 && sa.seen.length === 0, `platform özeti: klinik ucu yok, hata yok ${[...clinicCalls, ...sa.seen].join(' | ')}`)
 
+  // 1b) Denetim kayıtları: okunur işlem adı (TR/EN), ham ayrıntı kapalı; bilinmeyen kod kodun kendisiyle görünür
+  await sa.page.route('**/api/v1/admin/audit-logs?*', async (r) => {
+    const res = await r.fetch()
+    const body = await res.json()
+    body.items.unshift({ ...body.items[0], id: '00000000-0000-0000-0000-0000000000f1', action: 'gelecek.yeniIslem', details: '{"a":1}' },
+      { ...body.items[0], id: '00000000-0000-0000-0000-0000000000f2', action: 'auth.login', details: null })
+    await r.fulfill({ response: res, json: body })
+  })
+  for (const [lang, name] of [['en', 'Logged in'], ['tr', 'Giriş yapıldı']]) {
+    await sa.page.goto(WEB + '/panel/admin/audit-logs')
+    await sa.page.selectOption('.topbar select', lang)
+    await sa.page.waitForSelector('[data-testid=audit-action]')
+    const names = await sa.page.locator('[data-testid=audit-action]').allTextContents()
+    check(names[0] === 'gelecek.yeniIslem' && names[1] === name, `denetim kaydı (${lang}): "${name}", bilinmeyen kod olduğu gibi`)
+    check(names.slice(1).every((x) => !/^[a-zA-Z]+(\.[a-zA-Z]+)+$/.test(x)), `denetim kaydı (${lang}): diğer satırlarda ham kod yok`)
+  }
+  const raw = sa.page.locator('[data-testid=audit-details]').first()
+  check(!(await raw.locator('code').isVisible()), 'denetim kaydı: ham ayrıntı kapalı geliyor')
+  await raw.locator('summary').click()
+  check((await raw.locator('code').textContent()) === 'gelecek.yeniIslem {"a":1}', 'denetim kaydı: tıklayınca kod ve ham ayrıntı')
+  await sa.page.screenshot({ path: shot('roles', '1b-denetim-kayitlari') })
+  await sa.page.unroute('**/api/v1/admin/audit-logs?*')
+
   // 2) Süper admin salt okunur görüntüleme oturumunda klinik panelini gezer, sonra çıkar
   await sa.page.goto(WEB + '/panel/admin/clinics')
   await sa.page.fill('main.content input', c.slug)
   await sa.page.locator('tr', { hasText: c.slug }).locator('button', { hasText: 'Görüntüle' }).click()
+  check(await sa.page.locator('[data-testid=view-readonly-note]').isVisible(), 'görüntüleme penceresi salt okunur açılacağını söylüyor')
   await sa.page.click('.modal button.btn-cta')
   await sa.page.waitForSelector('.view-banner')
   const viewLinks = await visitMenu(sa.page, sa.seen, 'süper admin (salt okunur oturum)')

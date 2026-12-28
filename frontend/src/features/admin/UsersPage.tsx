@@ -68,7 +68,7 @@ export function UsersPage() {
                       <td>{u.clinicName ?? '—'}</td>
                       <td>
                         {u.role === 'SuperAdmin' || isSelf ? t(`roles.${u.role}`) : (
-                          <select className="input" style={{ padding: '.3rem .5rem' }} aria-label={t('admin.changeRole')} value={u.role}
+                          <select className="input" style={{ padding: '.3rem .5rem', minWidth: '11rem' }} aria-label={t('admin.changeRole')} value={u.role}
                             onChange={(e) => changeRole.mutate({ id: u.id, role: e.target.value as UserRole })}>
                             {CLINIC_ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
                           </select>

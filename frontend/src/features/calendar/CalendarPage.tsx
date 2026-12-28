@@ -20,6 +20,7 @@ interface Column { key: string; label: string; sub?: string; date: string; denti
 interface PendingMove { appt: AppointmentItem; start: Date; dentistId: string; unitId?: string }
 
 const PX_PER_MIN = 1.1
+const STATUS_ICON: Record<string, string> = { Pending: '?', Completed: '✓', NoShow: '✕', Cancelled: '–' }
 
 /**
  * Klinik takvimi: günlük (sütunlar hekim veya ünite) ve haftalık (seçili hekim/ünitenin 7 günü) görünüm.
@@ -38,7 +39,7 @@ export function CalendarPage() {
   const { isDentist: isDentistRole, ownDentistId, unlinked } = useOwnDentist()
   const isFrontDesk = isClinicAdmin || user?.role === 'Receptionist'
 
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [date, setDate] = useState(() => {
     const p = params.get('date')
     return p && /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : todayIn(tz)
@@ -47,7 +48,15 @@ export function CalendarPage() {
   const [group, setGroup] = useState<Group>('dentist')
   const [resourceId, setResourceId] = useState('')
   const [form, setForm] = useState<FormPreset | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // Özetteki "onay bekliyor" satırı randevuyu doğrudan açar (?appointment={id}).
+  const [openId, setOpenId] = useState<string | null>(() => {
+    const p = params.get('appointment')
+    return p && /^[0-9a-f-]{36}$/i.test(p) ? p : null
+  })
+  const closeDetail = () => {
+    setOpenId(null)
+    if (params.has('appointment')) setParams((p) => { p.delete('appointment'); return p }, { replace: true })
+  }
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
   const [showCancelled, setShowCancelled] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -112,6 +121,10 @@ export function CalendarPage() {
     onSuccess: () => { setPendingMove(null); void qc.invalidateQueries({ queryKey: ['appointments'] }); void qc.invalidateQueries({ queryKey: ['appointment'] }) },
     onError: (e, v) => { if (isOutsideHoursError(e) && !v.allow) setPendingMove(v.m) },
   })
+
+  // Taşıma hatası yalnızca ait olduğu görünümde kalır: gün, görünüm veya kaynak değişince kapanır.
+  const resetMove = move.reset
+  useEffect(() => { resetMove() }, [date, view, group, resourceId, resetMove])
 
   const grab = useRef(0) // tutulan noktanın randevu başından uzaklığı (dk)
   const canEdit = (a: AppointmentItem) => !readOnly && (a.status === 'Pending' || a.status === 'Confirmed')
@@ -248,11 +261,12 @@ export function CalendarPage() {
                         }}
                         onClick={(e) => { e.stopPropagation(); setOpenId(a.id) }}
                         title={`${hhmm(start.minutes)}–${hhmm(endMin)} ${a.patientName} · ${loc(a.treatmentName)} · ${t(`appointment.status.${a.status}`)}${a.isOutsideWorkingHours ? ` · ${t('calendar.outsideHours')}` : ''}`}>
-                        <span className="appt-time">{hhmm(start.minutes)}–{hhmm(endMin)}</span>
-                        {a.status !== 'Confirmed' && <span className="appt-status">{t(`appointment.statusShort.${a.status}`)}</span>}
-                        {a.isOutsideWorkingHours && <span className="appt-flag" aria-label={t('calendar.outsideHours')}>⏱ {t('calendar.outsideHoursShort')}</span>}
-                        {a.isEmergency && <span className="appt-flag appt-flag-emg">{t('appointment.emergency')}</span>}
+                        {/* Ad önceliklidir: dar sütunda rozet yazıları gizlenip yalnızca simge kalır (calendar.css, data-icon). */}
                         <span className="appt-name">{a.patientName}</span>
+                        {a.status !== 'Confirmed' && <span className="appt-status" data-icon={STATUS_ICON[a.status]}><span className="appt-badge-text">{t(`appointment.statusShort.${a.status}`)}</span></span>}
+                        {a.isOutsideWorkingHours && <span className="appt-flag" data-icon="⏱"><span className="appt-badge-text">{t('calendar.outsideHoursShort')}</span></span>}
+                        {a.isEmergency && <span className="appt-flag appt-flag-emg" data-icon="!"><span className="appt-badge-text">{t('appointment.emergency')}</span></span>}
+                        <span className="appt-time">{hhmm(start.minutes)}–{hhmm(endMin)}</span>
                         <span className="appt-sub">{loc(a.treatmentName)}{a.sessionNo ? ` · ${a.sessionNo}/${a.sessionCount}` : ''}
                           {view === 'week' || group === 'unit' ? ` · ${group === 'unit' ? dentists.find((d) => d.id === a.dentistId)?.fullName ?? '' : units.find((u) => u.id === a.unitId)?.name ?? ''}` : ''}</span>
                       </button>
@@ -272,7 +286,8 @@ export function CalendarPage() {
         <span><i className="dot dot-leave" /> {t('calendar.leave')}</span>
         <span><i className="dot dot-holiday" /> {t('calendar.holiday')}</span>
         <label className="cal-toggle"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> {t('calendar.showCancelled')}</label>
-        {!readOnly && <span>{t('calendar.dragHint')}</span>}
+        {!readOnly && <span className="cal-hint-mouse">{t('calendar.dragHint')}</span>}
+        {!readOnly && <span className="cal-hint-touch">{t('calendar.touchHint')}</span>}
       </div>
 
       {pendingMove && (
@@ -299,7 +314,7 @@ export function CalendarPage() {
           }} />
       )}
       {openId && !form && (
-        <AppointmentDetailModal id={openId} isFrontDesk={isFrontDesk} onClose={() => setOpenId(null)}
+        <AppointmentDetailModal id={openId} isFrontDesk={isFrontDesk} onClose={closeDetail}
           onBookSession={(p) => setForm(p)} />
       )}
     </div>

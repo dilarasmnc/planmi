@@ -151,7 +151,13 @@ run('Herkese açık klinik sayfası', async () => {
   check(!(await ap.locator('[data-testid=book-cta-mobile]').isVisible()), 'masaüstünde alttaki sabit çubuk yok')
   const tCount = await ap.locator('.pp-treatments li').count()
   const tLinks = ap.locator('[data-testid=book-treatment]')
-  check(await tLinks.count() === tCount && (await tLinks.first().textContent()) === 'Bu tedavi için randevu al', 'her tedavi kartında "Bu tedavi için randevu al"')
+  const calls = ap.locator('[data-testid=call-treatment]')
+  check(await calls.count() === 1 && await tLinks.count() === tCount - 1 && (await tLinks.first().textContent()) === 'Bu tedavi için randevu al',
+    'online tedavi kartlarında "Bu tedavi için randevu al"')
+  const emergencyCard = ap.locator('.pp-treatments li', { hasText: 'Acil muayene' })
+  check(await emergencyCard.locator('[data-testid=book-treatment]').count() === 0
+    && await emergencyCard.locator('[data-testid=call-treatment]').textContent() === 'Kliniği ara'
+    && await emergencyCard.locator('[data-testid=call-treatment]').getAttribute('href') === 'tel:02165550011', 'acil kartında online randevu yok, "Kliniği ara" (tel:)')
   check(/^[0-9a-f-]{36}$/.test(await tLinks.first().getAttribute('data-treatment-id')) && (await tLinks.first().getAttribute('href')).includes('/randevu?tedavi='),
     'tedavi bağlantısı akışı tedavi önceden seçili açar')
   // Harita ve gizlilik: varsayılan yüklenmez, yol tarifi her zaman görünür

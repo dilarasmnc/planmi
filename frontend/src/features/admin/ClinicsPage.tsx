@@ -165,6 +165,7 @@ function ViewSessionModal({ clinic, onClose }: { clinic: ClinicListItem; onClose
       <label className="row" style={{ marginBottom: '1rem' }}>
         <input type="checkbox" checked={editMode} onChange={(e) => setEditMode(e.target.checked)} /> {t('viewSession.editMode')}
       </label>
+      {!editMode && <p className="hint" data-testid="view-readonly-note">{t('viewSession.readonlyNote')}</p>}
       {editMode && (
         <div className="field"><label>{t('viewSession.reason')} *</label>
           <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />

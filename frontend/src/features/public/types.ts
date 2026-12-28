@@ -17,7 +17,7 @@ export interface PublicClinicPage {
     id: string; fullName: string; title: string | null; specialty: LocalizedText; education: LocalizedText
     bio: LocalizedText; experienceYears: number | null; photoUrl: string | null
   }[]
-  treatments: { id: string; name: LocalizedText; description: LocalizedText; durationMinutes: number; isMultiSession: boolean }[]
+  treatments: { id: string; name: LocalizedText; description: LocalizedText; durationMinutes: number; isMultiSession: boolean; canBookOnline: boolean }[]
   openingHours: { dayOfWeek: string; open: string | null; close: string | null; isClosed: boolean }[]
   updatedAtUtc: string | null
 }

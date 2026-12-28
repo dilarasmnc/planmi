@@ -130,7 +130,7 @@ function TodayOverview({ data, own, dentists }: { data: Dashboard; own: boolean;
                     <li key={a.id} className={`today-item status-${a.status}`}>
                       <span className="today-time">{hhmm(s.minutes)}–{hhmm(e.minutes)}</span>
                       <span className="today-who"><strong>{a.patientName}</strong><span className="hint">{loc(a.treatmentName)}</span></span>
-                      <span className={`badge status-${a.status}`}>{t(`appointment.status.${a.status}`)}</span>
+                      <span className={`badge status-${a.status}`} title={t(`appointment.status.${a.status}`)}>{t(`appointment.statusShort.${a.status}`)}</span>
                     </li>
                   )
                 })}
@@ -145,7 +145,7 @@ function TodayOverview({ data, own, dentists }: { data: Dashboard; own: boolean;
 
 /**
  * Hatırlatmalar yalnızca onaylı randevulara gittiği için uzun süre onay bekleyen randevu hastaya hatırlatılmaz:
- * yöneticiye uyarı (4.1). Her satır o günün takvimine gider; onay takvimdeki randevu penceresinden verilir.
+ * yöneticiye uyarı (4.1). Her satır o günün takviminde randevuyu açar; onay oradan verilir.
  */
 function StalePending({ data }: { data: Dashboard }) {
   const { t, i18n } = useTranslation()
@@ -161,7 +161,7 @@ function StalePending({ data }: { data: Dashboard }) {
           const s = utcToZoned(a.startUtc, tz)
           return (
             <li key={a.id} data-testid="stale-item">
-              <Link to={`/panel/calendar?date=${s.date}`}>
+              <Link to={`/panel/calendar?date=${s.date}&appointment=${a.id}`}>
                 <strong>{a.patientName}</strong> · {loc(a.treatmentName)} · {formatDate(s.date, i18n.language)} {hhmm(s.minutes)}
               </Link>
               <span className="hint"> · {t('dashboard.stalePending.waiting', { count: pendingDays })}</span>

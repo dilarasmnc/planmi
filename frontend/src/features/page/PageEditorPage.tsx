@@ -256,8 +256,9 @@ function TextsCard({ page, canEdit }: { page: PageData; canEdit: boolean }) {
       <ErrorAlert error={save.error} />
       {canEdit && (
         <div className="row" style={{ marginTop: '.75rem' }}>
-          <button className="btn btn-cta" disabled={save.isPending}>{t('common.save')}</button>
+          <span className="spacer" />
           {saved && <span className="hint" role="status">{t('common.saved')}</span>}
+          <button className="btn btn-cta" disabled={save.isPending}>{t('common.save')}</button>
         </div>
       )}
     </form>

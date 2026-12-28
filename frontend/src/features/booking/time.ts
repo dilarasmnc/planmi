@@ -38,6 +38,11 @@ export function weekdayShort(date: string, lang: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString(isEn(lang) ? 'en-GB' : 'tr-TR', { weekday: 'short', timeZone: 'UTC' })
 }
 
+/** Kısa ay adı ("Ara" / "Dec"): gün düğmesinde "29 Ara". */
+export function monthShort(date: string, lang: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(isEn(lang) ? 'en-US' : 'tr-TR', { month: 'short', timeZone: 'UTC' })
+}
+
 /** Uzun gün adı ("Pazartesi" / "Monday"). */
 export function weekdayLong(date: string, lang: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString(isEn(lang) ? 'en-GB' : 'tr-TR', { weekday: 'long', timeZone: 'UTC' })

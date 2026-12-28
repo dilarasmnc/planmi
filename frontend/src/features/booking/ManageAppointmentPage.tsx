@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { useLocalized } from '../calendar/data'
-import { telHref } from '../public/links'
+import { bookingTarget, telHref } from '../public/links'
 import { useUrlLanguage } from '../public/useUrlLanguage'
 import { bookingApi, bookingBase } from './api'
 import { DeadlineNotice } from './DeadlineNotice'
@@ -138,6 +138,11 @@ function Manage({ a, token, lang, onLang }: { a: PatientAppointment; token: stri
                 {t('manage.locked')} {a.clinicPhone && <a href={telHref(a.clinicPhone)}>{a.clinicPhone}</a>}
               </p>
             )}
+            {a.status === 'Cancelled' && (
+              <div className="bk-done-actions">
+                <Link className="btn btn-cta" to={bookingTarget({ slug: a.clinicSlug }, undefined, lang).href} data-testid="mg-book-again">{t('manage.bookAgain')}</Link>
+              </div>
+            )}
           </section>
           {mode === 'reschedule' && <Reschedule a={a} token={token} lang={lang} onDone={(x) => update(x, 'rescheduled')} onClose={() => setMode('view')} />}
           {mode === 'cancel' && <Cancel a={a} token={token} onDone={(x) => update(x, 'cancelled')} onClose={() => setMode('view')} />}
@@ -211,7 +216,7 @@ function Reschedule({ a, token, lang, onDone, onClose }: {
           <p className="hint bk-tz">{t('booking.timezoneNote')}</p>
           <SlotPicker queryKey={['manage-slots', token, dentist]} timeZone={a.timeZoneId} earliestUtc={o.data.earliestStartUtc}
             latestUtc={o.data.latestStartUtc} selected={slot} onSelect={setSlot} refreshKey={refreshKey}
-            dentistName={dentist === ANY ? name : undefined}
+            dentistName={dentist === ANY ? (id) => o.data.dentists.find((x) => x.id === id)?.fullName : undefined}
             fetchSlots={(from, days) => bookingApi<BookingSlot[]>(`/api/v1/public/appointments/manage/slots?from=${from}&days=${days}`
               + (dentist === ANY ? '' : `&dentistId=${dentist}`), { token })} />
           {save.error && <p className="alert alert-error" role="alert" data-testid="mg-error">{manageError(save.error, t)}</p>}

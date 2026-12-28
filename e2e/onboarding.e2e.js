@@ -246,7 +246,8 @@ run('Yeni klinik kurulumu (panel)', async () => {
   check(await page.locator('[data-testid=dentists-table] tbody tr').count() === 1 && await page.locator('[data-testid=units-table]').count() === 0, 'hekim raporunda tek hekim satırı, ünite tablosu yok')
 
   // ---- 11. Şifre değiştir (Hesabım; 4.4: canlıda ilk girişten sonra süper admin de bunu kullanır) ----
-  await page.click('nav >> text=Şifre değiştir')
+  check(await page.locator('nav >> text=Şifre değiştir').count() === 0, 'menüde tek ad: "Hesabım"')
+  await page.click('nav >> text=Hesabım')
   await page.waitForSelector('[data-testid=account-form]')
   await page.fill('#acc-current', 'Yanlis-Sifre-2026')
   await page.fill('#acc-new', 'Hekim-Yeni-2026')

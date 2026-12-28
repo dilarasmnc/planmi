@@ -114,7 +114,7 @@ run('AI içerik asistanı', async () => {
 
   // 6) Tedavi açıklaması (EN) — yeni tedavide önce kaydet notu
   await page.goto(WEB + '/panel/treatment-types')
-  await page.click('[data-treatment=Dolgu] button.btn-link')
+  await page.click('[data-treatment=Dolgu] >> text=Düzenle')
   await page.click('[data-testid=ai-treatment-open]')
   await page.check('[data-testid=ai-treatment-lang-en]')
   await page.click('[data-testid=ai-treatment-generate]')

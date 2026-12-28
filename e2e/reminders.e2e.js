@@ -75,7 +75,7 @@ run('Bildirim ayarları ve hatırlatma bağlantıları', async () => {
   check(stale.includes('3 randevu 24 saatten uzun süredir onay bekliyor'), 'özet: uyarı başlığı toplam sayıyla')
   check(stale.includes('Deniz Yıldız') && stale.includes('3 gündür bekliyor') && stale.includes('1 gündür bekliyor'), 'özet: hasta ve kaç gündür beklediği')
   check(stale.includes('ve 1 randevu daha'), 'özet: listelenmeyenler belirtiliyor')
-  check(await page.locator('[data-testid=stale-item] a').first().getAttribute('href') === `/panel/calendar?date=${monday}`, 'özet: satır o günün takvimine gider')
+  check(await page.locator('[data-testid=stale-item] a').first().getAttribute('href') === `/panel/calendar?date=${monday}&appointment=00000000-0000-0000-0000-0000000000a1`, 'özet: satır randevuyu o günün takviminde açar')
   await page.locator('[data-testid=stale-pending]').screenshot({ path: out('2-ozet-uyari') })
   await page.unroute('**/api/v1/clinic/dashboard')
   await page.close()

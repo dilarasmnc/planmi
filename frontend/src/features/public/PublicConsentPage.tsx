@@ -5,7 +5,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, api } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import { LegalText } from '../../components/LegalText'
-import { formatInstant } from '../calendar/time'
+import { formatInstantDay } from '../calendar/time'
 import type { ConsentOverview, PublicConsentTexts } from '../consent/types'
 import { useUrlLanguage } from './useUrlLanguage'
 import { SkipLink } from '../../components/SkipLink'
@@ -84,7 +84,7 @@ export default function PublicConsentPage() {
             <section key={x.id} id={id} aria-labelledby={`${id}-h`} className="pp-legal-doc" data-testid={`kvkk-${id}`}>
               <h1 id={`${id}-h`}>{t(`consent.kind.${x.kind}`)}</h1>
               <p className="hint" data-testid={`kvkk-${id}-version`}>
-                {t('public.kvkkVersion', { version: x.version, date: formatInstant(x.publishedAtUtc, i18n.language) })}
+                {t('public.kvkkVersion', { version: x.version, date: formatInstantDay(x.publishedAtUtc, i18n.language) })}
               </p>
               {enMissing && <p className="alert alert-warning">{t('public.kvkkTurkishOnly')}</p>}
               <div lang={enMissing ? 'tr' : lang}>

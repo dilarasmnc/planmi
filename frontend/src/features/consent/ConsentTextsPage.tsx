@@ -6,7 +6,7 @@ import type { LocalizedText } from '../../api/types'
 import { useClinicAccess } from '../../auth/AuthContext'
 import { LegalText } from '../../components/LegalText'
 import { ErrorAlert, Modal } from '../../components/ui'
-import { formatInstant } from '../calendar/time'
+import { formatInstantDay } from '../calendar/time'
 import { Bilingual } from '../clinic/DentistsPage'
 import { CONSENT_KINDS, type ConsentKind, type ConsentText, type ConsentOverview } from './types'
 import './consent.css'
@@ -41,9 +41,11 @@ export function ConsentTextsPage() {
         <h1 style={{ marginBottom: '.25rem' }}>{t('consent.title')}</h1>
         <p className="muted" style={{ margin: 0 }}>{t('consent.subtitle')}</p>
       </div>
-      <div className="alert alert-info consent-notice" role="note" data-testid="consent-notice">
-        <strong>{t('consent.noticeTitle')}</strong> {t('consent.notice')}
-      </div>
+      {isClinicAdmin && (
+        <div className="alert alert-info consent-notice" role="note" data-testid="consent-notice">
+          <strong>{t('consent.noticeTitle')}</strong> {t('consent.notice')}
+        </div>
+      )}
       <ErrorAlert error={data.error} />
 
       <div className="consent-tabs" role="tablist" aria-label={t('consent.title')}>
@@ -74,7 +76,7 @@ export function ConsentTextsPage() {
                     <td data-label={t('consent.version')}>
                       v{h.version} {h.version === current?.version && <span className="badge badge-ok">{t('consent.inForce')}</span>}
                     </td>
-                    <td data-label={t('consent.publishedAt')}>{formatInstant(h.publishedAtUtc, i18n.language)}</td>
+                    <td data-label={t('consent.publishedAt')}>{formatInstantDay(h.publishedAtUtc, i18n.language)}</td>
                     <td data-label={t('consent.publishedBy')}>{h.publishedBy ?? t('consent.system')}</td>
                     <td data-label={t('consent.source')}>{t(h.isTemplate ? 'consent.fromTemplate' : 'consent.edited')}</td>
                     <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setViewing(h.id)}>{t('consent.view')}</button></td>
@@ -102,7 +104,7 @@ function CurrentCard({ text, canEdit, onEdit }: { text: ConsentText; canEdit: bo
             {t(`consent.kind.${text.kind}`)} <span className="badge badge-ok" data-testid="current-version">v{text.version}</span>
           </h2>
           <p className="hint" style={{ margin: '.25rem 0 0' }}>
-            {t('consent.inForceSince', { date: formatInstant(text.publishedAtUtc, i18n.language) })}
+            {t('consent.inForceSince', { date: formatInstantDay(text.publishedAtUtc, i18n.language) })}
             {' · '}{text.isTemplate ? t('consent.fromTemplate') : t('consent.editedBy', { name: text.publishedBy ?? t('consent.system') })}
           </p>
         </div>
@@ -210,7 +212,7 @@ function VersionModal({ id, onClose }: { id: string; onClose: () => void }) {
       {v.data && (
         <div data-testid="version-modal">
           <p className="hint">
-            {t('consent.inForceSince', { date: formatInstant(v.data.publishedAtUtc, i18n.language) })}
+            {t('consent.inForceSince', { date: formatInstantDay(v.data.publishedAtUtc, i18n.language) })}
             {!v.data.isCurrent && <> · <strong>{t('consent.superseded')}</strong></>}
           </p>
           <div className="consent-body"><LegalText text={(en ? v.data.rendered.en : null) ?? v.data.rendered.tr ?? ''} /></div>

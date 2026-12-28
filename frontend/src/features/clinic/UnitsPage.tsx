@@ -61,7 +61,7 @@ export function UnitsPage() {
                     : count === 0 ? <span className="badge badge-off">{t('units.noTreatments')}</span>
                     : <span title={active.filter((x) => u.treatmentTypeIds.includes(x.id)).map((x) => loc(x.name)).join(', ')}>{t('units.someTreatments', { count, total: active.length })}</span>}</td>
                   <td><span className={`badge ${u.isActive ? 'badge-ok' : 'badge-off'}`}>{u.isActive ? t('common.active') : t('common.inactive')}</span></td>
-                  {canEdit && <td><button className="btn-link" onClick={() => setEditing(u)}>{t('common.edit')}</button></td>}
+                  {canEdit && <td><button className="btn btn-outline btn-sm" onClick={() => setEditing(u)}>{t('common.edit')}</button></td>}
                 </tr>
               )
             })}
