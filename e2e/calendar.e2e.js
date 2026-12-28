@@ -114,7 +114,9 @@ run('Takvim ve randevu formu', async () => {
   // 3) Sürükle-bırak: 10:00 (Ali) → 11:00 (Zeynep)
   const range = `from=${monday}T00:00:00%2B03:00&to=${monday}T23:59:00%2B03:00`
   await page.locator('.appt', { hasText: 'Mehmet Demir' }).dragTo(cols.nth(1), { sourcePosition: { x: 20, y: 4 }, targetPosition: { x: 60, y: yFor(660) + 4 } })
-  await page.waitForTimeout(1200)
+  // Takvim sunucudan yenilenene kadar beklenir (sabit süre yük altında yetmiyor); sonra kayıt API'den denetlenir.
+  const landed = (time) => cols.nth(1).locator('.appt', { hasText: 'Mehmet Demir' }).filter({ hasText: time }).waitFor({ timeout: 10_000 })
+  await landed('11:00')
   let m = (await call(admin, 'GET', `/api/v1/clinic/appointments?${range}`)).find((x) => x.patientName === 'Mehmet Demir')
   check(m.dentistId === dentists[1].id && m.startUtc.startsWith(`${monday}T08:00`), 'sürükle-bırak: hekim ve saat değişti (11:00 TR = 08:00Z)')
 
@@ -124,7 +126,7 @@ run('Takvim ve randevu formu', async () => {
   check((await page.locator('.modal p').first().textContent()).includes(trDate(monday)), 'onay sorusunda tarih GG.AA.YYYY')
   await page.screenshot({ path: out('3-drag-outside') })
   await page.click('.modal >> text=Mesai dışı, yine de kaydet')
-  await page.waitForTimeout(1200)
+  await landed('12:45')
   m = (await call(admin, 'GET', `/api/v1/clinic/appointments?${range}`)).find((x) => x.patientName === 'Mehmet Demir')
   check(m.isOutsideWorkingHours && m.startUtc.startsWith(`${monday}T09:45`), 'molaya sürüklenen randevu onayla kaydedildi')
 
