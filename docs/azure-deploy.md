@@ -391,7 +391,7 @@ değişkenin yanlış olduğunu yazar:
 
 **İlk girişten sonra (sırayla):**
 1. `WEB_URL/login`'de `Seed__SuperAdminEmail` ve `Seed__SuperAdminPassword` ile giriş yapın.
-2. Sol menünün en altındaki **Şifre değiştir**'e girin. **Mevcut şifre**: Seed'e girdiğiniz şifre; **Yeni şifre** ve tekrarı: yeni,
+2. Sol menünün en altındaki **Hesabım**'a girin. **Mevcut şifre**: Seed'e girdiğiniz şifre; **Yeni şifre** ve tekrarı: yeni,
    başka hiçbir yerde kullanmadığınız bir şifre (en az 10 karakter, harf + rakam). **Şifreyi değiştir**'e basın.
 3. "Şifreniz değiştirildi" mesajı çıkar ve tüm oturumlar kapanır. **Yeniden giriş yap** → **yeni** şifreyle girin.
 4. App Service → **Environment variables** → `Seed__SuperAdminPassword` satırını silin (**Delete** → **Apply** → **Confirm**).
@@ -507,7 +507,7 @@ Aşağıdakileri sırayla yapın, her maddeyi işaretleyin.
 - [ ] Tarayıcıda `API_BASE_URL/health` → `Healthy`.
 - [ ] `WEB_URL` açılıyor; `WEB_URL/login`'de `Seed__SuperAdminEmail` ve şifreyle giriş yapılıyor.
 - [ ] Tarayıcı geliştirici araçları (F12) → **Console**'da kırmızı CORS veya CSP hatası yok.
-- [ ] Süper admin şifresini panelden (**Şifre değiştir**) değiştirdiniz, sonra App Service'ten `Seed__SuperAdminPassword` satırını
+- [ ] Süper admin şifresini panelden (**Hesabım**) değiştirdiniz, sonra App Service'ten `Seed__SuperAdminPassword` satırını
       sildiniz ve yeni şifreyle yeniden giriş yaptınız (10a).
 - [ ] Hiçbir dış izleme (uptime) servisi, availability test veya Health check kurulu değil (0, "Dışarıdan izleme").
 - [ ] Süper admin → yeni bir klinik açın. Yönetici davet e-postası gelir (Brevo, 13b).
@@ -533,7 +533,7 @@ Anahtarları Groq (<https://console.groq.com>) ve Google AI Studio (<https://ais
    - **Apply**.
 2. **Tedavi önerisi (3.6):** online randevu 1. adımda:
    - açık rıza ve AI aktarım kutularını işaretleyin;
-   - "Dişim sıcak soğukta sızlıyor" yazın → "Uygun randevu türünü öner" → listeden bir tedavi "Önerilen" olarak geliyor;
+   - "Dişim sıcak soğukta sızlıyor" yazın → "Uygun tedaviyi öner" → listeden bir tedavi "Önerilen" olarak geliyor;
    - "Yüzüm şişti ve ateşim var" yazın → acil uyarısı + klinik telefonu (AI'dan bağımsız).
 3. **İçerik asistanı (3.7):** panelde Tanıtım sayfası → Hakkımızda → AI taslağı.
    - Taslak forma kendiliğinden girmiyor; "Uygula" → "Kaydet" ile giriyor.

@@ -35,11 +35,14 @@ kurulu. Aynı gün eklenenler:
   yeniler (`api/tabSync.ts`; Mimari kurallar → "Sekmeler arası oturum"). Aynı anda yenilenen sekmelerin oturumu düşürmesi de düzeltildi.
 - **Demo veritabanı sıfırlandı (28.12.2026, Dilara'nın onayıyla):** `PlanMi` ve `PlanMiE2E` silinip yeniden kuruldu; demoda yalnızca demo kliniği var.
 - **Demo incelemesi (28.12.2026):** demo beş kullanıcı gözüyle gezildi (hasta TR mobil + EN masaüstü, yönetici, hekim, sekreter, süper admin); görüntüler
-  repo dışında, Dilara'nın masaüstünde `PlanMi_Demo_Inceleme/index.html`. Yalnızca küçük görünüm/metin kusurları ve bir gereksiz istek düzeltildi (salt okunur
-  oturumda `content/check` artık çağrılmaz). Akışı/tasarımı değiştirenler onay bekliyor: Yapılacaklar → "Demo incelemesi önerileri".
+  repo dışında, Dilara'nın masaüstünde `PlanMi_Demo_Inceleme/index.html`.
+- **Demo önerileri uygulandı (28.12.2026, Dilara'nın onayıyla):** acil / online kapalı tedavi kartında "Kliniği ara" (`PublicTreatmentDto.CanBookOnline`);
+  takvim ve Özet'te hasta adı öncelikli; okunur denetim kayıtları; iptalden sonra "Yeni randevu al"; hasta tarafında tek terim "Tedavi / Treatment"; e-postada
+  üstte klinik adı; şikâyet paneli kapalı gelir; yeni randevu formunda "Diğer seçenekler" + sabit Kaydet; Özet'teki onay bekleyen satır randevuyu açar.
+  **Bilinçli olarak değişmedi:** AI uyarı metni ve AI aktarım onayındaki "randevu türü" (birebir onaylı, KVKK şablonunda da geçer; değişirse şablon sürümü yükselir).
 
-Testler: 326 birim + 130 entegrasyon + 24 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
-Açık kodlama görevi yok; demo incelemesi önerileri Dilara'nın seçimini bekliyor.
+Testler: 327 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Açık kodlama görevi yok.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -178,13 +181,18 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   ana pakette ve sabit sırada kalır, çünkü sayfalar birbirinin sınıflarını kullanır; yeni panel CSS dosyası oraya da eklenir. Yeni sürümden sonra
   eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 494 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
   metinleridir; sınır yine aşılırsa ilk aday dil dosyalarını ayırmaktır.
+- **Terimler:** hasta tarafında ve e-postalarda yalnızca "Tedavi" / "Treatment" ("işlem", "randevu türü" yazılmaz; istisna: birebir onaylı AI uyarısı ve AI
+  onay metni). Hesap sayfası her yerde "Hesabım" / "My account". Gün düğmesi "29 Ara" / "29 Dec" (`booking/time.ts` → `monthShort`).
+- **E-posta başlığı:** kliniğin gönderdiği e-postada üstte klinik adı, altta küçük PlanMi (`EmailTemplates.Layout(html, clinicName)`); platform e-postasında üstte PlanMi.
+- **Denetim kaydı adları:** yeni işlem kodu eklenince `frontend/src/features/admin/auditActions.ts`'e TR/EN adı yazılır (`auditActions.test.ts` backend
+  kaynağını tarar, eksikse düşer). Bilinmeyen kod ekranda kodun kendisiyle görünür; kod ve ham ayrıntı "Ayrıntı"da.
 - Onay kutusu/radio `accent-color` = CTA (#5B4FD1). İkincil renk (#FFD9C2) yalnızca vurgu: kurulum adımları,
   "Mesai dışı" rozeti, dikkat isteyen sayı kutusu.
 - **Sıralama:** kullanıcıya 1'den gösterilir, sayı alanı yok; yukarı/aşağı ok düğmeleri (hekim, ünite, tedavi türü).
   API: `PUT /clinic/{dentists|units|treatment-types}/order` + tüm öğelerin (pasifler dahil) id listesi; eksik/fazla/
   tekrarlı/yabancı id → `reorder.mismatch`. Yeni öğe listenin sonuna eklenir.
-- **Randevu durum renkleri** (takvim + özet): sol kenar 4px + 1px çerçeve + arka plan tonu, blokta kısa durum yazısı
-  (onaylı hariç); onay bekliyor amber, onaylı mor, geldi yeşil, gelmedi kırmızı (ad üstü çizili), iptal gri taralı
+- **Randevu durum renkleri** (takvim + özet): sol kenar 4px + 1px çerçeve + arka plan tonu, blokta önce hasta adı, yanında kısa durum yazısı
+  (onaylı hariç; dar sütunda yalnızca simge ✓ ✕ ?, yazı ekran okuyucuda ve ipucunda); onay bekliyor amber, onaylı mor, geldi yeşil, gelmedi kırmızı (ad üstü çizili), iptal gri taralı
   (takvimde "İptalleri göster" ile). Kontrast WCAG AA: metin ≥ 6.8:1, kenar/zemin ≥ 3.8:1.
 - Dil: varsayılan **TR**, tarayıcı dilinden algılanmaz (onaylı); kullanıcı seçimi localStorage'da tutulur.
   Tüm metinler çevrilebilir; `npm run i18n:check` TR/EN anahtar eşitliğini denetler.
@@ -271,7 +279,7 @@ Sayfa/AI: ClinicPages, ClinicPageSections, ClinicSocialLinks, GalleryImages, Faq
   konum gizliyse adresle). Karo sağlayıcısı `VITE_MAP_TILE_URL/ATTRIBUTION/PROVIDER_NAME` (boşsa harita yok).
   OSM karo sunucusu yalnızca geliştirmede; E2E karoları yakalayıp yerel görselle yanıtlar.
 - **"Randevu Al" (şartname md. 20, onaylı):** herkese açık sayfanın her yerinde: üst çubukta "Ara"nın yanında, mobilde
-  ekranın altında sabit çubuk, her tedavi kartında "Bu tedavi için randevu al". Hepsi online randevu akışına gider
+  ekranın altında sabit çubuk, online alınabilen her tedavi kartında "Bu tedavi için randevu al" (acil veya online kapalı tedavide yerine "Kliniği ara", `tel:`). Hepsi online randevu akışına gider
   (`links.ts` → `bookingTarget` → `/klinik/{slug}/randevu`, dil korunur); tedavi kartından gelince `?tedavi={id}` ile tedavi seçili.
 - Harita kütüphanesi: Leaflet (atıf görünür, işaretçi resimsiz çember). SEO: React 19'un yerleşik `<title>/<meta>/<link>`
   etiketleri (react-helmet-async gerekmez) + JSON-LD `Dentist` (puan/yorum yok) + API site haritası + `robots.txt`.
@@ -807,14 +815,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [x] İki sekmede farklı hesap: diğer sekmeler kendiliğinden kapanır ve yenilenir (28.12.2026; Mimari kurallar → "Sekmeler arası oturum").
 - [x] Oturum değişince istemci önbelleği temizlenir (28.12.2026; Mimari kurallar → "İstemci oturumu").
-- [ ] **Demo incelemesi önerileri (Dilara seçecek, onaysız uygulanmaz):**
-  1. Tanıtım sayfasında acil / online kapalı tedavide "Bu tedavi için randevu al" yerine "Kliniği ara" (`PublicTreatmentDto`'ya alan); panelde acil tedavide
-     "Online randevuya açık" rozeti gösterilmesin.
-  2. Mobil Özet ve dar takvim bloklarında hasta adı kesilmesin (kısa "Geldi" rozeti veya yalnızca renk).
-  3. Denetim kayıtları okunur olsun (işlem adları çevrili, ham JSON açılır ayrıntıda).
-  4. Hasta iptalinden sonra "Yeni randevu al" düğmesi.
-  5. Küçükler: onay bekleyen bağlantısı doğrudan ayrıntıyı açsın; 1. adımda şikâyet paneli katlanır; takvim hata uyarısı gün değişince kapansın; hasta
-     e-postalarında klinik adı öne çıksın; "İşlem/Tedavi/Randevu türü" tek terim; görüntüleme penceresinde "salt okunur açılır" notu; yeni randevu formu.
+- [x] Demo incelemesi önerilerinin tamamı uygulandı (28.12.2026; Devir notu → "Demo önerileri").
 - [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
       Claude kontrol eder. Bitince kaynakları sil.
 - [ ] **Gerçek Brevo gönderim testi** (Dilara; yerelde `.env` ile veya Azure denemesinde; README → "E-posta (Brevo)").
