@@ -34,9 +34,12 @@ kurulu. Aynı gün eklenenler:
 - **Sekmeler arası oturum (28.12.2026):** bir sekmede çıkış, giriş veya görüntüleme oturumu başlangıcı/bitişi diğer panel sekmelerini gizleyip
   yeniler (`api/tabSync.ts`; Mimari kurallar → "Sekmeler arası oturum"). Aynı anda yenilenen sekmelerin oturumu düşürmesi de düzeltildi.
 - **Demo veritabanı sıfırlandı (28.12.2026, Dilara'nın onayıyla):** `PlanMi` ve `PlanMiE2E` silinip yeniden kuruldu; demoda yalnızca demo kliniği var.
+- **Demo incelemesi (28.12.2026):** demo beş kullanıcı gözüyle gezildi (hasta TR mobil + EN masaüstü, yönetici, hekim, sekreter, süper admin); görüntüler
+  repo dışında, Dilara'nın masaüstünde `PlanMi_Demo_Inceleme/index.html`. Yalnızca küçük görünüm/metin kusurları ve bir gereksiz istek düzeltildi (salt okunur
+  oturumda `content/check` artık çağrılmaz). Akışı/tasarımı değiştirenler onay bekliyor: Yapılacaklar → "Demo incelemesi önerileri".
 
 Testler: 326 birim + 130 entegrasyon + 24 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
-Açık kodlama görevi yok.
+Açık kodlama görevi yok; demo incelemesi önerileri Dilara'nın seçimini bekliyor.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -804,6 +807,14 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 ## Yapılacaklar (canlıya geçiş öncesi)
 - [x] İki sekmede farklı hesap: diğer sekmeler kendiliğinden kapanır ve yenilenir (28.12.2026; Mimari kurallar → "Sekmeler arası oturum").
 - [x] Oturum değişince istemci önbelleği temizlenir (28.12.2026; Mimari kurallar → "İstemci oturumu").
+- [ ] **Demo incelemesi önerileri (Dilara seçecek, onaysız uygulanmaz):**
+  1. Tanıtım sayfasında acil / online kapalı tedavide "Bu tedavi için randevu al" yerine "Kliniği ara" (`PublicTreatmentDto`'ya alan); panelde acil tedavide
+     "Online randevuya açık" rozeti gösterilmesin.
+  2. Mobil Özet ve dar takvim bloklarında hasta adı kesilmesin (kısa "Geldi" rozeti veya yalnızca renk).
+  3. Denetim kayıtları okunur olsun (işlem adları çevrili, ham JSON açılır ayrıntıda).
+  4. Hasta iptalinden sonra "Yeni randevu al" düğmesi.
+  5. Küçükler: onay bekleyen bağlantısı doğrudan ayrıntıyı açsın; 1. adımda şikâyet paneli katlanır; takvim hata uyarısı gün değişince kapansın; hasta
+     e-postalarında klinik adı öne çıksın; "İşlem/Tedavi/Randevu türü" tek terim; görüntüleme penceresinde "salt okunur açılır" notu; yeni randevu formu.
 - [ ] **Sunum öncesi:** Azure ücretsiz denemesi (30 gün, abonelik yükseltilmeden) ile `docs/azure-deploy.md`'yi uygula; Dilara uygular,
       Claude kontrol eder. Bitince kaynakları sil.
 - [ ] **Gerçek Brevo gönderim testi** (Dilara; yerelde `.env` ile veya Azure denemesinde; README → "E-posta (Brevo)").
