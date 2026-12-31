@@ -4,7 +4,7 @@ PlanMi, Devora Yazılım Ltd. Şti. ürünü; diş poliklinikleri için online r
 platformu. Faz 1 yalnızca diş klinikleri içindir; kod `ClinicType` ile başka klinik türlerine
 genişleyebilir ama onlara özel özellik **eklenmez**.
 
-## Devir notu (28.12.2026 — yeni oturum önce burayı okusun)
+## Devir notu (31.12.2026 — yeni oturum önce burayı okusun)
 Proje Dilara'nın **Windows bilgisayarındaki yerel Claude Code oturumunda (VS Code eklentisi)** sürüyor (klasör:
 masaüstünde `PlanMi_Proje`). Yeni oturum önceki konuşmayı görmez; bağlam bu dosya, README ve repodur. Kurulum: README → "Lokal
 kurulum (Windows + VS Code)", demo: README → "Demo sunumu", bu bilgisayara özgü bilgiler: aşağıdaki "Windows notları".
@@ -40,8 +40,11 @@ kurulu. Aynı gün eklenenler:
   takvim ve Özet'te hasta adı öncelikli; okunur denetim kayıtları; iptalden sonra "Yeni randevu al"; hasta tarafında tek terim "Tedavi / Treatment"; e-postada
   üstte klinik adı; şikâyet paneli kapalı gelir; yeni randevu formunda "Diğer seçenekler" + sabit Kaydet; Özet'teki onay bekleyen satır randevuyu açar.
   **Bilinçli olarak değişmedi:** AI uyarı metni ve AI aktarım onayındaki "randevu türü" (birebir onaylı, KVKK şablonunda da geçer; değişirse şablon sürümü yükselir).
+- **Gerçek AI testi ve düzeltmeler (31.12.2026):** eski varsayılan modeller kapatılmıştı (HTTP 404). Yeni varsayılanlar `openai/gpt-oss-120b`
+  (Groq, `reasoning_effort=low`) ve `gemini-3.5-flash-lite`; `.env`'de model satırı gerekmez. Acil listesi, içerik kuralları ve denetim genişletildi
+  (3.6, 3.7). Demo `.env`'de `Ai__Provider=Groq` ile **gerçek AI** kullanır; E2E ve CI sahte sağlayıcıyla çalışır.
 
-Testler: 327 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Testler: 432 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
@@ -630,12 +633,19 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         otomatik Gemini (`FallbackAiProvider`). `AiOptionsValidator` eksik anahtar/model, bilinmeyen sağlayıcı, `Ai__TimeoutSeconds`
         (2–60, varsayılan 10) hatasında API'yi veritabanına dokunmadan durdurur. Sağlayıcılar `temperature 0` + JSON modu; Gemini anahtarı
         URL'de değil `x-goog-api-key` başlığında; ağ/zaman aşımı/HTTP hatası → `AiUnavailableException`, yanıt gövdesi loglanmaz.
+        **Modeller (31.12.2026):** varsayılanlar `AiOptions`'ta; boş ayar varsayılana döner (`ApplyDefaults`). Groq modeli düşünen modeldir: düşünme
+        jetonları `max_tokens`'a sayılır, bu yüzden sınırlar geniştir (`TreatmentSuggester.MaxOutputTokens` 1024, `ContentAssistant.ReasoningTokens`
+        +1000) ve `Ai__Groq__ReasoningEffort` (`low`; düşünmeyen modelde `none`) gönderilir. Kapatılmış model (404 veya `model_decommissioned`)
+        ayrı log uyarısı verir: `AI model not found`. 429'da Gemini'ye geçilir.
         **Uç nokta** `POST /public/clinics/{slug}/booking/complaint-check` (Public limit): honeypot, açık rıza zorunlu
         (`consent.complaintRequiresConsent`), şikâyet ≤2000, metin sürümü güncel değilse 409 `consent.textChanged`. Yanıt yalnızca
         `{emergency, aiStatus (NotRequested|Suggested|NoMatch|Unavailable), suggestedTreatmentTypeId}`; metin geri dönmez, saklanmaz.
         **Acil belirti kontrolü AI'dan bağımsız (onaylı):** `Ai/EmergencyDetector` sunucuda TR/EN anahtar kelime (şişlik, kanama,
         ateş, travma/darbe/kaza, diş kırıldı/çatladı/düştü, dayanılmaz/şiddetli ağrı, nefes/yutkunma/ağız açamama, apse/irin) arar.
         **Kelime listesi tek yerde ve okunur:** `Ai/EmergencyKeywords.cs` (diş hekimi gözden geçirmesi için; mantık detector'da).
+        31.12.2026'da eklenenler: "davul/balon gibi", nefes/yutma güçlüğü, akan iltihap, düşme sonrası (çocuk dahil) ve gömülen/oynayan diş, ağrı
+        kesicinin işe yaramaması; ayrıca **hekim onayı bekleyen** uyuşukluk (`numbness`) ve "chipped". Acil sayılmayan iki dar istisna: "kırık bir
+        dolgum", "eski kazadan kalan". "Acelesi yok" belirtiyi düşürmez.
         Türkçe karakter ve ek farkları normalize edilir ("dolgum düştü", "my filling fell out" acil değildir).
         **Kanama (onaylı):** tek başına acil değil; aynı cümlede "durmuyor/geçmiyor/sürekli/hâlâ", "çekimden/ameliyattan sonra" veya
         "çok/fazla/aşırı" varsa acil. Fırçalarken/diş ipi kullanırken diş eti kanaması acil değil; yalnızca "durmuyor/geçmiyor" bunu aşar
@@ -683,6 +693,10 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
         `POST content/check`, en fazla 20 alan × 5000) uyarı kutusu: hangi dil, asıl ifade, kategori. Kayıt **engellenmez**.
         Uyarı kutuları: sayfa metinleri, SEO, SSS, tedavi açıklaması, hekim özgeçmişi. Sahte sağlayıcı (`FakeContent`) yalnızca istemdeki bilgilerden
         şablon metin üretir, notu metne ekler (uyarılar geliştirmede/E2E'de denenebilir).
+        **31.12.2026:** kalıcılık ("kalıcı/permanent"; "kalıcı diş" hariç) ve "ağrı yapmaz / should not hurt" ifadeleri de listede. Ek kategori `title`:
+        kayıtlı unvanında "Dr." olmayan hekim metinde "Dr./Doktor" diye geçerse uyarır (`ContentChecker.FindTitleMismatches`; aynı adlı "Dr." varsa
+        belirsiz sayılır). Sistem prompt'u: unvan aynen, "uzman" yalnızca olguda uzmanlık varsa; ekipman/standart/hasta grubu uydurma, ilaç, sıklık,
+        ağrı ve kalıcılık iddiası yok; hangi hekimin hangi tedaviyi yaptığı yazılmaz.
         **Bilinen sınırlar:** yasak ifade denetimi kelime listesine dayanır; bağlamı anlamaz (ör. "ücretsiz otopark" da uyarı verir — engellemediği
         için kabul edilebilir). Yayındaki sayfada "Kaydet" hemen yayına girer (3.1 kuralı); taslak/Uygula adımı bu yüzden ayrı tutuldu.
         Testler: `ContentCheckerTests`, `ContentAssistantTests` + entegrasyon `ContentDraftTests`; E2E `content.e2e.js`.
@@ -833,12 +847,17 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
       Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
+- [ ] **Canlıda AI için ücretli katman** (canlıya geçiş öncesi zorunlu, hukukçu teyidiyle): Gemini'nin ücretsiz katmanı içeriği ürün geliştirmede
+      kullanır; gerçek hastanın şikâyeti ücretsiz katmana **gitmez** (yedek Gemini anahtarı dahil). Groq'un katman koşulları da teyit edilir.
+- [ ] **AI model kapanış tarihlerini dönemsel kontrol** (3 ayda bir ve her sunum/canlı öncesi; sonraki: Mart 2027):
+      console.groq.com/docs/deprecations ve ai.google.dev/gemini-api/docs/deprecations; varsayılanlar `AiOptions.Default*Model`.
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): silinen/anonimleştirilen verinin **yedeklerde 7 gün kalması** ve KVKK metnindeki
       "yedeklerden en geç 7 gün içinde kalkar" ifadesi; saklama süresi dolan hastanın 30 gün ön bildirimle otomatik anonimleştirilmesi.
-- [ ] **Gerçek AI testi (Dilara; yerelde `.env` ile veya Azure denemesi sırasında):** Groq + Gemini anahtarlarıyla tedavi önerisi (3.6) ve içerik
-      asistanı (3.7); adımlar README → "Gerçek Groq/Gemini testi". O zamana kadar geliştirme/CI sahte sağlayıcıyla.
-- [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt.
+- [x] Gerçek AI testi: Groq + Gemini ile tedavi önerisi, acil, yönlendirme, hata/yedek ve içerik asistanı (yerelde, 31.12.2026). Geliştirme/CI sahte
+      sağlayıcıyla kalır.
+- [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt; özellikle uyuşukluk ("uyuşukluk", "numb") ve
+      "chipped" (küçük kırık) acil mi, yutkunurken ağrı ve düşme sonrası ifadeler.
 - [x] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** anonimleştirmede silinir (4.3, envanter 7).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): 6 aylık kontrol hatırlatmasının ticari elektronik ileti (İYS) kapsamı; önceden onay
       kutusunun metni ve kaydı (ConsentRecords `CheckupReminder`, aydınlatma sürümüne bağlı), aydınlatma metnine ayrıca madde gerekip gerekmediği,

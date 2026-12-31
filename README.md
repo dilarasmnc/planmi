@@ -328,7 +328,8 @@ Gerçek servisi denemek için:
    # İsteğe bağlı: Groq hata verirse otomatik Gemini'ye geçilir
    Ai__Gemini__ApiKey=AIza...
    ```
-   Yalnızca Gemini denemek için `Ai__Provider=Gemini` ve `Ai__Gemini__ApiKey`. Modeller `Ai__Groq__Model` / `Ai__Gemini__Model` ile değişir.
+   Yalnızca Gemini denemek için `Ai__Provider=Gemini` ve `Ai__Gemini__ApiKey`. Model satırı yazmanız gerekmez: boşsa koddaki varsayılanlar
+   (`openai/gpt-oss-120b`, `gemini-3.5-flash-lite`) kullanılır; `.env`'de eski bir model adı kaldıysa o satırı silin.
 3. **API'yi başlatın.**
    - Repo kökünden `dotnet run --project backend/src/PlanMi.Api` (`.env` otomatik okunur) veya `docker compose up --build`.
    - Anahtarı `.env`'e yazmak istemezseniz yalnızca o PowerShell penceresinde verebilirsiniz (pencereyi kapatınca silinir):
@@ -346,6 +347,9 @@ Gerçek servisi denemek için:
 5. **Kontrol edin:**
    - API logu: sağlayıcı hatasında `AI treatment suggestion unavailable (Groq): AiUnavailableException` uyarısı; Groq → Gemini geçişinde
      `AI primary Groq failed (...); falling back to Gemini` (hata nedeni, ör. `HTTP 401`). Yanıt gövdesi ve şikâyet metni loglanmaz.
+   - `AI model not found: …` uyarısı: anahtar değil **model** sorunu; sağlayıcı modeli kapatmıştır. Güncel adı `Ai__Groq__Model` /
+     `Ai__Gemini__Model` ile verin. Kapanış tarihleri: [Groq](https://console.groq.com/docs/deprecations),
+     [Gemini](https://ai.google.dev/gemini-api/docs/deprecations).
    - Audit: `SELECT TOP 10 * FROM AuditLogs WHERE Action = 'ai.treatmentSuggestion' ORDER BY CreatedAtUtc DESC`
      (metin yok; yalnızca açık rıza metni sürümü ve sonuç durumu).
 5b. **İçerik asistanı (3.7):** yönetici olarak `/panel/page` → "Hakkımızda" altındaki "✦ AI ile taslak oluştur" (ayrıca SEO, SSS,
@@ -354,7 +358,14 @@ Gerçek servisi denemek için:
    Taslaklar: `SELECT TOP 10 Target, Language, Status, Provider, EditedBeforeApply FROM AiContentDrafts ORDER BY CreatedAtUtc DESC`.
 6. **Limitler:** IP başına saatte 20 AI çağrısı (`RateLimits__AiPerHour`), istek zaman aşımı 10 sn (`Ai__TimeoutSeconds`).
    Denemede limit dolarsa öneri "alınamadı" görünür; değeri geçici olarak yükseltebilirsiniz.
+   **Sağlayıcı sınırı (HTTP 429):** Groq'un ücretsiz katmanı art arda gelen isteklerde 429 döndürebilir (denemede birkaç saniyedeki ~11
+   çağrıdan sonra). Gemini anahtarı varsa istek kendiliğinden Gemini'ye gider; yoksa veya o da doluysa hasta "Öneri şu anda alınamadı"
+   görür ve elle seçer. Acil kontrolü her durumda çalışır. API logunda `AI primary Groq failed (Groq: HTTP 429)` yazar.
 
+> **Gemini ücretsiz katmanı gerçek hastayla kullanılmaz:** Google, ücretsiz katmandaki içeriği ürünlerini geliştirmek için kullanır
+> ([fiyat sayfası](https://ai.google.dev/gemini-api/docs/pricing)); ücretli katmanda kullanmaz. Ücretsiz anahtarla yalnızca **uydurma** şikâyet
+> deneyin. Yedek olarak girilen Gemini anahtarı da buna dahildir (Groq hata verince şikâyet oraya gider).
+>
 > Canlıya geçmeden önce: sağlayıcıların veri saklama koşulları ve sağlık verisinin yurt dışına aktarımı için hukukçu teyidi (CLAUDE.md → Yapılacaklar).
 
 ### Deneme senaryosu
@@ -397,7 +408,9 @@ Tam liste ve açıklamalar [`.env.example`](.env.example) dosyasında. .NET iç 
 | `Storage__LocalDisk__RootPath`, `Storage__LocalDisk__PublicBaseUrl` | Lokal disk ayarları |
 | `Ai__Provider` | `None` (varsayılan, AI kapalı; hasta tedaviyi elle seçer, acil kontrolü yine çalışır), `Fake` (yalnızca geliştirme/test; başka ortamda API açılmaz), `Groq`, `Gemini`. Ayrıntı: [Gerçek Groq/Gemini testi](#gerçek-groqgemini-testi) |
 | `Ai__Groq__ApiKey`, `Ai__Gemini__ApiKey` | **Gizli.** Yalnızca backend'de. Seçilen sağlayıcının anahtarı yoksa API açılmaz. `Groq` seçiliyken Gemini anahtarı da verilirse Groq hatasında otomatik Gemini |
-| `Ai__Groq__Model`, `Ai__Gemini__Model`, `Ai__TimeoutSeconds` | Model adları (varsayılan `llama-3.3-70b-versatile`, `gemini-2.5-flash`) ve istek zaman aşımı (2–60 sn, varsayılan 10) |
+| `Ai__Groq__Model`, `Ai__Gemini__Model` | Model adları; boşsa koddaki varsayılan (`openai/gpt-oss-120b`, `gemini-3.5-flash-lite`). Kapatılmış modelde logda `AI model not found` |
+| `Ai__Groq__ReasoningEffort` | Groq modelinin düşünme düzeyi: `low` (varsayılan), `medium`, `high`; düşünmeyen modellerde `none` (alan gönderilmez) |
+| `Ai__TimeoutSeconds` | AI isteği zaman aşımı (2–60 sn, varsayılan 10) |
 | `Database__MigrateOnStartup` | `true` (varsayılan): açılışta migration uygulanır |
 | `ForwardedHeaders__Enabled` | Reverse proxy arkasında `true` yapılır (gerçek istemci IP'si için) |
 | `RateLimits__AuthPerMinute`, `RateLimits__RefreshPerMinute`, `RateLimits__PublicPerMinute` | IP başına dakikalık limitler (varsayılan 10 / 120 / 60; oturum yenileme girişten ayrı) |

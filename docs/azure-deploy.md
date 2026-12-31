@@ -371,7 +371,7 @@ Rastgele bir JWT anahtarı üretmek için (Windows PowerShell):
 | `Storage__AzureBlob__Container` | `planmi-public` | |
 | `Ai__Provider` | `None` | Önce kapalı; gerçek AI testi adım 13'te `Groq` |
 | `Ai__Groq__ApiKey` | `<groq-anahtarı>` | **Gizli.** Yalnızca AI testinde |
-| `Ai__Gemini__ApiKey` | `<gemini-anahtarı>` | **Gizli.** Groq'un yedeği |
+| `Ai__Gemini__ApiKey` | `<gemini-anahtarı>` | **Gizli.** Groq'un yedeği. Ücretsiz katman yalnızca uydurma verilerle (aşağıda 13c) |
 | `ForwardedHeaders__Enabled` | `true` | **Zorunlu.** Rate limit ve audit gerçek IP'yi görsün |
 | `Jobs__InProcessIntervalSeconds` | `0` | İşleri Functions çalıştırır |
 | `Jobs__AllowManualKvkkRun` | `false` | **Zorunlu.** `true` ise API açılmaz |
@@ -526,7 +526,9 @@ Aşağıdakileri sırayla yapın, her maddeyi işaretleyin.
 
 ### 13c. Gerçek Groq/Gemini testi
 Anahtarları Groq (<https://console.groq.com>) ve Google AI Studio (<https://aistudio.google.com>) konsollarından alın ve
-**yalnızca App Service'e** girin.
+**yalnızca App Service'e** girin. Model değişkeni eklemeyin (koddaki varsayılan kullanılır).
+Gemini'nin ücretsiz katmanındaki içerik Google'ın ürün geliştirmesinde kullanılır: denemede yalnızca **uydurma** şikâyet yazın, gerçek
+hastayla ücretli katman gerekir.
 1. App Service → Environment variables:
    - `Ai__Provider` = `Groq`;
    - `Ai__Groq__ApiKey` ve `Ai__Gemini__ApiKey` değerleri;
@@ -541,7 +543,7 @@ Anahtarları Groq (<https://console.groq.com>) ve Google AI Studio (<https://ais
 4. **Gemini yedeği:** `Ai__Groq__ApiKey` sonuna bir harf ekleyerek anahtarı geçici olarak bozun → **Apply** → 2. adımı tekrarlayın.
    Öneri yine geliyor (Gemini'den). Anahtarı düzeltin → **Apply**.
 5. Hata durumunda hasta tarafında "öneri alınamadı" görünür ve elle seçim çalışır. Log stream'de yalnızca hata türü yazar; şikâyet
-   metni yazmaz.
+   metni yazmaz. `AI model not found` görürseniz sağlayıcı modeli kapatmıştır (README → "Gerçek Groq/Gemini testi").
 
 ### 13d. Zamanlanmış işler
 - [ ] Ertesi sabah panel → süper admin → **Zamanlanmış işler**: 03:00 civarında "Zamanlanmış" tetikleyicili bir KVKK çalıştırması,
