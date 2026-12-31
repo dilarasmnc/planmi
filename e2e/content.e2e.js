@@ -138,6 +138,12 @@ run('AI içerik asistanı', async () => {
   await page.waitForSelector('[data-testid=ai-bio-panel]', { state: 'detached' })
   check(await page.inputValue('#bio-tr') === bio, 'özgeçmiş forma aktarıldı')
   await page.screenshot({ path: out('7-hekim-ozgecmisi') })
+  // Unvan uyuşmazlığı: kayıtta "Dt." olan hekime "Dr." yazılırsa uyarır (kaydı engellemez), düzelince uyarı kalkar
+  await page.fill('#bio-en', 'Dr. Elif Kaya works at the clinic.')
+  await page.waitForSelector('[data-testid=warn-bio] li[data-category=title]')
+  check((await page.locator('[data-testid=warn-bio]').textContent()).includes('“Dr. Elif Kaya” — hekimin kayıtlı unvanında "Dr." yok'), 'unvan uyuşmazlığı uyarısı')
+  await page.fill('#bio-en', 'Dt. Elif Kaya works at the clinic.')
+  await page.waitForSelector('[data-testid=warn-bio]', { state: 'detached' })
   await page.click('.modal button.btn-cta:has-text("Kaydet")')
   await page.waitForSelector('.modal', { state: 'detached' })
 

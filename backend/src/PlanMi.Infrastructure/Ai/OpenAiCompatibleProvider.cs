@@ -10,7 +10,7 @@ namespace PlanMi.Infrastructure.Ai;
 /// Groq (OpenAI uyumlu Chat Completions: POST {BaseUrl}chat/completions). JSON modu (`response_format: json_object`),
 /// sıcaklık 0. HTTP hatası, kota (429), zaman aşımı ve beklenmeyen yanıt → <see cref="AiUnavailableException"/>.
 /// </summary>
-public sealed class GroqAiProvider(HttpClient http, AiOptions.ProviderOptions o) : IAiProvider
+public sealed class GroqAiProvider(HttpClient http, AiOptions.ProviderOptions o, ILogger log) : IAiProvider
 {
     public string Name => "Groq";
 
@@ -22,6 +22,9 @@ public sealed class GroqAiProvider(HttpClient http, AiOptions.ProviderOptions o)
             {
                 model = o.Model,
                 temperature = 0,
+                // Düşünen modelde düşünme jetonları da max_tokens'a sayılır (sınır AiRequest'te geniş tutulur). "none" → alan gönderilmez.
+                reasoning_effort = o.ReasoningEffort is "" || o.ReasoningEffort.Equals("none", StringComparison.OrdinalIgnoreCase)
+                    ? null : o.ReasoningEffort.ToLowerInvariant(),
                 max_tokens = r.MaxOutputTokens,
                 response_format = new { type = "json_object" },
                 messages = new object[]
@@ -29,10 +32,10 @@ public sealed class GroqAiProvider(HttpClient http, AiOptions.ProviderOptions o)
                     new { role = "system", content = r.SystemPrompt },
                     new { role = "user", content = r.UserContent },
                 },
-            }),
+            }, options: AiHttp.SkipNulls),
         };
         msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.ApiKey);
-        using var res = await AiHttp.SendAsync(http, msg, Name, ct);
+        using var res = await AiHttp.SendAsync(http, msg, Name, o.Model, log, ct);
         try
         {
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStreamAsync(ct));
@@ -50,7 +53,7 @@ public sealed class GroqAiProvider(HttpClient http, AiOptions.ProviderOptions o)
 /// Gemini (POST {BaseUrl}models/{model}:generateContent, anahtar `x-goog-api-key` başlığında — URL'de/loglarda görünmez).
 /// `responseMimeType: application/json`, sıcaklık 0, sistem talimatı ayrı alanda.
 /// </summary>
-public sealed class GeminiAiProvider(HttpClient http, AiOptions.ProviderOptions o) : IAiProvider
+public sealed class GeminiAiProvider(HttpClient http, AiOptions.ProviderOptions o, ILogger log) : IAiProvider
 {
     public string Name => "Gemini";
 
@@ -67,7 +70,7 @@ public sealed class GeminiAiProvider(HttpClient http, AiOptions.ProviderOptions 
             }),
         };
         msg.Headers.Add("x-goog-api-key", o.ApiKey);
-        using var res = await AiHttp.SendAsync(http, msg, Name, ct);
+        using var res = await AiHttp.SendAsync(http, msg, Name, o.Model, log, ct);
         try
         {
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStreamAsync(ct));
@@ -86,7 +89,11 @@ public sealed class GeminiAiProvider(HttpClient http, AiOptions.ProviderOptions 
 
 internal static class AiHttp
 {
-    public static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage msg, string provider, CancellationToken ct)
+    public static readonly JsonSerializerOptions SkipNulls =
+        new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
+    public static async Task<HttpResponseMessage> SendAsync(HttpClient http, HttpRequestMessage msg, string provider, string model,
+        ILogger log, CancellationToken ct)
     {
         HttpResponseMessage res;
         try
@@ -104,11 +111,33 @@ internal static class AiHttp
         if (!res.IsSuccessStatusCode)
         {
             var code = (int)res.StatusCode;
+            var modelGone = code == 404 || (code == 400 && await ErrorCodeAsync(res, ct) == "model_decommissioned");
             res.Dispose();
+            if (modelGone)
+            {
+                // Ayrı ve açık uyarı: anahtar/kota sorunu değil, model adı artık geçersiz (sağlayıcı kapatmış olabilir).
+                log.LogWarning("AI model not found: {Provider} model '{Model}' (HTTP {Status}). The provider may have retired it; " +
+                               "set Ai__{Setting}__Model to a current model or remove it to use the built-in default", provider, model, code, provider);
+                throw new AiUnavailableException($"{provider}: model not found (HTTP {code})");
+            }
             // Yanıt gövdesi loglanmaz (isteğin bir kısmını yansıtabilir).
             throw new AiUnavailableException($"{provider}: HTTP {code}");
         }
         return res;
+    }
+
+    /// <summary>Hata gövdesinden yalnızca makine kodu ("error.code"); gövdenin kendisi loglanmaz.</summary>
+    private static async Task<string?> ErrorCodeAsync(HttpResponseMessage res, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
+            return doc.RootElement.GetProperty("error").GetProperty("code") is { ValueKind: JsonValueKind.String } c ? c.GetString() : null;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or HttpRequestException)
+        {
+            return null;
+        }
     }
 }
 

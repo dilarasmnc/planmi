@@ -34,6 +34,8 @@ public sealed class TreatmentSuggester(IAiProvider ai, ILogger<TreatmentSuggeste
 {
     public const string Purpose = "treatmentSuggestion";
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(12);
+    /// <summary>Yanıt ~20 jetondur; kalanı düşünen modellerin düşünme payıdır (60 iken Groq HTTP 400 veriyordu).</summary>
+    public const int MaxOutputTokens = 1024;
 
     public const string SystemPrompt = """
         You help a dental clinic's online booking form pick the most suitable APPOINTMENT TYPE from a fixed list.
@@ -55,7 +57,7 @@ public sealed class TreatmentSuggester(IAiProvider ai, ILogger<TreatmentSuggeste
             return new(localEmergency, AiSuggestionStatus.NotRequested, null);
 
         var keys = candidates.Select((c, i) => (Key: $"T{i + 1}", c.Id)).ToDictionary(x => x.Key, x => x.Id);
-        var request = new AiRequest(Purpose, SystemPrompt, BuildUserContent(PersonalDataScrubber.Scrub(complaint), candidates), 60);
+        var request = new AiRequest(Purpose, SystemPrompt, BuildUserContent(PersonalDataScrubber.Scrub(complaint), candidates), MaxOutputTokens);
 
         string raw;
         try

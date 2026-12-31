@@ -160,16 +160,23 @@ public class ContentDraftTests(PlanMiFactory f)
         Assert.DoesNotContain("500 TL", bad.GetRawText());
         Assert.Superset(new HashSet<string?> { "price", "testimonial" },
             bad.GetProperty("findings").EnumerateArray().Select(x => x.GetProperty("category").GetString()).ToHashSet());
+        // Kayıtlı unvanı "Dt." olan hekime "Dr." yazılırsa uyarı
+        f.Ai.ScriptedResponse = """{"text":"Dr. Elif Kaya works at the clinic."}""";
+        var wrongTitle = await (await Draft(c.Admin, "DentistBio", c.Dentist, "En")).ReadAs<JsonElement>();
+        var title = Assert.Single(wrongTitle.GetProperty("findings").EnumerateArray());
+        Assert.Equal(("title", "Dr. Elif Kaya"), (title.GetProperty("category").GetString(), title.GetProperty("text").GetString()));
         f.Ai.ScriptedResponse = null;
 
         // Elle yazılan metin: denetim uyarır, kayıt engellenmez
         var check = await (await c.Admin.PostJson("/api/v1/clinic/content/check", new
         {
-            texts = new Dictionary<string, string?> { ["about.tr"] = "Bölgenin en iyi kliniği; ağrısız tedavi.", ["about.en"] = "Feel free to call us." },
+            texts = new Dictionary<string, string?> { ["about.tr"] = "Bölgenin en iyi kliniği; ağrısız tedavi.", ["about.en"] = "Feel free to call us.", ["bio.en"] = "Doctor Kaya", ["bio.tr"] = "Dt. Elif Kaya" },
         })).ReadAs<JsonElement>();
         var tr = check.GetProperty("findings").GetProperty("about.tr").EnumerateArray().Select(x => x.GetProperty("category").GetString()).ToList();
         Assert.Equal(["superlative", "painless"], tr);
         Assert.Equal(0, check.GetProperty("findings").GetProperty("about.en").GetArrayLength());
+        Assert.Equal("title", check.GetProperty("findings").GetProperty("bio.en")[0].GetProperty("category").GetString());
+        Assert.Equal(0, check.GetProperty("findings").GetProperty("bio.tr").GetArrayLength());
 
         var save = await c.Admin.PutJson("/api/v1/clinic/page", new { about = new { tr = "Bölgenin en iyi kliniği; ağrısız tedavi." }, showMap = false });
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);

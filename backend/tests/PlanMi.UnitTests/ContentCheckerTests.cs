@@ -31,6 +31,16 @@ public class ContentCheckerTests
     [InlineData("Satisfied patients", "testimonial", "Satisfied")]
     [InlineData("Tedavi öncesi ve sonrası fotoğraflar", "beforeAfter", "öncesi ve sonrası")]
     [InlineData("Before and after photos", "beforeAfter", "Before and after")]
+    [InlineData("Kalıcı bir çözümdür", "guarantee", "Kalıcı")]
+    [InlineData("An implant is a permanent post", "guarantee", "permanent")]
+    [InlineData("Kanal tedavisi ağrı yapmaz.", "painless", "ağrı yapmaz")]
+    [InlineData("İşlem sırasında ağrı hissetmezsiniz", "painless", "ağrı hissetmezsiniz")]
+    [InlineData("Bu işlem acıtmaz", "painless", "acıtmaz")]
+    [InlineData("The procedure should not cause pain", "painless", "should not cause pain")]
+    [InlineData("It should not hurt", "painless", "should not hurt")]
+    [InlineData("It doesn't hurt", "painless", "doesn't hurt")]
+    [InlineData("You won't feel any pain", "painless", "won't feel any pain")]
+    [InlineData("Treatment without pain", "painless", "without pain")]
     public void Flags_prohibited_phrases(string text, string category, string shown)
     {
         var found = ContentChecker.Find(text);
@@ -45,9 +55,34 @@ public class ContentCheckerTests
     [InlineData("Gum disease can be leading to tooth loss.")]          // "leading" tek başına üstünlük değil
     [InlineData("We offer implant and root canal treatment.")]
     [InlineData("Hekimimiz 10 yıldır endodonti alanında çalışmaktadır.")]
+    [InlineData("Kalıcı dişler altı yaş civarında çıkmaya başlar.")]
+    [InlineData("Permanent teeth start to appear around the age of six.")]
+    [InlineData("Ağrı olursa hekiminize danışın.")]
+    [InlineData("Tell your dentist if you feel pain.")]
     [InlineData("")]
     [InlineData(null)]
     public void Ignores_plain_informative_text(string? text) => Assert.Empty(ContentChecker.Find(text));
+
+    private static readonly (string?, string)[] Dentists =
+        [("Dt.", "Elif Kaya"), ("Dr. Dt.", "Mehmet Arslan"), ("Dt.", "Zeynep Çelik"), (null, "Can Arslan")];
+
+    [Theory]
+    [InlineData("Dr. Elif Kaya works here.", "Dr. Elif Kaya")]
+    [InlineData("Dr Dt. ELİF KAYA", "Dr Dt. ELİF KAYA")]
+    [InlineData("Meet Doctor Zeynep Çelik.", "Doctor Zeynep Çelik")]
+    [InlineData("Doktor Çelik ortodonti ile ilgilenir.", "Doktor Çelik")]
+    [InlineData("Dr. Can Arslan", "Dr. Can Arslan")]                  // unvanı kayıtlı değil
+    public void Flags_doctor_title_when_the_record_says_dentist(string text, string shown) =>
+        Assert.Equal([new ContentFinding("title", shown)], ContentChecker.FindTitleMismatches(text, Dentists));
+
+    [Theory]
+    [InlineData("Dt. Elif Kaya ve Dr. Dt. Mehmet Arslan")]
+    [InlineData("Dr. Mehmet Arslan")]
+    [InlineData("Dr. Arslan")]                                        // aynı soyadlı "Dr." var: belirsiz, uyarı yok
+    [InlineData("Dr. Başka Biri")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Accepts_recorded_titles(string? text) => Assert.Empty(ContentChecker.FindTitleMismatches(text, Dentists));
 
     [Fact]
     public void Each_finding_is_reported_once_and_in_list_order()

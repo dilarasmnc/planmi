@@ -1167,12 +1167,13 @@
     "warnTitle": "Sağlık tanıtım kurallarına aykırı olabilecek ifadeler:",
     "warnHint": "Bu bir uyarıdır; kaydetmenize engel değildir. Yayınlamadan önce gözden geçirmeniz önerilir.",
     "cat": {
-      "guarantee": "sonuç vaadi / kesinlik",
+      "guarantee": "sonuç vaadi / kesinlik / kalıcılık",
       "superlative": "üstünlük veya karşılaştırma iddiası",
       "price": "fiyat, indirim veya kampanya",
       "painless": "ağrısız/acısız tedavi vaadi",
       "testimonial": "teşekkür, memnuniyet veya hasta yorumu",
-      "beforeAfter": "tedavi öncesi/sonrası karşılaştırması"
+      "beforeAfter": "tedavi öncesi/sonrası karşılaştırması",
+      "title": "hekimin kayıtlı unvanında \"Dr.\" yok"
     },
     "saveFirst": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, süre) hazırlanır.",
     "saveFirstDentist": "AI taslağı için önce kaydedin; taslak kayıtlı bilgilerden (ad, unvan, uzmanlık, eğitim, deneyim) hazırlanır."

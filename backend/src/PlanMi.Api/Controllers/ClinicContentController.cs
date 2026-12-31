@@ -15,7 +15,7 @@ namespace PlanMi.Api.Controllers;
 public sealed class ClinicContentController(ContentDraftService drafts) : ControllerBase
 {
     [HttpGet("assistant")] public ContentAssistantInfo Info() => drafts.Info();
-    [HttpPost("check")] public ContentCheckResponse Check(ContentCheckRequest r) => drafts.Check(r);
+    [HttpPost("check")] public Task<ContentCheckResponse> Check(ContentCheckRequest r, CancellationToken ct) => drafts.CheckAsync(r, ct);
     [HttpPost("drafts")] public Task<ContentDraftDto> Create(CreateContentDraftRequest r, CancellationToken ct) => drafts.CreateAsync(r, ct);
     [HttpPost("drafts/{id:guid}/apply")]
     public Task<ApplyContentDraftResult> Apply(Guid id, ApplyContentDraftRequest r, CancellationToken ct) => drafts.ApplyAsync(id, r, ct);

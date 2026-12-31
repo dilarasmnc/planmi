@@ -1167,12 +1167,13 @@
     "warnTitle": "Wording that may conflict with health advertising rules:",
     "warnHint": "This is a warning only; it does not stop you from saving. Please review before publishing.",
     "cat": {
-      "guarantee": "promise of results / certainty",
+      "guarantee": "promise of results / certainty / permanence",
       "superlative": "superiority or comparison claim",
       "price": "price, discount or campaign",
       "painless": "painless treatment claim",
       "testimonial": "thanks, satisfaction or patient review",
-      "beforeAfter": "before/after comparison"
+      "beforeAfter": "before/after comparison",
+      "title": "the dentist's recorded title does not include \"Dr.\""
     },
     "saveFirst": "Save first to use an AI draft; it is prepared from the saved details (name, duration).",
     "saveFirstDentist": "Save first to use an AI draft; it is prepared from the saved details (name, title, specialty, education, experience)."

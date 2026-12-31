@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace PlanMi.Application.Ai;
 
-/// <param name="Category">`ProhibitedPhrases` kategorisi (guarantee, superlative, price, painless, testimonial, beforeAfter).</param>
+/// <param name="Category">`ProhibitedPhrases` kategorisi (guarantee, superlative, price, painless, testimonial, beforeAfter) veya
+/// <see cref="ContentChecker.TitleCategory"/>.</param>
 /// <param name="Text">Asıl metindeki ifade (gösterim için; ör. "Garantili").</param>
 public sealed record ContentFinding(string Category, string Text);
 
@@ -34,6 +35,39 @@ public static class ContentChecker
             }
         return found;
     }
+
+    public const string TitleCategory = "title";
+
+    /// <summary>
+    /// Unvan uyuşmazlığı: hekimin kayıtlı unvanında "Dr." yokken metinde adının önünde Dr./Doctor/Doktor geçiyorsa bulur
+    /// ("Dt. Elif Kaya" → "Dr. Elif Kaya", "Dr. Kaya"). Yalnızca ad veya soyad yazılmışsa ve aynı adı taşıyan "Dr." unvanlı başka
+    /// bir hekim varsa uyarı verilmez (kimin kastedildiği belli değil).
+    /// </summary>
+    public static IReadOnlyList<ContentFinding> FindTitleMismatches(string? text, IEnumerable<(string? Title, string FullName)> dentists)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var people = dentists.Select(d => (IsDr: DoctorTitle.IsMatch(Fold(d.Title ?? "")),
+            Name: Fold(d.FullName).Split(' ', StringSplitOptions.RemoveEmptyEntries))).Where(d => d.Name.Length > 0).ToList();
+        var doctorNames = people.Where(p => p.IsDr).SelectMany(p => new[] { string.Join(' ', p.Name), p.Name[0], p.Name[^1] }).ToHashSet();
+        var folded = Fold(text);
+        var found = new List<ContentFinding>();
+        foreach (var p in people.Where(p => !p.IsDr))
+        {
+            var names = new[] { string.Join(' ', p.Name), p.Name[0], p.Name[^1] }.Distinct().Where(n => !doctorNames.Contains(n))
+                .Select(n => Regex.Escape(n).Replace(@"\ ", "[^a-z0-9]+")).ToList();
+            if (names.Count == 0) continue;
+            var pattern = $@"(?<![a-z0-9])(?:dr|doctor|doktor)[^a-z0-9]+(?:(?:dt|dis hekimi)[^a-z0-9]+)?(?:{string.Join('|', names)})(?![a-z0-9])";
+            foreach (Match m in Regex.Matches(folded, pattern, RegexOptions.CultureInvariant))
+            {
+                var original = text.Substring(m.Index, m.Length).Trim();
+                if (!found.Any(f => string.Equals(f.Text, original, StringComparison.CurrentCultureIgnoreCase)))
+                    found.Add(new ContentFinding(TitleCategory, original));
+            }
+        }
+        return found;
+    }
+
+    private static readonly Regex DoctorTitle = new(@"(?<![a-z0-9])(?:dr|doktor|doctor)(?![a-z0-9])", RegexOptions.CultureInvariant);
 
     /// <summary>Uzunluğu koruyan katlama: Türkçe küçük harf, aksansız ASCII, harf/rakam/% dışı → boşluk.</summary>
     public static string Fold(string text)

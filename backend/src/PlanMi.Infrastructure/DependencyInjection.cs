@@ -52,7 +52,7 @@ public static class DependencyInjection
     /// </summary>
     private static void AddAi(IServiceCollection services, IConfiguration config)
     {
-        services.AddOptions<AiOptions>().Bind(config.GetSection("Ai")).ValidateOnStart();
+        services.AddOptions<AiOptions>().Bind(config.GetSection("Ai")).PostConfigure(o => o.ApplyDefaults()).ValidateOnStart();
         services.AddSingleton<IValidateOptions<AiOptions>, AiOptionsValidator>();
         services.AddHttpClient("ai.groq");
         services.AddHttpClient("ai.gemini");
@@ -61,13 +61,14 @@ public static class DependencyInjection
             var o = sp.GetRequiredService<IOptions<AiOptions>>().Value;
             var http = sp.GetRequiredService<IHttpClientFactory>();
             HttpClient Client(string name) { var c = http.CreateClient(name); c.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds); return c; }
-            IAiProvider? gemini = string.IsNullOrWhiteSpace(o.Gemini.ApiKey) ? null : new GeminiAiProvider(Client("ai.gemini"), o.Gemini);
+            var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("PlanMi.Ai");
+            IAiProvider? gemini = string.IsNullOrWhiteSpace(o.Gemini.ApiKey) ? null : new GeminiAiProvider(Client("ai.gemini"), o.Gemini, log);
             return o.Provider.ToLowerInvariant() switch
             {
                 "fake" => new FakeAiProvider(),
                 "groq" => gemini is null
-                    ? new GroqAiProvider(Client("ai.groq"), o.Groq)
-                    : new FallbackAiProvider(new GroqAiProvider(Client("ai.groq"), o.Groq), gemini, sp.GetRequiredService<ILogger<FallbackAiProvider>>()),
+                    ? new GroqAiProvider(Client("ai.groq"), o.Groq, log)
+                    : new FallbackAiProvider(new GroqAiProvider(Client("ai.groq"), o.Groq, log), gemini, sp.GetRequiredService<ILogger<FallbackAiProvider>>()),
                 "gemini" => gemini!,
                 _ => new DisabledAiProvider(),
             };

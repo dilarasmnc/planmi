@@ -82,7 +82,7 @@ public sealed class ContentDraftService(IAppDbContext db, ClinicAccess access, I
             Question = output.Question, Text = output.Text, Provider = ai.Name, CreatedByUserId = access.UserId,
         };
         db.AiContentDrafts.Add(draft);
-        var findings = Findings(output.Question, output.Text);
+        var findings = Findings(await DentistTitlesAsync(ct), output.Question, output.Text);
         // Metin audit'e yazılmaz; yalnızca ne üretildiği ve uyarı sayısı.
         audit.Add("ai.contentDraft.create", nameof(AiContentDraft), draft.Id.ToString(),
             new { target = r.Target.ToString(), r.TargetId, language = r.Language.ToString(), provider = ai.Name, warnings = findings.Count },
@@ -103,7 +103,7 @@ public sealed class ContentDraftService(IAppDbContext db, ClinicAccess access, I
         draft.EditedBeforeApply = text != draft.Text.Trim() || (question is not null && question != draft.Question?.Trim());
         draft.ResolvedByUserId = access.UserId;
         draft.ResolvedAtUtc = clock.UtcNow;
-        var findings = Findings(question, text);
+        var findings = Findings(await DentistTitlesAsync(ct), question, text);
         audit.Add("ai.contentDraft.apply", nameof(AiContentDraft), draft.Id.ToString(),
             new { target = draft.Target.ToString(), draft.TargetId, edited = draft.EditedBeforeApply, warnings = findings.Count }, access.ClinicId);
         await db.SaveChangesAsync(ct);
@@ -122,17 +122,22 @@ public sealed class ContentDraftService(IAppDbContext db, ClinicAccess access, I
     }
 
     /// <summary>Elle yazılan metin için canlı uyarı (yalnızca okur; hiçbir şeyi engellemez/kaydetmez).</summary>
-    public ContentCheckResponse Check(ContentCheckRequest r)
+    public async Task<ContentCheckResponse> CheckAsync(ContentCheckRequest r, CancellationToken ct)
     {
         _ = access.ClinicId;
         var texts = r.Texts ?? [];
         if (texts.Count > MaxCheckFields || texts.Values.Any(v => v?.Length > MaxCheckLength))
             throw new ValidationAppException("content.checkTooLarge");
-        return new ContentCheckResponse(texts.ToDictionary(kv => kv.Key, kv => ContentChecker.Find(kv.Value)));
+        var titles = await DentistTitlesAsync(ct);
+        return new ContentCheckResponse(texts.ToDictionary(kv => kv.Key, kv => Findings(titles, kv.Value)));
     }
 
-    private static IReadOnlyList<ContentFinding> Findings(string? question, string text) =>
-        [.. ContentChecker.Find(question), .. ContentChecker.Find(text)];
+    private static IReadOnlyList<ContentFinding> Findings(IReadOnlyList<(string? Title, string FullName)> dentists, params string?[] texts) =>
+        [.. texts.SelectMany(t => ContentChecker.Find(t).Concat(ContentChecker.FindTitleMismatches(t, dentists)))];
+
+    /// <summary>Unvan uyuşmazlığı denetimi için kliniğin hekimleri (tenant filtresiyle).</summary>
+    private async Task<IReadOnlyList<(string? Title, string FullName)>> DentistTitlesAsync(CancellationToken ct) =>
+        (await db.Dentists.AsNoTracking().Select(d => new { d.Title, d.FullName }).ToListAsync(ct)).Select(d => ((string?)d.Title, d.FullName)).ToList();
 
     private async Task<AiContentDraft> PendingAsync(Guid id, CancellationToken ct)
     {

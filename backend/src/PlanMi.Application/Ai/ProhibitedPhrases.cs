@@ -21,6 +21,8 @@ public static class ProhibitedPhrases
             @"garanti", @"kesin sonuc", @"kesin cozum", @"%100", @"% 100", @"100%", @"100 %", @"yuzde yuz\b",
             @"risksiz", @"mucize", @"omur boyu",
             @"guarantee", @"risk free", @"miracle", @"lifetime result",
+            // kalıcılık iddiası (diş hekimliği terimi olan "kalıcı diş" / "permanent teeth" değil)
+            @"kalici(?! dis)", @"permanent(?! (teeth|tooth|molar|dentition))", @"lifelong",
         ]),
 
         // Üstünlük / karşılaştırma iddiası
@@ -45,6 +47,12 @@ public static class ProhibitedPhrases
         [
             @"agrisiz", @"acisiz", @"sizisiz",
             @"painless", @"pain free",
+            // "ağrı yapmaz", "acı hissetmezsiniz", "should not hurt", "does not cause pain"
+            @"(agri|aci) (yapmaz|yapmayan|vermez|vermeyen|olmaz\b|olmayacak|hissetmez|hissetmeyecek|hissedilmez|duymaz|duyulmaz|duymayacak)",
+            @"acitmaz", @"acitmayan", @"acimaz\b", @"acimayacak",
+            @"(should|does|do|will|would) not (hurt|cause (any )?(pain|discomfort)|be painful)",
+            @"(shouldn|doesn|don|won|wouldn) t (hurt|cause (any )?(pain|discomfort)|be painful)",
+            @"(not|won t|don t) feel (any )?pain", @"without (any )?pain", @"feel no pain",
         ]),
 
         // Teşekkür, memnuniyet, hasta yorumu / tavsiyesi

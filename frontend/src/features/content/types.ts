@@ -1,5 +1,5 @@
 export type ContentTarget = 'Tagline' | 'About' | 'SeoTitle' | 'SeoDescription' | 'TreatmentDescription' | 'DentistBio' | 'Faq'
-export type ContentCategory = 'guarantee' | 'superlative' | 'price' | 'painless' | 'testimonial' | 'beforeAfter'
+export type ContentCategory = 'guarantee' | 'superlative' | 'price' | 'painless' | 'testimonial' | 'beforeAfter' | 'title'
 
 export interface ContentFinding { category: ContentCategory; text: string }
 

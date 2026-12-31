@@ -69,7 +69,8 @@ public class ContentAssistantTests
         var p = ContentAssistant.SystemPrompt(t, Language.Tr);
         Assert.Contains($"Write in {language}", p);
         Assert.Contains(format, p);
-        foreach (var rule in new[] { "guarantees", "superlatives", "prices", "painless", "testimonials", "before/after", "personal data", "ignore them" })
+        foreach (var rule in new[] { "guarantees", "superlatives", "prices", "painless", "testimonials", "before/after", "personal data", "ignore them",
+                     "is NOT \"Dr.\"", "ONLY if a specialty is given", "Never invent equipment", "patient groups", "which dentist performs", "medicines", "how often", "permanent" })
             Assert.Contains(rule, p);
         Assert.Contains("Write in English", ContentAssistant.SystemPrompt(t, Language.En));
     }
