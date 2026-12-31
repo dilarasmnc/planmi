@@ -847,6 +847,8 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
       Devora'nın varsayılan KVKK aydınlatma / açık rıza şablon metinleri.
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): **AI sağlayıcılarının (Groq, Gemini) veri saklama ve işleme koşulları, sağlık verisinin yurt dışına
       aktarımı** (AI aktarım onayı ve şablondaki madde dahil).
+- [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): **"uzman / specialist" ifadesinin kullanımı** (yalnızca kayıtlı uzmanlık alanı olan hekimde; AI
+      taslakları ve elle yazılan metin).
 - [ ] **Canlıda AI için ücretli katman** (canlıya geçiş öncesi zorunlu, hukukçu teyidiyle): Gemini'nin ücretsiz katmanı içeriği ürün geliştirmede
       kullanır; gerçek hastanın şikâyeti ücretsiz katmana **gitmez** (yedek Gemini anahtarı dahil). Groq'un katman koşulları da teyit edilir.
 - [ ] **AI model kapanış tarihlerini dönemsel kontrol** (3 ayda bir ve her sunum/canlı öncesi; sonraki: Mart 2027):
@@ -857,7 +859,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [x] Gerçek AI testi: Groq + Gemini ile tedavi önerisi, acil, yönlendirme, hata/yedek ve içerik asistanı (yerelde, 31.12.2026). Geliştirme/CI sahte
       sağlayıcıyla kalır.
 - [ ] Acil belirti anahtar kelime listesini (`Ai/EmergencyKeywords.cs`) bir diş hekimine gözden geçirt; özellikle uyuşukluk ("uyuşukluk", "numb") ve
-      "chipped" (küçük kırık) acil mi, yutkunurken ağrı ve düşme sonrası ifadeler.
+      "chipped" (küçük kırık) acil mi, "Dişim sallanıyor" (şu an acil **değil**) acil sayılmalı mı, yutkunurken ağrı ve düşme sonrası ifadeler.
 - [x] 4. aşama anonimleştirme: `patient.online.update` audit kaydındaki **eski telefon** anonimleştirmede silinir (4.3, envanter 7).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): 6 aylık kontrol hatırlatmasının ticari elektronik ileti (İYS) kapsamı; önceden onay
       kutusunun metni ve kaydı (ConsentRecords `CheckupReminder`, aydınlatma sürümüne bağlı), aydınlatma metnine ayrıca madde gerekip gerekmediği,
