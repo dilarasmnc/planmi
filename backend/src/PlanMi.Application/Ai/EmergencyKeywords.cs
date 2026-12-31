@@ -18,6 +18,8 @@ namespace PlanMi.Application.Ai;
 ///   3. Cümlede <see cref="EmergencyRule.NotIn"/> bağlamı varsa (ör. "fırçalarken"), yalnızca <see cref="EmergencyRule.EvenIn"/>
 ///      niteleyicilerinden biri ("durmuyor", "geçmiyor") acil yapar; "çok kanıyor" tek başına yetmez.
 ///   4. Diğer belirsiz durumlarda temkinli kalınır: niteleyici şartı olmayan kurallarda belirti yeterlidir.
+///
+/// HEKİM GÖZDEN GEÇİRMESİ BEKLEYENLER (şimdilik temkinli olarak acil): uyuşukluk ("numbness") ve kopan küçük parça ("chipped").
 /// </summary>
 public static class EmergencyKeywords
 {
@@ -29,6 +31,9 @@ public static class EmergencyKeywords
                 @"sis(lik|ti|mis|iyor|kin)",      // şişlik, şişti, şişmiş, şişiyor, şişkin
                 @"sisme(?!di|z|yecek)",            // şişme (ama "şişmedi", "şişmez" değil)
                 @"swell", @"swollen",
+                @"(davul|balon) (gibi|kadar)", @"gozum(u|un)? (kapan|acilm)",      // "yüzüm davul gibi oldu", "gözüm kapanıyor"
+                @"yana(k|g)[a-z]* (cok )?(sicak|yaniyor)",
+                @"puffy", @"puffed up", @"like a balloon", @"(cheek|face|jaw|gum)s? (is |are |feels? )?(very |so |really )?hot\b",
             ]),
 
         new("bleeding",
@@ -75,16 +80,29 @@ public static class EmergencyKeywords
         new("trauma",
             Terms:
             [
-                @"travma", @"darbe", @"kaza(?!n)",   // kaza (ama "kazandım" değil)
-                @"dustum", @"carpti", @"carpma", @"yumruk",
+                @"travma", @"darbe", 
+                @"(?!(?<=eski |eski bir )kazadan kalan)kaza(?!n)",   // kaza ("kazandım" ve "eski kazadan kalan dişim" değil)
+                @"dustum", @"carpti",
+                // başkasının düşmesi; "çocuğumun dolgusu düştü" gibi cümleler hariç
+                @"(cocugum|cocuk|oglum|kizim|bebegim|torunum|kardesim|annem|babam|esim)\b( (?!dis|sut|dolgu|kaplama|kron|kopru|protez|tel|braket)[a-z0-9]+){0,4} dustu",
+                @"(merdiven|bisiklet|motor|salincak|sandalye|koltuk|yatak|ranza|agac|kaydirak|scooter|kaykay|yuksek)[a-z]* (asagi )?dus(tu|up|mus)",
+                @"dusme(den)? sonra", @"yere dusup", @"(iceri|icine|ic) gomul", @"gomul(du|mus)", @"dis[a-z]* ice(ri|riye) (gir|gitt|itil|kact|coktu)",
+                @"dis[a-z]* yerinden (oyna|kay)", @"carpma", @"yumruk",
                 @"trauma", @"injur", @"accident", @"knocked", @"hit\b", @"i fell",
+                @"(he|she|they|we|son|daughter|child|kid|baby|toddler|boy|girl|wife|husband|mother|father) (just )?(fell|has fallen|had a fall)",
+                @"(after|since) (a |an |the |my |his |her )?(bad )?(fall|falling|hit|blow|knock|crash)\b", @"(had|took) a (bad )?fall",
+                @"fell (down the stairs|from|on (my|his|her|the))", @"(tooth|teeth) (was |were |is |are |got )?(pushed|driven) (in|into|up|back)\b",
             ]),
 
         new("broken",
             Terms:
             [
-                @"kirildi", @"kirik", @"kirdim", @"catladi", @"koptu", @"yerinden cikti", @"disim dustu",
-                @"broke", @"broken", @"cracked", @"knocked out", @"tooth fell out",
+                @"kirildi",
+                @"kirik(?! bir dolgu)",             // "kırık bir dolgum var" değil ("dişim kırık", "çenemde kırık" acil)
+                 @"kirdim", @"catladi", @"koptu", @"yerinden cikti", @"disim dustu",
+                @"broke", @"broken", @"cracked",
+                @"chip(ped)?\b",                      // HEKİM GÖZDEN GEÇİRMESİ BEKLİYOR
+                 @"knocked out", @"tooth fell out",
             ]),
 
         new("severePain",
@@ -92,18 +110,46 @@ public static class EmergencyKeywords
             [
                 @"dayanilmaz", @"katlanilmaz", @"siddetli( bir)? (agri|sanci|zonk)", @"cok fazla agri", @"agridan uyuyam",
                 @"unbearable", @"excruciating", @"severe pain", @"severe toothache", @"can ?not sleep", @"cant sleep",
+                @"agridan (duram|oturam|yatam|kivran|agli|cildir|oluyorum|gozum)",
+                // ağrı kesici işe yaramıyor
+                @"(agri kesici|ilac)[a-z]*( [a-z0-9]+){0,3} (etmiyor|etmedi|yaramiyor|yaramadi|kesmiyor|kesmedi|gecirmiyor|gecirmedi|gecmiyor|gecmedi|yetmiyor|dindirmiyor|etkisiz|faydasiz)",
+                @"agri kesici[a-z]* ragmen",
+                @"(pain ?killers?|pain ?relievers?|pain (meds?|medication|relief)|ibuprofen|paracetamol)( [a-z]+){0,2} (dont|do not|doesnt|does not|didnt|did not|arent|are not|isnt|is not|not|no longer|stopped|wont)( [a-z]+){0,2} (help|work|touch|enough)",
+                @"(despite|even with) (taking )?(pain ?killers?|ibuprofen|paracetamol)",
+                @"agony", @"agoni[sz]ing",
             ]),
 
         new("airway",
             Terms:
             [
                 @"nefes alam", @"nefes darlig", @"yutkunam", @"yutam", @"agzimi acam", @"cenem kilit",
+                // "nefes almakta zorlanıyorum", "yutkunurken çok zorlanıyorum", "nefes almam zor"
+                @"nefes al[a-z]*( [a-z]+){0,2} (zorlan(?!mi|ma)|zorluk(?! cekm)|zor\b|guclu[kg](?! cekm)|guc\b|sikinti|sorun)",
+                @"yut(kun|ma|ar|ark|mak)[a-z]*( [a-z]+){0,2} (zorlan(?!mi|ma)|zorluk(?! cekm)|zor\b|guclu[kg](?! cekm)|guc\b|sikinti|sorun|agri|aci)",
+                @"(zor|guc) (nefes|yutkun)", @"nefesim (daral|kesil|tikan|yetm)", @"nefessiz", @"bogul(uyor|acak)",
+                @"bogazim (sis|tikan|kapan|daral)", @"agzim acilm", @"agzim(i)? zor ac",
+                @"(difficult|difficulty|trouble|hard|struggl(e|ing)|painful|hurts)( [a-z]+){0,2} (breathing|breathe|swallow)",
+                @"choking", @"throat (is |feels )?(closing|tight|swelling)", @"jaw (is |has )?locked", @"lockjaw", @"mouth (wont|will not|doesnt) open",
                 @"(difficulty|trouble|hard) breathing", @"cant breathe", @"can ?not breathe", @"short(ness)? of breath",
                 @"(difficulty|trouble|cant|can ?not) swallow", @"cant open my mouth", @"can ?not open my mouth",
             ]),
 
         new("abscess",
-            Terms: [@"apse", @"abscess", @"irin", @"pus\b"]),
+            Terms:
+            [
+                @"apse", @"abscess", @"irin", @"pus\b", @"cerahat",
+                @"iltiha[pb][a-z]* (ak|gel|bosal|cik)",   // akan iltihap ("diş eti iltihabı" tek başına değil)
+                @"oozing", @"discharge",
+            ]),
+
+        // HEKİM GÖZDEN GEÇİRMESİ BEKLİYOR: işlem sonrası uyuşukluk çoğu zaman kendiliğinden geçer; şimdilik temkinli olarak acil.
+        // "uyuşturma / iğne" (anestezi) soruları bu kurala girmez.
+        new("numbness",
+            Terms:
+            [
+                @"uyusuk", @"uyusma", @"uyusuyor", @"hissizlik", @"his kaybi",
+                @"(dudag|dil|cene|yanag|yuzum)[a-z]* hissetm", @"numb(ness)?\b", @"(cant|can ?not|dont|do not) feel my",
+            ]),
     ];
 
     /// <summary>TR: belirtinin HEMEN ARDINDAN gelen olumsuzluk ("ateşim yok", "ateşim de yok", "kırık değil").</summary>
