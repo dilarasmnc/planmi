@@ -47,6 +47,8 @@ kurulu. Aynı gün eklenenler:
 Testler: 432 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
+**Faz 2 (Flutter personel uygulaması, 02.01.2027):** yalnızca plan var, kod yok; Dilara'nın onayı bekleniyor → "Faz 2 planı (taslak)".
+
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
 - Sunum/satış yaklaşınca **Azure ücretsiz denemesi** açılır ve **30 gün demo** olarak kullanılır; abonelik **yükseltilmez**, hiçbir ücret
@@ -477,6 +479,139 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 2. Randevu motoru (kaynaklar, slot, çakışma, seri, acil blok, takvim, raporlar)
 3. Klinik tanıtım sayfası, AI asistanları, hasta randevu akışı
 4. Bildirimler (Functions), anket, KVKK saklama işleri, test, deploy
+
+## Faz 2 planı (taslak)
+**Durum: taslak, Dilara'nın onayı bekleniyor (02.01.2027).** Onaydan önce kod yazılmaz ve program kurulmaz. Sürümler, boyutlar ve kurallar bu tarihte
+resmî kaynaklardan okundu; "tahmini" yazanlar ölçülmedi. Faz 1'in 2.1–2.4 aşamalarıyla karışmasın diye aşamalar **F2.x** diye adlandırılır.
+
+**Karar (Dilara):** Flutter ile **personel** uygulaması (yönetici, sekreter, hekim); hasta tarafı web'de kalır. Önce Android, mağaza yok, ücret yok;
+iOS sonra. **İlk sürüm (önerilen kapsam):** giriş/çıkış, günün ve haftanın randevuları, randevu ayrıntısı, durum değiştirme, onay bekleyenler, TR/EN.
+**2. sürüm:** yeni randevu, push bildirimi. Rol kuralları backend'dedir; uygulama yalnızca izin verilmeyen düğmeyi göstermez.
+
+### Önce bilinmesi gereken üç nokta
+1. **Uygulamanın bağlanacağı canlı API yok.** API yalnızca bu bilgisayarda çalışıyor. Çözüm: `adb reverse tcp:5080 tcp:5080`; telefon (USB veya kablosuz hata
+   ayıklama) ve emülatör bilgisayarın API'sine `localhost` üzerinden ulaşır. API ağa açılmaz, güvenlik duvarı değişmez, şifre Wi-Fi'da açık gitmez.
+   Bilgisayardan bağımsız kullanım ancak https bir sunucuyla (Azure denemesi veya müşterinin aboneliği) mümkündür.
+2. **APK'yı telefona doğrudan kurmak 2027'de zorlaşıyor.** Google geliştirici doğrulamasını 2027'de tüm ülkelere yayıyor (Türkiye için kesin gün bulunamadı):
+   - **ADB ile kurulum** doğrulama istemez, ücretsizdir: geliştirme ve demo için **önerilen yol**.
+   - "Advanced flow": telefonda geliştirici modu + yeniden başlatma + bir kez 24 saat bekleme; sonra doğrulanmamış APK uyarıyla kurulur. Ücretsiz.
+   - Ücretsiz "limited distribution" hesabı (en fazla 50 cihaz) hobi/öğrenci içindir, "ticari amaç yok" diye tarif edilir; PlanMi'ye **uygun görünmüyor**.
+   - Tam hesap 25 USD ister: şimdi **yapılmaz**, satışta yeniden karara bağlanır.
+3. **Mevcut refresh kuralı mobilde kullanıcıyı haksız yere oturumdan atabilir** (aşağıda "Backend", madde 1).
+
+### 1. Kurulum (onaydan sonra)
+Bilgisayar: 118 GB boş disk, 16 GB RAM, Ryzen 7 6800H. Flutter, Java ve Android SDK kurulu değil. Hepsi ücretsiz.
+
+| Ne | Sürüm | İndirme | Kaynak |
+|---|---|---|---|
+| Flutter SDK (Dart dahil; zip, `C:\dev\flutter`, SHA-256 denetlenir) | 3.50.4 stable | 1,9 GB | `storage.googleapis.com/flutter_infra_release` (docs.flutter.dev) |
+| Android Studio (JDK dahil; Flutter'ın resmî yolu) | 2026.2.3.7 | 1,5 GB | winget `Google.AndroidStudio` |
+| Android SDK: platform 36, build-tools 36, platform-tools (adb), cmdline-tools | API 36 | ~0,3 GB | Android Studio → SDK Manager (`dl.google.com`) |
+| NDK 28.2 (Flutter 3.50'nin varsayılanı) + CMake | 28.2.13676358 | ~0,8 GB | aynı |
+| Emülatör + Android 16 görüntüsü (`google_apis`, x86_64) | API 36 | 0,45 + 1,9 GB | aynı |
+| Gradle ve paket önbelleği (ilk derlemede) | — | ~1–2 GB (tahmini) | services.gradle.org, Maven, pub.dev |
+| VS Code Flutter + Dart eklentileri | güncel | küçük | VS Code Marketplace |
+
+- Toplam ~8–9 GB indirme; diskte ~20–25 GB (tahmini).
+- **"Windows Hypervisor Platform" kapalı**, hızlı emülatör için açılmalı: yönetici izni + yeniden başlatma. WSL 2 ve Docker ile birlikte çalışır. Dilara açar.
+- Android SDK lisanslarını Dilara okuyup kabul eder. Flutter ve Android Studio'nun kullanım istatistikleri kapatılır. Defender'a istisna eklenmez.
+- Docker + emülatör + VS Code birlikte 16 GB RAM'i zorlayabilir; gerçek telefon hem daha hafif hem daha gerçekçidir. Yalnızca telefon seçilirse
+  emülatör (~2,3 GB) ve yeniden başlatma gerekmez, ama yerel E2E için telefon bağlı olmalıdır.
+
+### 2. Repo ve CI
+- `mobile/` (`flutter create --platforms=android`; iOS klasörü sonra). Yapı: `lib/{api,auth,l10n,theme,features/*}`, `test/`, `integration_test/`.
+- Uygulama kimliği önerisi `com.devora.planmi.staff`; gerçek dağıtımdan sonra değiştirilemez (Açık kararlar).
+- `.github/workflows/mobile.yml` (`mobile/**`, `ubuntu-latest`; public repoda ücretsiz): biçim denetimi, `flutter analyze`, `flutter test`, TR/EN anahtar eşitliği,
+  APK derlemesi. Flutter resmî depodan sabit sürüm etiketiyle alınır ve önbelleklenir; üçüncü taraf action yok.
+- **APK CI'dan yayınlanmaz:** repo public olduğu için artifact'i giriş yapmış herkes indirebilir. CI yalnızca derlendiğini kanıtlar.
+- **İmza anahtarı** repo dışındadır; Dilara üretir, yedekler ve şifresini kendisi girer. Kaybolursa mevcut kurulum güncellenemez. `*.jks`, `*.keystore`, `key.properties`
+  `.gitignore`'a ve `check-no-build-output.sh`'ye eklenir. `deploy.yml` mobil işe bağlanmaz.
+
+### 3. Mimari
+
+| Konu | Öneri | Neden |
+|---|---|---|
+| Durum yönetimi | `flutter_riverpod` 3 | Web'deki "her oturumda yeni `QueryClient`" kuralının karşılığı: oturum değişince `ProviderScope` yeniden kurulur, eski veri gider |
+| Gezinme | `go_router` | Giriş yönlendirmesi tek yerde |
+| API istemcisi | `http` + küçük `ApiClient` (`client.ts` ile aynı davranış) | Uç sayısı az; kod üretimi ve ağır bağımlılık gerekmez |
+| Token | Refresh: `flutter_secure_storage` (Android Keystore); access: yalnızca bellek | Web'le aynı ayrım |
+| Saat | `timezone`; saatler **klinik** saat diliminde | Telefonun saat dilimi farklı olabilir |
+| Dil | Flutter `gen-l10n` (ARB), varsayılan TR, seçim cihazda; `SS:dd`, `GG.AA.YYYY` / `DD/MM/YYYY` | Mevcut biçim kuralları |
+
+- **Refresh sıralı:** aynı anda gelen 401'ler tek yenilemeyi bekler; yeni token **diske yazıldıktan sonra** kullanılır; oturum yalnızca 400/401/403'te silinir; `generation`
+  sayacı geç dönen yanıtı yok sayar. Arka planda iş veya ikinci isolate yoktur.
+- **Hata:** `errorCode` → TR/EN metin; bilinmeyen kod genel mesaj, bilinmeyen enum değeri çökme değil "bilinmiyor".
+- **Çevrimdışı:** ekrandaki veri "bağlantı yok, son güncelleme SS:dd" bandıyla kalır; yazma kapalıdır, kuyruğa alınmaz. Diske yazılmadığı için uygulama yeniden açılınca
+  çevrimdışı veri yoktur.
+- **Yazma isteği kendiliğinden tekrarlanmaz:** yanıt kaybolursa randevu yeniden okunur ve gerçek durum gösterilir. 409 `appointment.stale` → yenile ve bilgilendir.
+- **Durum düğmeleri:** sekreter/yönetici onayla, iptal, geldi, gelmedi; hekim yalnızca geldi/gelmedi. İptal onay penceresi ister. Onay ve iptal hastaya **e-posta
+  gönderir**, "Geldi" anket başlatır; ekranda yazar.
+- **Süper admin** mobilde desteklenmez: girişte açıklama gösterilir, token hemen iptal edilir. Hekim profiline bağlı olmayan hekim web'deki açıklamayı görür.
+
+**Backend.** API büyük ölçüde yeterli. Çerez kullanılmıyor: refresh token **zaten istek gövdesinde** taşınıyor, CORS mobil uygulamayı etkilemez. Gerekenler:
+1. **Kayıp yenileme yanıtı (önerilir, güvenlik kararı).** Sunucu token'ı değiştirip yanıt telefona ulaşmazsa telefon eski token'ı yeniden gönderir; sunucu bunu çalınma sayıp
+   **web dahil tüm oturumları** kapatır. Öneri: değiştirilmiş token, ancak (a) değişimin üzerinden en fazla **5 dakika** geçmişse ve (b) yerine verilen token hiç
+   kullanılmamışsa bir kez daha kabul edilir; yerine verilen iptal edilir, yenisi verilir ve iptal edilen token bu haktan yararlanamaz. Çıkış, şifre değişikliği veya
+   yönetici işlemiyle iptal edilen token hiç kabul edilmez.
+   **Güvenlik etkisi:** eski token'ı ele geçiren biri en fazla 5 dakikalık pencerede oturum alabilir. Gerçek kullanıcı da yenilemeye çalışınca iptal edilmiş token görülür ve tüm
+   oturumlar yine kapanır: tespit kalkmaz, en fazla bir access token ömrü (15 dk) gecikir; gerçek kullanıcı hiç yenileme yapmazsa tespit de olmaz. Kural web için de
+   geçerli olur. `Refresh_token_rotates_and_reuse_revokes_all_sessions` testi bugün hemen tekrarı da reddettiği için bilinçli olarak değişir; yeni testler: pencere içi,
+   pencere dışı, yerine verilen kullanılmış, çıkıştan sonra, eşzamanlı iki istek.
+   Alternatif: değiştirmemek; zayıf ağda ara sıra tüm cihazlardan çıkış kabul edilir.
+2. **Onay bekleyenler ucu:** `GET /clinic/appointments/pending` (gelecekteki Pending, tarihe göre, sınırlı sayıda, mevcut rol süzgeciyle). Bugünkü liste 42 günle sınırlı, online
+   randevu 365 güne kadar açılabiliyor; Özet'teki liste yalnızca yöneticiye ve 24 saati geçenlere ait.
+3. **Cihaz kaybı:** "Tüm cihazlardan çıkış" (kendi hesabı) ve yöneticinin personel satırında "Oturumlarını kapat" (audit'li), web panelinde.
+
+Veritabanı değişikliği beklenmiyor. Sonraki API değişiklikleri **ekleyici** olmalı; telefondaki eski APK kendiliğinden güncellenmez (zorunlu sürüm denetimi 2. sürümde).
+
+### 4. Güvenlik ve KVKK
+- **Hasta verisi telefona yazılmaz:** yalnızca bellekte; diskte yalnızca refresh token ve dil. Çıkışta ve oturum bitince silinir. Çökme/analitik servisi yok, loglarda hasta
+  verisi ve token yok. `allowBackup=false` ve cihazdan cihaza aktarım kapalı.
+- **Ekran görüntüsü:** `FLAG_SECURE` ile görüntü, kayıt ve "son uygulamalar" önizlemesi kapalı. Ekran yansıtmayı da engeller; yalnızca kurgusal veriyle çalışan demo
+  derlemesinde kapatılabilir.
+- **Uygulama kilidi:** açılışta ve 5 dakika arka planda kalınca telefonun kendi kilidi (parmak izi/yüz/PIN, `local_auth`). Kilit ekranı olmayan telefonda oturum saklanmaz,
+  her açılışta şifre istenir.
+- **Oturum süresi:** access 15 dk, refresh 14 gün; bugün her yenilemede uzar, yani düzenli kullanılan telefon süresiz açık kalır. İlk sürümde uygulama kilidi bunu dengeler;
+  mutlak üst sınır (ör. 90 gün) Açık kararlar'da.
+- **Cihaz kaybı:** (1) kullanıcı web'de şifresini değiştirir veya "Tüm cihazlardan çıkış" der, (2) ulaşamıyorsa yönetici oturumlarını kapatır, (3) alınmış access token en
+  fazla 15 dk daha çalışır, (4) telefon açık ve kilitsizse veri görünür: klinik KVKK ihlali değerlendirmesi yapar (hukukçu).
+- **Ağ:** yayın derlemesi yalnızca https; `http://localhost` yalnızca geliştirme/demo derlemesinde.
+- **Telefonla arama** numarayı telefonun arama geçmişine yazar: uygulamanın silemeyeceği tek iz. Düğme isteğe bağlı (Açık kararlar).
+- **Envanter:** yeni kişisel veri alanı yok. F2.2'de tabloya "mobil cihaz: hasta verisi saklanmaz" satırı eklenir. Hukukçu listesine: personelin **kişisel telefonundan**
+  hasta verisine erişmesi ve klinik içi kullanım kuralı. APK hasta verisiyle kullanılmadan önce bu teyit alınır.
+
+### 5. Test
+- **Birim:** `ApiClient` (sıralı yenileme, 429/5xx'te oturum korunur, geç yanıt), saat dilimi, biçimler, role ve duruma göre düğmeler, hata kodları.
+- **Widget:** her ekran TR + EN, yükleniyor/boş/hata/çevrimdışı; büyük yazı boyutu, dokunma alanı ve kontrast (Flutter'ın erişilebilirlik denetimleri).
+- **Backend:** yeni uç ve refresh kuralı için entegrasyon testleri (rol, tenant izolasyonu).
+- **E2E:** Flutter'ın kendi `integration_test` paketi (ücretsiz, ek araç yok), `npm run serve` ortamına (`PlanMiE2E`, 5081) karşı; kurgusal veri, demo veritabanı değil.
+  Senaryolar: üç rolle giriş, onay, geldi/gelmedi, iptal, çıkış sonrası veri kalmaması, başka kliniğin randevusu. Parmak izi penceresi elle denenir.
+  Maestro (ücretsiz) yedek seçenektir; belgelerinde Android 15/16 desteği net değil, bu yüzden ilk tercih değil.
+- **CI'da emülatör E2E** ilk sürümde yok (yavaş, kararsız olabilir); yerelde push öncesi koşar. F2.5'te yeniden değerlendirilir.
+
+### 6. Aşamalar
+Süreler **Claude'un çalışma süresi** (kod + derleme + test) için kaba tahmindir; indirme, Dilara'nın adımları ve onay beklemeleri hariç.
+
+| Aşama | Çıktı | Tahmin |
+|---|---|---|
+| F2.1 Kurulum ve iskelet | Araçlar kurulu, `mobile/` boş uygulama telefonda/emülatörde açılıyor, `mobile.yml` yeşil, README kurulum bölümü | 30–60 dk |
+| F2.2 Backend + oturum | Refresh kuralı, onay bekleyenler ucu, oturum kapatma (web paneli dahil); mobil giriş/çıkış, güvenli saklama, TR/EN, hata altyapısı | 1–2 saat |
+| F2.3 Randevular (okuma) | Gün ve hafta listesi, hekim süzgeci (yönetici/sekreter), ayrıntı, çevrimdışı bandı | 1–1,5 saat |
+| F2.4 Durum ve onay | Durum değiştirme, iptal, onay bekleyenler, 409 ve kayıp yanıt davranışı | 45–90 dk |
+| F2.5 Güvenlik, E2E, demo | Uygulama kilidi, `FLAG_SECURE`, erişilebilirlik, E2E, imzalı APK, demo betiğine telefon adımı | 1–2 saat |
+| F2.6 (2. sürüm, ayrı plan) | Yeni randevu, push (FCM: Google'a veri aktarımı, içerikte hasta adı olmaz), sürüm denetimi; iOS için Mac ve Apple hesabı (ücretli) | planlanmadı |
+
+Her aşama sonunda rapor verilir, sonraki aşamaya onayla geçilir. F2.1'de Dilara'nın payı: kurulum onayı, lisanslar, bir yeniden başlatma, telefonda hata ayıklamayı açmak.
+
+### 7. Açık kararlar (Dilara)
+1. **Kurulum onayı** ve cihaz: emülatör + telefon (öneri) mi, yalnızca telefon mu? Telefonun Android sürümü nedir? (Öneri: en düşük Android 8.)
+2. **APK kurulumu:** şimdilik ADB (öneri); advanced flow yalnızca gerekirse.
+3. **Refresh kuralı:** 5 dakikalık tek seferlik tolerans (öneri) mi, bugünkü katı kural mı?
+4. **Cihaz kaybı düğmeleri** ilk sürümde olsun mu? (Öneri: evet.)
+5. **Uygulama kilidi** zorunlu mu, süre 5 dakika uygun mu? (Öneri: zorunlu.) Oturuma mutlak üst sınır? (Öneri: 90 gün, gerçek kliniklere geçişte.)
+6. **Ekran görüntüsü engeli** her rolde açık, yalnızca demo derlemesinde kapalı? (Öneri: evet.)
+7. **Ayrıntı ekranında** şikâyet, notlar ve telefonla arama düğmesi görünsün mü? (Öneri: hepsi; şikâyet ve notlar dokununca açılır.)
+8. **Uygulama kimliği** `com.devora.planmi.staff` ve telefonda görünen ad ("PlanMi Klinik") uygun mu?
 
 ## Komutlar
 ```bash
