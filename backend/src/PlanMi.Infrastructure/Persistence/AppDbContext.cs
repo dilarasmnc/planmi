@@ -48,17 +48,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<DataSubjectRequest> DataSubjectRequests => Set<DataSubjectRequest>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
 
-    public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct)
+    public Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct) =>
+        // Değeri değiştirmeyen UPDATE: satıra işlem sonuna kadar yazma kilidi alınır (sağlayıcıdan bağımsız düz SQL).
+        InLockedTransactionAsync(System.Data.IsolationLevel.Serializable, token => Clinics.Where(c => c.Id == clinicId)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.SlotStepMinutes, c => c.SlotStepMinutes), token), action, ct);
+
+    public Task<T> InSessionTransactionAsync<T>(Guid userId, Func<CancellationToken, Task<T>> action, CancellationToken ct) =>
+        InLockedTransactionAsync(System.Data.IsolationLevel.ReadCommitted, token => Users.Where(x => x.Id == userId)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.SecurityStamp, x => x.SecurityStamp), token), action, ct);
+
+    private Task<T> InLockedTransactionAsync<T>(System.Data.IsolationLevel isolation, Func<CancellationToken, Task> takeLock,
+        Func<CancellationToken, Task<T>> action, CancellationToken ct)
     {
         var strategy = Database.CreateExecutionStrategy();
         var attempt = 0;
         return strategy.ExecuteAsync(async token =>
         {
             if (attempt++ > 0) ChangeTracker.Clear(); // önceki denemenin yarım kalan değişiklikleri atılır
-            await using var tx = await Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);
-            // Değeri değiştirmeyen UPDATE: satıra işlem sonuna kadar yazma kilidi alınır (sağlayıcıdan bağımsız düz SQL).
-            await Clinics.Where(c => c.Id == clinicId)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.SlotStepMinutes, c => c.SlotStepMinutes), token);
+            await using var tx = await Database.BeginTransactionAsync(isolation, token);
+            await takeLock(token);
             var result = await action(token);
             await tx.CommitAsync(token);
             return result;

@@ -70,6 +70,21 @@ public sealed class StaffService(
         return new(user.Id, user.Email, user.FullName, user.Role, user.IsActive, user.PreferredLanguage, user.LastLoginAtUtc);
     }
 
+    /// <summary>Kaybolan cihaz: personelin tüm oturumları kapanır, hesabı ve şifresi değişmez. Kapatılan oturum sayısını döner.</summary>
+    public async Task<int> RevokeSessionsAsync(Guid id, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == id && u.ClinicId == ClinicId, ct)) throw new NotFoundAppException("user.notFound");
+        return await db.InSessionTransactionAsync(id, async tc =>
+        {
+            var now = clock.UtcNow;
+            var open = await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAtUtc == null).ToListAsync(tc);
+            foreach (var t in open) t.RevokedAtUtc = now;
+            audit.Add("clinic.staff.revokeSessions", nameof(User), id.ToString(), new { closedSessions = open.Count });
+            await db.SaveChangesAsync(tc);
+            return open.Count;
+        }, ct);
+    }
+
     public async Task<bool> ResendInvitationAsync(Guid id, CancellationToken ct)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id && u.ClinicId == ClinicId, ct)

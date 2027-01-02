@@ -512,6 +512,46 @@ public class AppointmentTests(PlanMiFactory f)
     }
 
     [Fact]
+    public async Task Pending_lists_all_future_pending_appointments_by_role_and_clinic()
+    {
+        var c = await Setup();
+        var drUser = await _api.CreateStaff(c.Admin, "Dentist");
+        var own = await CreateDentist(c.Admin, "Dt. Kendi", drUser.Id);
+        async Task<Guid> Book(Guid dentist, string start) =>
+            IdOf(await Created(await c.Admin.PostJson("/api/v1/clinic/appointments", Booking(c, dentist, start))));
+        var far = await Book(own, At("09:00", 70)); // takvim listesinin 42 gün sınırının ötesinde
+        var near = await Book(c.DentistA, At("10:00"));
+        var past = await Book(c.DentistA, At("11:00"));
+        var confirmed = await Book(own, At("14:00"));
+        using (var scope = f.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlanMi.Infrastructure.Persistence.AppDbContext>();
+            var ids = new[] { far, near, past };
+            await db.Appointments.IgnoreQueryFilters().Where(x => ids.Contains(x.Id))
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, PlanMi.Domain.Enums.AppointmentStatus.Pending));
+            await db.Appointments.IgnoreQueryFilters().Where(x => x.Id == past).ExecuteUpdateAsync(u => u
+                .SetProperty(x => x.StartUtc, DateTime.UtcNow.AddHours(-2)).SetProperty(x => x.EndUtc, DateTime.UtcNow.AddHours(-1)));
+        }
+        async Task<(int Total, Guid[] Ids)> Pending(HttpClient client)
+        {
+            var d = await (await client.GetAsync("/api/v1/clinic/appointments/pending")).ReadAs<JsonElement>();
+            return (d.GetProperty("total").GetInt32(), d.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()).ToArray());
+        }
+
+        var receptionist = await _api.CreateStaff(c.Admin, "Receptionist");
+        foreach (var client in new[] { c.Admin, await _api.As(receptionist.Email, receptionist.Password) })
+        {
+            var all = await Pending(client);
+            Assert.Equal(2, all.Total);
+            Assert.Equal([near, far], all.Ids);
+        }
+        Assert.Equal([far], (await Pending(await _api.As(drUser.Email, drUser.Password))).Ids); // hekim yalnızca kendininkiler
+        Assert.Equal(0, (await Pending((await Setup()).Admin)).Total); // başka klinik
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _api.Anon().GetAsync("/api/v1/clinic/appointments/pending")).StatusCode);
+        Assert.DoesNotContain(confirmed, (await Pending(c.Admin)).Ids);
+    }
+
+    [Fact]
     public async Task Reports_count_rates_and_occupancy_and_respect_roles()
     {
         var c = await Setup();

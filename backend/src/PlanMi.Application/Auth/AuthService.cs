@@ -62,43 +62,99 @@ public sealed class AuthService(
         return auth;
     }
 
+    /// <summary>Yenileme yanıtı ağda kaybolan istemci eski token'ı bu süre içinde bir kez daha kullanabilir (F2.2).</summary>
+    public static readonly TimeSpan RefreshRetryWindow = TimeSpan.FromMinutes(5);
+
     public async Task<AuthResult> RefreshAsync(RefreshRequest req, CancellationToken ct)
     {
-        var invalid = new UnauthorizedAppException("auth.invalidRefreshToken", "Invalid refresh token");
-        if (string.IsNullOrWhiteSpace(req.RefreshToken)) throw invalid;
+        var auth = await OwnerOfAsync(req.RefreshToken, ct) is { } o
+            ? await db.InSessionTransactionAsync(o.UserId, tc => RotateAsync(o.Hash, tc), ct)
+            : null;
+        return auth ?? throw new UnauthorizedAppException("auth.invalidRefreshToken", "Invalid refresh token");
+    }
 
-        var hash = Security.Hash(req.RefreshToken);
-        var token = await db.RefreshTokens.Include(t => t.User!).ThenInclude(u => u.Clinic)
-            .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
-        if (token?.User is null) throw invalid;
-
+    /// <summary>Geçersiz token'da null döner (hata fırlatmak, yazılan iptalleri ve audit kaydını geri alırdı).</summary>
+    private async Task<AuthResult?> RotateAsync(string hash, CancellationToken ct)
+    {
+        var token = await db.RefreshTokens.Include(t => t.User!).ThenInclude(u => u.Clinic).FirstAsync(t => t.TokenHash == hash, ct);
+        var user = token.User!;
         var now = clock.UtcNow;
+        RefreshToken? unused = null;
         if (token.RevokedAtUtc is not null)
         {
-            // Daha önce kullanılmış (döndürülmüş) token tekrar geldi: çalınmış olabilir → tüm oturumları kapat.
-            await RevokeAllAsync(token.UserId, ct);
-            throw invalid;
+            unused = await UnusedReplacementAsync(token, now, ct);
+            if (unused is null)
+            {
+                // Kullanılmış veya kapatılmış token tekrar geldi: çalınmış olabilir → tüm oturumları kapat.
+                var closed = await RevokeAllAsync(user.Id, ct);
+                if (closed > 0) audit.AddFor(user, "auth.refreshReuse", new { closedSessions = closed });
+                await db.SaveChangesAsync(ct);
+                return null;
+            }
         }
-        if (token.ExpiresAtUtc <= now) throw invalid;
+        if (token.ExpiresAtUtc <= now) return null;
 
-        EnsureCanSignIn(token.User);
+        EnsureCanSignIn(user);
 
-        var auth = IssueTokens(token.User, out var newToken);
-        token.RevokedAtUtc = now;
-        token.ReplacedByTokenId = newToken.Id;
+        var auth = IssueTokens(user, out var newToken);
+        if (unused is null)
+        {
+            token.RevokedAtUtc = now;
+            token.ReplacedByTokenId = newToken.Id;
+        }
+        else
+        {
+            // Tek sefer: eski token kapatılan token'ı göstermeye devam eder, bir sonraki denemesi çalınma sayılır. Kapatılan token'ın
+            // yerine verilen kaydedilmez; o da bu haktan yararlanamaz.
+            unused.RevokedAtUtc = now;
+            audit.AddFor(user, "auth.refreshRetry");
+        }
         await db.SaveChangesAsync(ct);
         return auth;
     }
 
+    /// <summary>
+    /// Tolerans yalnızca son 5 dakikada yenilenmiş ve yerine verilen token hâlâ açık (hiç kullanılmamış) ise geçerlidir. Çıkış, şifre
+    /// değişikliği ve yönetici işlemi açık token'ı kapattığı için tolerans kendiliğinden kalkar.
+    /// </summary>
+    private async Task<RefreshToken?> UnusedReplacementAsync(RefreshToken token, DateTime now, CancellationToken ct) =>
+        token.ReplacedByTokenId is { } id && now - token.RevokedAtUtc <= RefreshRetryWindow
+            ? await db.RefreshTokens.FirstOrDefaultAsync(t => t.Id == id && t.RevokedAtUtc == null, ct)
+            : null;
+
+    private async Task<(Guid UserId, string Hash)?> OwnerOfAsync(string? rawToken, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(rawToken)) return null;
+        var hash = Security.Hash(rawToken);
+        var owner = await db.RefreshTokens.Where(t => t.TokenHash == hash).Select(t => (Guid?)t.UserId).FirstOrDefaultAsync(ct);
+        return owner is { } id ? (id, hash) : null;
+    }
+
     public async Task LogoutAsync(RefreshRequest req, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(req.RefreshToken)) return;
-        var hash = Security.Hash(req.RefreshToken);
-        var token = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash && t.RevokedAtUtc == null, ct);
-        if (token is null) return;
-        token.RevokedAtUtc = clock.UtcNow;
-        await db.SaveChangesAsync(ct);
+        if (await OwnerOfAsync(req.RefreshToken, ct) is not { } o) return;
+        await db.InSessionTransactionAsync(o.UserId, async tc =>
+        {
+            var token = await db.RefreshTokens.FirstAsync(t => t.TokenHash == o.Hash, tc);
+            // Yenileme yanıtı kaybolmuşsa istemci eski token'la çıkar: yerine verilen ve kimsenin almadığı token açık kalmamalı.
+            var open = token.RevokedAtUtc is null ? token
+                : await db.RefreshTokens.FirstOrDefaultAsync(t => t.Id == token.ReplacedByTokenId && t.RevokedAtUtc == null, tc);
+            if (open is null) return false;
+            open.RevokedAtUtc = clock.UtcNow;
+            await db.SaveChangesAsync(tc);
+            return true;
+        }, ct);
     }
+
+    /// <summary>"Tüm cihazlardan çıkış": isteği yapan oturum dahil kullanıcının tüm oturumları kapanır (erişim token'ı en fazla 15 dk yaşar).</summary>
+    public Task LogoutAllAsync(Guid userId, CancellationToken ct) => db.InSessionTransactionAsync(userId, async tc =>
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, tc) ?? throw new UnauthorizedAppException();
+        var closed = await RevokeAllAsync(userId, tc);
+        audit.AddFor(user, "auth.logoutAll", new { closedSessions = closed });
+        await db.SaveChangesAsync(tc);
+        return closed;
+    }, ct);
 
     /// <summary>Kullanıcı var olsa da olmasa da aynı yanıt döner (e-posta numaralandırmasını önler).</summary>
     public async Task ForgotPasswordAsync(ForgotPasswordRequest req, CancellationToken ct)
@@ -117,35 +173,40 @@ public sealed class AuthService(
         Security.EnsurePasswordPolicy(req.NewPassword);
 
         var hash = Security.Hash(req.Token);
-        var now = clock.UtcNow;
-        var token = await db.PasswordResetTokens.Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
-        if (token?.User is null || token.UsedAtUtc is not null || token.ExpiresAtUtc <= now || !token.User.IsActive)
-            throw invalid;
+        var userId = await db.PasswordResetTokens.Where(t => t.TokenHash == hash).Select(t => (Guid?)t.UserId).FirstOrDefaultAsync(ct) ?? throw invalid;
+        await db.InSessionTransactionAsync(userId, async tc =>
+        {
+            var now = clock.UtcNow;
+            var token = await db.PasswordResetTokens.Include(t => t.User).FirstAsync(t => t.TokenHash == hash, tc);
+            if (token.User is null || token.UsedAtUtc is not null || token.ExpiresAtUtc <= now || !token.User.IsActive)
+                throw invalid;
 
-        var user = token.User;
-        user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
-        user.SecurityStamp++;
-        user.FailedLoginCount = 0;
-        user.LockoutEndUtc = null;
-        token.UsedAtUtc = now;
-        await RevokeAllAsync(user.Id, ct, save: false);
-        audit.AddFor(user, "auth.passwordReset");
-        await db.SaveChangesAsync(ct);
+            var user = token.User;
+            user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
+            user.SecurityStamp++;
+            user.FailedLoginCount = 0;
+            user.LockoutEndUtc = null;
+            token.UsedAtUtc = now;
+            await RevokeAllAsync(user.Id, tc);
+            audit.AddFor(user, "auth.passwordReset");
+            await db.SaveChangesAsync(tc);
+            return true;
+        }, ct);
     }
 
-    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest req, CancellationToken ct)
+    public Task ChangePasswordAsync(Guid userId, ChangePasswordRequest req, CancellationToken ct) => db.InSessionTransactionAsync(userId, async tc =>
     {
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new UnauthorizedAppException();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, tc) ?? throw new UnauthorizedAppException();
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, req.CurrentPassword ?? "") == PasswordVerificationResult.Failed)
             throw new ValidationAppException("auth.wrongCurrentPassword", "Current password is wrong");
         Security.EnsurePasswordPolicy(req.NewPassword);
         user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
         user.SecurityStamp++;
-        await RevokeAllAsync(user.Id, ct, save: false);
+        await RevokeAllAsync(user.Id, tc);
         audit.AddFor(user, "auth.passwordChanged");
-        await db.SaveChangesAsync(ct);
-    }
+        await db.SaveChangesAsync(tc);
+        return true;
+    }, ct);
 
     public async Task<UserDto> GetMeAsync(Guid userId, CancellationToken ct)
     {
@@ -184,12 +245,13 @@ public sealed class AuthService(
         return new AuthResult(access.Token, access.ExpiresAtUtc, raw, refresh.ExpiresAtUtc, ToDto(user));
     }
 
-    private async Task RevokeAllAsync(Guid userId, CancellationToken ct, bool save = true)
+    /// <summary>Açık oturumları kapatır ve sayısını döner; kaydetmek çağırana aittir.</summary>
+    private async Task<int> RevokeAllAsync(Guid userId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var active = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null).ToListAsync(ct);
         foreach (var t in active) t.RevokedAtUtc = now;
-        if (save) await db.SaveChangesAsync(ct);
+        return active.Count;
     }
 
     // Gerçek bir hash (rastgele parola) — yalnızca var olmayan kullanıcıda sabit süre için.

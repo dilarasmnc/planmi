@@ -42,6 +42,9 @@ public sealed record AppointmentListItem(
     AppointmentStatus Status, AppointmentSource Source, bool IsEmergency, bool IsOutsideWorkingHours, Guid Version,
     Guid? SeriesId, int? SessionNo, int? SessionCount);
 
+/// <summary>Onay bekleyenler: <c>Total</c> tümünün sayısı, <c>Items</c> en yakın tarihli ilk 100.</summary>
+public sealed record PendingAppointmentsDto(int Total, IReadOnlyList<AppointmentListItem> Items);
+
 /// <summary>
 /// Özet sayfası: klinik saat dilimindeki bugün. <c>PendingCount</c> = başlangıcı gelmemiş "onay bekliyor" randevular;
 /// <c>WeekCancelledCount</c> = bu hafta (pazartesi–pazar) için planlanmışken iptal edilen randevular.
@@ -103,6 +106,16 @@ public sealed class AppointmentService(IAppDbContext db, ClinicAccess access, Av
         if (unitId is { } u) q = q.Where(a => a.UnitId == u);
         if (!includeCancelled) q = q.Where(a => a.Status != AppointmentStatus.Cancelled);
         return await q.AsNoTracking().OrderBy(a => a.StartUtc).Select(ListProjection).ToListAsync(ct);
+    }
+
+    public const int MaxPending = 100;
+
+    /// <summary>Onay bekleyen, başlangıcı gelmemiş tüm randevular (tarih sınırı yok; en yakın önce). Hekim yalnızca kendininkileri görür.</summary>
+    public async Task<PendingAppointmentsDto> PendingAsync(CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var q = (await ScopedAsync(ct)).AsNoTracking().Where(a => a.Status == AppointmentStatus.Pending && a.StartUtc >= now);
+        return new(await q.CountAsync(ct), await q.OrderBy(a => a.StartUtc).ThenBy(a => a.Id).Take(MaxPending).Select(ListProjection).ToListAsync(ct));
     }
 
     public static readonly TimeSpan StalePendingAfter = TimeSpan.FromHours(24);

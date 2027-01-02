@@ -48,6 +48,15 @@ public sealed class AuthController(AuthService auth, ITenantContext tenant) : Co
         return NoContent();
     }
 
+    /// <summary>Kullanıcının tüm cihazlardaki oturumlarını kapatır (cihaz kaybı).</summary>
+    [Authorize, HttpPost("logout-all")]
+    public async Task<IActionResult> LogoutAll(CancellationToken ct)
+    {
+        if (tenant.IsSuperAdminViewSession) throw new ForbiddenAppException("admin.viewSessionScope");
+        await auth.LogoutAllAsync(tenant.UserId!.Value, ct);
+        return NoContent();
+    }
+
     [Authorize, HttpGet("me")]
     public async Task<object> Me(CancellationToken ct)
     {

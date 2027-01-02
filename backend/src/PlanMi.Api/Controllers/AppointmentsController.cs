@@ -28,6 +28,8 @@ public sealed class AppointmentsController(AppointmentService appointments, Avai
         [FromQuery] Guid? dentistId = null, [FromQuery] Guid? unitId = null, [FromQuery] bool includeCancelled = false, CancellationToken ct = default) =>
         appointments.ListAsync(from.UtcDateTime, to.UtcDateTime, dentistId, unitId, includeCancelled, ct);
 
+    [HttpGet("appointments/pending")] public Task<PendingAppointmentsDto> Pending(CancellationToken ct) => appointments.PendingAsync(ct);
+
     [HttpGet("dashboard")] public Task<DashboardDto> Dashboard(CancellationToken ct) => appointments.DashboardAsync(ct);
 
     [HttpGet("appointments/{id:guid}")]

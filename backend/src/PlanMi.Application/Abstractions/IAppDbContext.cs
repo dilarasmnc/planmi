@@ -50,6 +50,13 @@ public interface IAppDbContext
     /// </summary>
     Task<T> InBookingTransactionAsync<T>(Guid clinicId, Func<CancellationToken, Task<T>> action, CancellationToken ct);
 
+    /// <summary>
+    /// Oturum (refresh token) yazımları için işlem: başında kullanıcı satırına yazma kilidi alınır; aynı kullanıcının yenileme, çıkış ve
+    /// oturum kapatma istekleri sıraya girer. Geçici hatada baştan tekrarlanır; <paramref name="action"/> ihtiyacını kendisi yüklemeli ve
+    /// yazdığı değişikliklerin kalması gerekiyorsa hata fırlatmak yerine sonuç döndürmelidir (hata işlemi geri alır).
+    /// </summary>
+    Task<T> InSessionTransactionAsync<T>(Guid userId, Func<CancellationToken, Task<T>> action, CancellationToken ct);
+
     /// <summary>Yalnızca platform işleri (süper admin klinik kurulumu, zamanlanmış işler) için tenant yazma korumasını kapatır.</summary>
     void DisableTenantGuard();
 

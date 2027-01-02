@@ -65,6 +65,16 @@ public class ViewSessionTests(PlanMiFactory f)
         Assert.Contains("clinic.staff.create", actions);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cannot_close_all_sessions_of_the_super_admin(bool edit)
+    {
+        var (c, _) = await StartViewSession(edit, edit ? "Destek talebi 4512" : null);
+        var res = await c.PostJson("/api/v1/auth/logout-all", new { });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
+
     [Fact]
     public async Task Super_admin_actions_are_audited()
     {

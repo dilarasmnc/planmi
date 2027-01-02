@@ -21,6 +21,10 @@ public sealed class ClinicStaffController(StaffService svc) : ControllerBase
     [HttpPut("{id:guid}")]
     public Task<StaffItem> Update(Guid id, UpdateStaffRequest req, CancellationToken ct) => svc.UpdateAsync(id, req, ct);
 
+    /// <summary>Personelin tüm cihazlardaki oturumlarını kapatır (ör. kaybolan telefon).</summary>
+    [HttpPost("{id:guid}/revoke-sessions")]
+    public async Task<object> RevokeSessions(Guid id, CancellationToken ct) => new { closedSessions = await svc.RevokeSessionsAsync(id, ct) };
+
     [HttpPost("{id:guid}/password-reset")]
     public async Task<object> PasswordReset(Guid id, CancellationToken ct) => new { emailSent = await svc.ResendInvitationAsync(id, ct) };
 }
