@@ -42,6 +42,7 @@ run('Cihaz kaybı: oturumları kapatma', async () => {
   const card = pc.page.locator('[data-testid=logout-all]')
   for (const [lang, title] of [['en', 'Sign out on all devices'], ['tr', 'Tüm cihazlardan çıkış']]) {
     await pc.page.selectOption('.topbar select', lang)
+    await card.locator('button', { hasText: title }).waitFor()
     check((await card.locator('button').textContent()) === title && (await card.locator('h2').textContent()) === title, `düğme (${lang}): "${title}"`)
   }
   let asked = answer(pc.page, false)
@@ -81,8 +82,10 @@ run('Cihaz kaybı: oturumları kapatma', async () => {
   const button = row.locator('[data-testid=close-sessions]')
   await button.waitFor()
   await admin.page.selectOption('.topbar select', 'en')
+  await row.locator('button', { hasText: 'Sign out everywhere' }).waitFor()
   check((await button.textContent()) === 'Sign out everywhere', 'düğme (en)')
   await admin.page.selectOption('.topbar select', 'tr')
+  await row.locator('button', { hasText: 'Oturumlarını kapat' }).waitFor()
   check((await button.textContent()) === 'Oturumlarını kapat', 'düğme (tr)')
   asked = answer(admin.page, false)
   await button.click()

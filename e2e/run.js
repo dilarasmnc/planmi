@@ -11,8 +11,16 @@ if (specs.length === 0) { console.error('Betik bulunamadı:', wanted.join(', '))
 
 const failed = []
 for (const spec of specs) {
-  const r = spawnSync(process.execPath, [path.join(__dirname, spec)], { stdio: 'inherit' })
-  if (r.status !== 0) failed.push(spec)
+  const r = spawnSync(process.execPath, [path.join(__dirname, spec)], { stdio: ['inherit', 'inherit', 'pipe'], encoding: 'utf8' })
+  process.stderr.write(r.stderr ?? '')
+  if (r.status !== 0) {
+    failed.push(spec)
+    // CI günlüğü yalnızca girişle okunur; hata nedeni koşunun özetinde de görünsün (ör. tekrarlanmayan hatalar).
+    if (process.env.GITHUB_ACTIONS) {
+      const escape = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+      console.log(`::error title=${spec}::${escape((r.stderr || `çıkış kodu ${r.status}`).trim().slice(0, 1500))}`)
+    }
+  }
 }
 console.log(failed.length ? `\n${failed.length}/${specs.length} betik başarısız: ${failed.join(', ')}` : `\n${specs.length} betik başarılı.`)
 process.exit(failed.length ? 1 : 0)
