@@ -44,10 +44,10 @@ kurulu. Aynı gün eklenenler:
   (Groq, `reasoning_effort=low`) ve `gemini-3.5-flash-lite`; `.env`'de model satırı gerekmez. Acil listesi, içerik kuralları ve denetim genişletildi
   (3.6, 3.7). Demo `.env`'de `Ai__Provider=Groq` ile **gerçek AI** kullanır; E2E ve CI sahte sağlayıcıyla çalışır.
 
-Testler: 432 birim + 148 entegrasyon + 26 Vitest + 15 E2E betiği + 88 mobil. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Testler: 432 birim + 148 entegrasyon + 31 Vitest + 15 E2E betiği + 157 mobil. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
-**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum, iskelet), F2.2 (oturum) ve F2.3 (randevular, okuma) tamamlandı; F2.4'e ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
+**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum, iskelet), F2.2 (oturum), F2.3 (randevular, okuma) ve F2.4 (durum ve onay) tamamlandı; F2.5'e ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -484,7 +484,7 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 4. Bildirimler (Functions), anket, KVKK saklama işleri, test, deploy
 
 ## Faz 2 planı (onaylandı)
-**Durum: onaylandı (Dilara, 02.01.2027); F2.1–F2.3 tamamlandı, F2.4 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
+**Durum: onaylandı (Dilara, 02.01.2027); F2.1–F2.4 tamamlandı, F2.5 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
 resmî kaynaklardan okundu; "tahmini" yazanlar ölçülmedi. Faz 1'in 2.1–2.4 aşamalarıyla karışmasın diye aşamalar **F2.x** diye adlandırılır.
 
 **Karar (Dilara):** Flutter ile **personel** uygulaması (yönetici, sekreter, hekim); hasta tarafı web'de kalır. Önce Android, mağaza yok, ücret yok;
@@ -656,6 +656,20 @@ istatistikleri kapalı; Defender'a istisna eklenmez.
 - **E2E veritabanına `seed-demo` kurulursa** `lib.js` orayı demo sanıp bütün betikleri durdurur: mobil deneme bitince `demo` kliniği süper admin ile askıya
   alınır (F2.3'te yapıldı; `PlanMiE2E`'de askıda duruyor).
 - `flutter pub add/remove` üretilen `lib/l10n/*.dart` dosyalarını siler: ardından `flutter gen-l10n`.
+
+**F2.4 sonucu (02.01.2027; backend değişmedi):**
+- **Düğmeler** (`status_change.dart` → `allowedChanges`): sunucu kuralının kopyasıdır (`AppointmentService.ChangeStatusAsync`); orada kural değişirse burası ve
+  `status_test.dart`'taki rol × durum tablosu da değişir. "Geldi/Gelmedi" yalnızca başlamış randevuda.
+- **Yazma** (`StatusChangeNotifier`): istek bir kez gider. Yanıt kaybolursa veya 5xx gelirse randevu yeniden okunur ve gerçek durum yazılır; okuma da olmazsa
+  "bilinmiyor" denir ve düğmeler kapanır. 409 `appointment.stale` → "başkası değiştirdi" + güncel durum. Ekrandaki veri güncel değilken (çevrimdışı, hata) düğmeler
+  kapalıdır. Kayıttan önce başlamış okuma yeni durumun üstüne yazamaz (`LoadNotifier.reload/put`).
+- **Çift dokunma:** kayıt sürerken ve sonraki 0,8 sn ayrıntı ekranı dokunmaya kapalıdır, pencere dışına dokununca kapanmaz. Emülatörde ikinci dokunmanın alttaki
+  "Hastayı ara"ya geçtiği görüldü; widget testi tek başına yakalamamıştı.
+- **Onay ve iptal penceresi** e-posta gidip gitmeyeceğini yazar: e-postası olmayan hastaya ve **saati geçmiş randevuda** gitmez (`NotificationComposer`). Gerekçe en
+  fazla 500 (sunucu gibi UTF-16 uzunluğu), hastaya giden e-postada yer almaz. "Geldi/Gelmedi" sorulmadan kaydedilir, karşılıklı düzeltilebilir.
+- **Onay bekleyenler** (`/pending`): rozet sunucunun `total` değeridir, en fazla 100 satır, en yakın tarih önce. Hekim yalnızca kendininkileri görür, onaylayamaz.
+- **Web:** iptal nedenindeki sistem kodları okunur metindir (`features/calendar/cancelReason.ts`; mobilde `cancelReasonText`). Yeni sistem kodu eklenince ikisine de yazılır.
+- Emülatörde Gboard'un "Try out your stylus" ekranı `adb input text`'i yutar: `settings put secure stylus_handwriting_enabled 0`, bitince `settings delete`.
 
 ## Komutlar
 ```bash
