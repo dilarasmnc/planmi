@@ -312,8 +312,15 @@ async function panelSeesPatientChanges(browser, c, journeys) {
     await block.evaluate((b) => b.click())
     await page.waitForSelector('.modal')
     const modal = page.locator('.modal')
-    await modal.locator(`text=${j.lang === 'en' ? 'I am out of town' : 'Şehir dışındayım'}`).waitFor()
-    check(true, `${j.tag}: hastanın iptal gerekçesi detayda`)
+    const facts = modal.locator('dl.facts')
+    const reason = j.noReason ? '' : `: ${j.lang === 'en' ? 'I am out of town' : 'Şehir dışındayım'}`
+    await facts.locator('dd', { hasText: 'Hasta iptal etti' }).waitFor()
+    check(await facts.locator('dd', { hasText: 'Hasta iptal etti' }).textContent() === `Hasta iptal etti${reason}`
+      && !(await modal.textContent()).includes('patient.cancelled'), `${j.tag}: iptal gerekçesi okunur metin ("Hasta iptal etti${reason}")`)
+    await page.selectOption('.topbar select', 'en')
+    await facts.locator('dd', { hasText: 'Cancelled by the patient' }).waitFor()
+    check(true, `${j.tag}: iptal gerekçesi İngilizce`)
+    await page.selectOption('.topbar select', 'tr')
     await modal.locator('details summary').click()
     const history = await modal.locator('details').textContent()
     check(history.includes('Taşındı') && history.includes('→ İptal') && history.includes('Hasta / sistem'),
@@ -393,7 +400,8 @@ run('Hasta online randevu akışı', async () => {
       // İptal
       await page.click('[data-testid=mg-cancel]')
       await page.waitForSelector('[data-testid=mg-cancel-card]')
-      await page.fill('#mg-reason', tx(lang, 'Şehir dışındayım', 'I am out of town'))
+      const noReason = tag === 'masaustu-en'
+      if (!noReason) await page.fill('#mg-reason', tx(lang, 'Şehir dışındayım', 'I am out of town'))
       await page.screenshot({ path: out(`${tag}-9-iptal`), fullPage: !mobile })
       await page.click('[data-testid=mg-cancel-confirm]')
       await page.waitForSelector('[data-testid=mg-status].mg-cancelled')
@@ -407,7 +415,7 @@ run('Hasta online randevu akışı', async () => {
       await page.reload()
       await page.waitForSelector('[data-testid=mg-card]')
       check(true, `${tag}: yenilemede yönetim sayfası açık kaldı`)
-      journeys.push({ tag, lang, name: PATIENT[tag] })
+      journeys.push({ tag, lang, name: PATIENT[tag], noReason: tag === 'masaustu-en' })
     }
     await ctx.close()
   }

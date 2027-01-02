@@ -8,6 +8,7 @@ import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { ErrorAlert, Modal } from '../../components/ui'
 import { useDateTime } from '../../components/hooks'
+import { cancelReasonText } from './cancelReason'
 import { isOutsideHoursError, useClinicData, useLocalized } from './data'
 import type { FormPreset } from './AppointmentForm'
 import { formatDate, formatDay, hhmm, parseHhmm, utcToZoned, zonedToUtc } from './time'
@@ -120,7 +121,7 @@ export function AppointmentDetailModal({ id, isFrontDesk, onClose, onBookSession
           <dt>{t('appointment.source')}</dt><dd>{t(`appointment.sources.${a.source}`)}</dd>
           {d.complaintText && <><dt>{t('appointment.complaint')}</dt><dd>{d.complaintText}</dd></>}
           {d.cancelReason && <><dt>{t('appointment.cancelReason')}</dt>
-            <dd>{d.cancelReason === 'series.cancelled' ? t('appointment.cancelledWithSeries') : d.cancelReason}</dd></>}
+            <dd>{cancelReasonText(d.cancelReason, t)}</dd></>}
         </dl>
 
         <ErrorAlert error={status.error ?? addNote.error ?? makeSeries.error ?? cancelSeries.error} />

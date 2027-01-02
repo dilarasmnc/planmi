@@ -473,6 +473,8 @@
     },
     "cancelReason": "İptal gerekçesi",
     "cancelledWithSeries": "Tedavi serisiyle birlikte iptal edildi",
+    "cancelledByPatient": "Hasta iptal etti",
+    "cancelledByDataRequest": "Veri silme talebi nedeniyle iptal edildi",
     "notes": "Notlar",
     "noNotes": "Henüz not yok.",
     "addNote": "Not ekle…",

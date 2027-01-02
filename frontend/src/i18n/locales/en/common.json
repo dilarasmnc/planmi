@@ -473,6 +473,8 @@
     },
     "cancelReason": "Cancellation reason",
     "cancelledWithSeries": "Cancelled together with the treatment series",
+    "cancelledByPatient": "Cancelled by the patient",
+    "cancelledByDataRequest": "Cancelled due to a data deletion request",
     "notes": "Notes",
     "noNotes": "No notes yet.",
     "addNote": "Add a note…",
