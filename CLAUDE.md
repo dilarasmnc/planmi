@@ -47,7 +47,7 @@ kurulu. Aynı gün eklenenler:
 Testler: 432 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
-**Faz 2 (Flutter personel uygulaması, 02.01.2027):** yalnızca plan var, kod yok; Dilara'nın onayı bekleniyor → "Faz 2 planı (taslak)".
+**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum ve iskelet, `mobile/`) tamamlandı; F2.2'ye ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -87,12 +87,12 @@ aşağıdaki "Yapılacaklar".
 - Repo: `github.com/dilarasmnc/planmi`. `.env` asla commit edilmez.
 - **Push öncesi tam doğrulama (onaylı):** her push'tan önce yerelde backend testleri (`dotnet test`, birim + entegrasyon),
   frontend kontrolleri (`tsc -b`, `npm run lint`, `npm test`, `npm run i18n:check`, `npm run build`) ve **tüm** E2E betikleri
-  (`cd e2e && npm test`) çalıştırılır; yalnızca hepsi geçerse push edilir. Bir seçici/metin değişince tüm betiklerde aranır.
+  (`cd e2e && npm test`) ile mobil denetimler (`dart format`, `flutter analyze`, `flutter test`) çalıştırılır; yalnızca hepsi geçerse push edilir. Bir seçici/metin değişince tüm betiklerde aranır.
 - **Raporda CI durumu commit bazında** tablo olarak yazılır (her commit için iş akışları ayrı ayrı: Backend, Frontend, Windows,
-  Repo hygiene, E2E, Deploy); arada başarısız olan bir commit olduysa açıkça belirtilir; yol filtresi nedeniyle koşmayan iş akışı "koşmadı" diye yazılır.
+  Mobile, Repo hygiene, E2E, Deploy); arada başarısız olan bir commit olduysa açıkça belirtilir; yol filtresi nedeniyle koşmayan iş akışı "koşmadı" diye yazılır.
 - Testler başarısızsa çıktısıyla söylenir; atlanan adım varsa atlandığı yazılır.
 - GitHub Actions sürümleri Node 24 çalışma zamanlı güncel ana sürümlerdedir (checkout v7, setup-dotnet v6, setup-node v7,
-  upload-artifact v7, download-artifact v8); yükseltmede sürüm notlarındaki kırıcı değişiklikler kontrol edilir.
+  upload-artifact v7, download-artifact v8, setup-java v6, cache v6); yükseltmede sürüm notlarındaki kırıcı değişiklikler kontrol edilir.
 
 ## Windows notları
 Yerel ortamda karşılaşılan sorunlar ve çözümleri:
@@ -132,6 +132,7 @@ backend/tests/PlanMi.UnitTests     saf iş kuralları
 backend/tests/PlanMi.IntegrationTests  WebApplicationFactory + Testcontainers SQL Server
 frontend/src/{api,i18n,theme,components,features/*}
 scripts/                           demo başlat/kapat (PowerShell), repo temizliği denetimi (bash)
+mobile/                            Flutter personel uygulaması (Android; Faz 2)
 e2e/                               Playwright uçtan uca betikleri (*.e2e.js, run.js; serve.js: yerel E2E ortamı; CI: e2e.yml); screenshots.js: README görüntüleri
 ```
 
@@ -480,8 +481,8 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 3. Klinik tanıtım sayfası, AI asistanları, hasta randevu akışı
 4. Bildirimler (Functions), anket, KVKK saklama işleri, test, deploy
 
-## Faz 2 planı (taslak)
-**Durum: taslak, Dilara'nın onayı bekleniyor (02.01.2027).** Onaydan önce kod yazılmaz ve program kurulmaz. Sürümler, boyutlar ve kurallar bu tarihte
+## Faz 2 planı (onaylandı)
+**Durum: onaylandı (Dilara, 02.01.2027); F2.1 tamamlandı, F2.2 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
 resmî kaynaklardan okundu; "tahmini" yazanlar ölçülmedi. Faz 1'in 2.1–2.4 aşamalarıyla karışmasın diye aşamalar **F2.x** diye adlandırılır.
 
 **Karar (Dilara):** Flutter ile **personel** uygulaması (yönetici, sekreter, hekim); hasta tarafı web'de kalır. Önce Android, mağaza yok, ücret yok;
@@ -520,7 +521,7 @@ Bilgisayar: 118 GB boş disk, 16 GB RAM, Ryzen 7 6800H. Flutter, Java ve Android
 
 ### 2. Repo ve CI
 - `mobile/` (`flutter create --platforms=android`; iOS klasörü sonra). Yapı: `lib/{api,auth,l10n,theme,features/*}`, `test/`, `integration_test/`.
-- Uygulama kimliği önerisi `com.devora.planmi.staff`; gerçek dağıtımdan sonra değiştirilemez (Açık kararlar).
+- Uygulama kimliği `com.devora.planmi.staff`; gerçek dağıtımdan sonra değiştirilemez.
 - `.github/workflows/mobile.yml` (`mobile/**`, `ubuntu-latest`; public repoda ücretsiz): biçim denetimi, `flutter analyze`, `flutter test`, TR/EN anahtar eşitliği,
   APK derlemesi. Flutter resmî depodan sabit sürüm etiketiyle alınır ve önbelleklenir; üçüncü taraf action yok.
 - **APK CI'dan yayınlanmaz:** repo public olduğu için artifact'i giriş yapmış herkes indirebilir. CI yalnızca derlendiğini kanıtlar.
@@ -572,11 +573,11 @@ Veritabanı değişikliği beklenmiyor. Sonraki API değişiklikleri **ekleyici*
 - **Uygulama kilidi:** açılışta ve 5 dakika arka planda kalınca telefonun kendi kilidi (parmak izi/yüz/PIN, `local_auth`). Kilit ekranı olmayan telefonda oturum saklanmaz,
   her açılışta şifre istenir.
 - **Oturum süresi:** access 15 dk, refresh 14 gün; bugün her yenilemede uzar, yani düzenli kullanılan telefon süresiz açık kalır. İlk sürümde uygulama kilidi bunu dengeler;
-  mutlak üst sınır (ör. 90 gün) Açık kararlar'da.
+  90 günlük mutlak üst sınır gerçek kliniklere geçişte gelir (Yapılacaklar).
 - **Cihaz kaybı:** (1) kullanıcı web'de şifresini değiştirir veya "Tüm cihazlardan çıkış" der, (2) ulaşamıyorsa yönetici oturumlarını kapatır, (3) alınmış access token en
   fazla 15 dk daha çalışır, (4) telefon açık ve kilitsizse veri görünür: klinik KVKK ihlali değerlendirmesi yapar (hukukçu).
 - **Ağ:** yayın derlemesi yalnızca https; `http://localhost` yalnızca geliştirme/demo derlemesinde.
-- **Telefonla arama** numarayı telefonun arama geçmişine yazar: uygulamanın silemeyeceği tek iz. Düğme isteğe bağlı (Açık kararlar).
+- **Telefonla arama** numarayı telefonun arama geçmişine yazar: uygulamanın silemeyeceği tek iz. Düğme ayrıntı ekranında bulunur (onaylı).
 - **Envanter:** yeni kişisel veri alanı yok. F2.2'de tabloya "mobil cihaz: hasta verisi saklanmaz" satırı eklenir. Hukukçu listesine: personelin **kişisel telefonundan**
   hasta verisine erişmesi ve klinik içi kullanım kuralı. APK hasta verisiyle kullanılmadan önce bu teyit alınır.
 
@@ -603,15 +604,26 @@ Süreler **Claude'un çalışma süresi** (kod + derleme + test) için kaba tahm
 
 Her aşama sonunda rapor verilir, sonraki aşamaya onayla geçilir. F2.1'de Dilara'nın payı: kurulum onayı, lisanslar, bir yeniden başlatma, telefonda hata ayıklamayı açmak.
 
-### 7. Açık kararlar (Dilara)
-1. **Kurulum onayı** ve cihaz: emülatör + telefon (öneri) mi, yalnızca telefon mu? Telefonun Android sürümü nedir? (Öneri: en düşük Android 8.)
-2. **APK kurulumu:** şimdilik ADB (öneri); advanced flow yalnızca gerekirse.
-3. **Refresh kuralı:** 5 dakikalık tek seferlik tolerans (öneri) mi, bugünkü katı kural mı?
-4. **Cihaz kaybı düğmeleri** ilk sürümde olsun mu? (Öneri: evet.)
-5. **Uygulama kilidi** zorunlu mu, süre 5 dakika uygun mu? (Öneri: zorunlu.) Oturuma mutlak üst sınır? (Öneri: 90 gün, gerçek kliniklere geçişte.)
-6. **Ekran görüntüsü engeli** her rolde açık, yalnızca demo derlemesinde kapalı? (Öneri: evet.)
-7. **Ayrıntı ekranında** şikâyet, notlar ve telefonla arama düğmesi görünsün mü? (Öneri: hepsi; şikâyet ve notlar dokununca açılır.)
-8. **Uygulama kimliği** `com.devora.planmi.staff` ve telefonda görünen ad ("PlanMi Klinik") uygun mu?
+### 7. Kararlar (onaylı, 02.01.2027)
+1. **Cihaz:** emülatör + telefon; en düşük Android 8 (API 26). F2.1 yalnızca emülatörle yapıldı; Dilara telefonu sonraki bir aşamada bağlayacak (Android sürümü o zaman).
+2. **APK kurulumu:** şimdilik yalnızca ADB.
+3. **Refresh kuralı:** 5 dakikalık tek seferlik tolerans, "Backend" madde 1'deki testlerle birlikte (F2.2).
+4. **Cihaz kaybı:** "Tüm cihazlardan çıkış" ve yöneticinin personel oturumlarını kapatması ilk sürümde (F2.2).
+5. **Uygulama kilidi** zorunlu, 5 dakika. Oturuma 90 günlük mutlak üst sınır gerçek kliniklere geçişte (Yapılacaklar).
+6. **Ekran görüntüsü engeli** açık; yalnızca demo derlemesinde kapalı.
+7. **Ayrıntı ekranında** şikâyet, notlar ve telefonla arama düğmesi görünür; şikâyet ve notlar dokununca açılır.
+8. **Uygulama kimliği** `com.devora.planmi.staff`, telefonda görünen ad "PlanMi Klinik".
+
+**Kurulum kuralları (onaylı):** indirmelerde SHA-256 doğrulanır; Windows ayarını, lisans kabulünü ve telefondaki USB hata ayıklamayı Dilara yapar; kullanım
+istatistikleri kapalı; Defender'a istisna eklenmez.
+
+**F2.1 sonucu:** `mobile/` iskeleti Android 16 emülatöründe (`planmi_api36`) açılıyor; `mobile.yml` eklendi; kurulum README → "8) Mobil uygulama".
+- SHA-256: Flutter ve Android Studio resmî değerle eşleşti, Gradle `distributionSha256Sum` ile kilitli. Google, Android SDK paketlerinde yalnızca **SHA-1** yayımlar.
+- `sdkmanager` artık `android` CLI'dır: lisans onayı **sormaz**, `android-sdk-license` kaydını kendisi yazar; yeni paket kurmadan önce Dilara'ya söylenir.
+  Varsayılan olarak istatistik gönderir; `~/.androidrc` içindeki `--no-metrics` kapatır. Emülatör `-no-metrics` ile başlatılır. `android init` çalıştırılmaz.
+- Flutter 3.50'de Material bileşenleri ayrı pakettedir: `package:material_ui/material_ui.dart` (`flutter/material.dart` değil).
+- `lib/l10n/*.dart` üretilir, repoda yoktur; TR/EN eşitliğini `l10n_parity_test.dart` denetler. Inter fontu ve uygulama simgesi henüz yok (Flutter varsayılanı).
+- Emülatör + Docker + Gradle birlikte 16 GB RAM'i doldurur (boş 0,8 GB): tam doğrulamadan önce emülatör kapatılır, `gradlew --stop` çalıştırılır.
 
 ## Komutlar
 ```bash
@@ -624,6 +636,7 @@ dotnet run --project backend/src/PlanMi.Api -- kvkk-job --dry-run   # KVKK gece 
 dotnet test backend/PlanMi.slnx                # testler (Docker gerekir)
 cd frontend && npm run dev                    # http://localhost:5173
 cd frontend && npm test                       # frontend birim testleri (Vitest)
+cd mobile && flutter analyze && flutter test  # mobil denetimler (çalıştırma: README → "8) Mobil uygulama")
 cd e2e && npm run serve                       # E2E ortamı (PlanMiE2E, 5081/5174; açık kalır)
 cd e2e && npm test                            # uçtan uca (ikinci pencerede)
 dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/src/PlanMi.Infrastructure -o Persistence/Migrations
@@ -976,6 +989,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
 - [ ] **Gerçek kliniklere geçişte:** refresh token'ı localStorage'dan **httpOnly + Secure + SameSite cookie**'ye taşı (API ve web aynı üst
       alan adına alındığında; mobil istemci için body tabanlı akış korunur). MVP'de localStorage onaylı
       (onaylı karar: canlıya geçişte httpOnly cookie'ye geçilecek).
+- [ ] **Gerçek kliniklere geçişte:** oturuma **90 günlük mutlak üst sınır** (web + mobil); bugün refresh token her yenilemede 14 gün uzuyor.
 - [ ] Hedef tarihleri kilometre taşlarına işle (Dilara sonra verecek; iş bunun için **beklemez**).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): KVKK saklama süreleri.
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): Devora (veri işleyen) ile klinik (veri sorumlusu) arasında **veri işleme sözleşmesi**;

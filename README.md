@@ -313,6 +313,46 @@ Mailpit (gönderilen e-postalar): http://localhost:8025. Durdurmak için pencere
 ### 7) Testler ve E2E
 Ayrıntılar: [Testler](#testler) ve [Uçtan uca (E2E) testler](#uçtan-uca-e2e-testler--e2e). Push öncesi hepsi geçmelidir (CLAUDE.md).
 
+### 8) Mobil uygulama (isteğe bağlı) — `mobile/`
+Klinik personeli için Flutter uygulaması (Android 8 ve üzeri). Yalnızca web ve API üzerinde çalışacaksanız bu adım gerekmez.
+
+| Program | Sürüm | Not |
+|---|---|---|
+| [Flutter SDK](https://docs.flutter.dev/install/archive) | 3.50.4 (CI ile aynı) | Zip'in SHA-256 değerini sayfadakiyle karşılaştırın, `C:\dev` içine açın, `C:\dev\flutter\bin`'i kullanıcı PATH'ine ekleyin |
+| [Android Studio](https://developer.android.com/studio) | 2026.2 | JDK bununla gelir; programı açmanız gerekmez |
+| [Command line tools](https://developer.android.com/studio#command-line-tools-only) | 24.0 | `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest` içine açın |
+| VS Code **Flutter** eklentisi | güncel | Dart eklentisi birlikte gelir |
+
+Emülatör için "Windows özelliklerini aç veya kapat" → **Windows Hiper Yöneticisi Platformu** işaretlenir ve bilgisayar yeniden başlatılır.
+
+Kullanım istatistiklerini kapatıp SDK paketlerini kurun (Android SDK koşulları: https://developer.android.com/studio/terms; araç onay
+sormadan kabul kaydını yazar, bu yüzden **önce koşulları okuyun**):
+```powershell
+flutter --disable-analytics; dart --disable-analytics
+Set-Content -Encoding ascii "$HOME\.androidrc" "--no-metrics"
+$android = "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools\latest\bin\android.exe"
+& $android sdk install platform-tools platforms/android-36 build-tools/36.0.0 cmake/3.22.1 ndk/28.2.13676358 emulator system-images/android-36/google_apis/x86_64
+flutter config --jdk-dir "C:\Program Files\Android\Android Studio\jbr" --android-sdk "$env:LOCALAPPDATA\Android\Sdk"
+flutter doctor
+```
+Emülatörü bir kez oluşturun, sonra her seferinde yalnızca başlatın:
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"; $sdk = "$env:LOCALAPPDATA\Android\Sdk"
+"no" | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n planmi_api36 -k "system-images;android-36;google_apis;x86_64" -d pixel_6
+& "$sdk\emulator\emulator.exe" -avd planmi_api36 -no-metrics -no-audio -memory 2048     # pencere açık kalır
+```
+İkinci bir pencerede uygulamayı açın:
+```powershell
+cd mobile
+flutter run                                          # kaydedince "r" ile anında yenilenir, "q" ile kapanır
+```
+Emülatör açıkken yaklaşık 2 GB ek bellek kullanılır; 16 GB RAM'de Docker ile birlikte yavaşlık olursa birini kapatın.
+
+Testler (APK repoya eklenmez ve dağıtılmaz; şimdilik geçici geliştirme anahtarıyla imzalanır):
+```powershell
+cd mobile; flutter pub get; dart format --output=none --set-exit-if-changed lib test; flutter analyze; flutter test; flutter build apk --debug; cd ..
+```
+
 ### Gerçek Groq/Gemini testi
 
 Geliştirmede AI sahte sağlayıcıdır (`Ai__Provider=Fake`): şikâyet hiçbir dış servise gitmez, öneri anahtar kelimeyle üretilir.
