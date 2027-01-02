@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
   intl: any # sürümü flutter_localizations belirler
   material_ui: ^1.14.0
 
@@ -18,7 +21,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
 flutter:
   generate: true
   uses-material-design: true

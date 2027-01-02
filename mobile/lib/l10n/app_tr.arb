@@ -1,6 +1,40 @@
 {
   "@@locale": "tr",
   "appTitle": "PlanMi Klinik",
-  "welcomeTitle": "Uygulama kuruldu",
-  "welcomeBody": "Giriş ekranı sonraki aşamada eklenecek."
+  "loading": "Yükleniyor…",
+  "retry": "Yeniden dene",
+  "refresh": "Yenile",
+  "language": "Dil",
+  "signInTitle": "Personel girişi",
+  "email": "E-posta",
+  "password": "Şifre",
+  "showPassword": "Şifreyi göster",
+  "hidePassword": "Şifreyi gizle",
+  "signIn": "Giriş yap",
+  "signOut": "Çıkış yap",
+  "forgotPasswordHelp": "Şifrenizi unuttuysanız web panelindeki giriş sayfasından sıfırlayabilirsiniz.",
+  "unsupportedRole": "Bu uygulama yalnızca klinik personeli içindir. Platform yöneticisi hesabıyla web panelini kullanın. Oturumunuz kapatıldı.",
+  "signOutNotRevoked": "Bu telefondan çıkış yapıldı, ancak bağlantı olmadığı için sunucuya bildirilemedi. Telefonunuz kaybolursa web panelinde Hesabım sayfasından tüm cihazlardan çıkış yapın.",
+  "restoreFailedHelp": "Oturumunuz açık kaldı. Bağlantı gelince devam edebilirsiniz.",
+  "roleClinicAdmin": "Klinik yöneticisi",
+  "roleDentist": "Hekim",
+  "roleReceptionist": "Sekreter",
+  "appointmentsComing": "Randevular sonraki sürümde burada görünecek.",
+  "offlineBanner": "Bağlantı yok, son güncelleme {time}",
+  "@offlineBanner": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNetwork": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.",
+  "errorTooManyRequests": "Çok fazla deneme yapıldı. Lütfen biraz bekleyin.",
+  "errorInvalidCredentials": "E-posta veya şifre hatalı.",
+  "errorLockedOut": "Çok fazla hatalı deneme yapıldı. Lütfen 15 dakika sonra yeniden deneyin.",
+  "errorUserInactive": "Hesabınız pasif. Klinik yöneticinizle görüşün.",
+  "errorClinicSuspended": "Kliniğinizin hesabı askıya alınmış.",
+  "errorSessionExpired": "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+  "errorForbidden": "Bu işlem için yetkiniz yok.",
+  "errorUnexpected": "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin."
 }

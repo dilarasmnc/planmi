@@ -23,4 +23,13 @@ ThemeData buildAppTheme() => ThemeData(
     backgroundColor: AppColors.cta,
     foregroundColor: Colors.white,
   ),
+  inputDecorationTheme: const InputDecorationTheme(
+    filled: true,
+    fillColor: Colors.white,
+    border: OutlineInputBorder(),
+  ),
+  cardTheme: const CardThemeData(color: Colors.white),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+  ),
 );
