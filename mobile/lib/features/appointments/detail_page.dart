@@ -5,9 +5,11 @@ import '../../l10n/app_localizations.dart';
 import '../../time/clinic_time.dart';
 import 'data.dart';
 import 'models.dart';
+import 'status_actions.dart';
+import 'status_change.dart';
 import 'widgets.dart';
 
-/// Randevu ayrıntısı (yalnızca okuma). Şikâyet ve notlar kapalı gelir: ekranı yanından gören kişi sağlık bilgisini görmesin.
+/// Randevu ayrıntısı ve durum değiştirme. Şikâyet ve notlar kapalı gelir: ekranı yanından gören kişi sağlık bilgisini görmesin.
 class DetailPage extends ConsumerWidget {
   const DetailPage({super.key, required this.id});
 
@@ -35,26 +37,41 @@ class DetailPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: info == null
-              ? [LoadPlaceholder(data: clinic, onRetry: refresh)]
-              : detail == null
-              ? [LoadPlaceholder(data: data, onRetry: refresh, time: info.time)]
-              : [
-                  if (data.error != null) ...[
-                    LoadErrorBox.of(data, info.time),
-                    const SizedBox(height: 12),
-                  ],
-                  _Summary(detail: detail, info: info),
-                  const SizedBox(height: 8),
-                  _Complaint(detail.complaint),
-                  const SizedBox(height: 8),
-                  _Notes(detail.notes, info.time),
-                ],
+      // Penceredeki düğmeye çift dokununca ikincisi alttaki "Hastayı ara" gibi bir düğmeye geçmesin.
+      body: AbsorbPointer(
+        absorbing: ref.watch(statusChangeProvider(id)).locked,
+        child: RefreshIndicator(
+          onRefresh: refresh,
+          // Tembel liste değil: kayıttan sonra yer değişse de açık bölümler ve sonuç bilgisi kurulu kalır.
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: info == null
+                  ? [LoadPlaceholder(data: clinic, onRetry: refresh)]
+                  : detail == null
+                  ? [
+                      LoadPlaceholder(
+                        data: data,
+                        onRetry: refresh,
+                        time: info.time,
+                      ),
+                    ]
+                  : [
+                      if (data.error != null) ...[
+                        LoadErrorBox.of(data, info.time),
+                        const SizedBox(height: 12),
+                      ],
+                      _Summary(detail: detail, info: info),
+                      const SizedBox(height: 8),
+                      StatusActions(detail: detail),
+                      _Complaint(detail.complaint),
+                      const SizedBox(height: 8),
+                      _Notes(detail.notes, info.time),
+                    ],
+            ),
+          ),
         ),
       ),
     );

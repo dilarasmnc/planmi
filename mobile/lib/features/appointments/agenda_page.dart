@@ -5,13 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../auth/auth_models.dart';
 import '../../auth/providers.dart';
 import '../../l10n/app_localizations.dart';
+import '../../theme/app_theme.dart';
 import '../../time/clinic_time.dart';
 import '../../widgets/notice_box.dart';
 import 'data.dart';
 import 'models.dart';
 import 'widgets.dart';
 
-/// Günün veya haftanın randevuları (yalnızca okuma).
+/// Günün veya haftanın randevuları.
 class AgendaPage extends ConsumerStatefulWidget {
   const AgendaPage({super.key});
 
@@ -55,7 +56,10 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final query = _query();
     await Future.wait([
       ref.read(clinicInfoProvider.notifier).refresh(),
-      if (query != null) ref.read(agendaProvider(query).notifier).refresh(),
+      if (query != null) ...[
+        ref.read(agendaProvider(query).notifier).refresh(),
+        ref.read(pendingProvider.notifier).refresh(),
+      ],
     ]);
   }
 
@@ -71,6 +75,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       appBar: AppBar(
         title: Text(l10n.appointments),
         actions: [
+          if (query != null) const _PendingButton(),
           IconButton(
             tooltip: l10n.refresh,
             icon: const Icon(Icons.refresh),
@@ -123,7 +128,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       // Gece yarısını aşan randevu önceki günden taşıyorsa ilk günde görünür.
       (byDay[day.isBefore(query.first) ? query.first : day] ??= []).add(a);
     }
-    Widget card(Appointment a) => _AppointmentCard(
+    Widget card(Appointment a) => AppointmentCard(
       a,
       time: info.time,
       dentist: user.role == StaffRole.dentist
@@ -157,6 +162,32 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
           for (final a in byDay[addDays(query.first, i)] ?? const []) card(a),
         ],
     ];
+  }
+}
+
+/// Onay bekleyenler ve sayısı. Sayı okunamadıysa rozet gösterilmez (0 sanılmasın).
+class _PendingButton extends ConsumerWidget {
+  const _PendingButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final total = ref.watch(pendingProvider).value?.total;
+    return IconButton(
+      tooltip: total == null ? l10n.pending : l10n.pendingCount(total),
+      icon: Badge(
+        isLabelVisible: total != null && total > 0,
+        backgroundColor: AppColors.secondary,
+        textColor: AppColors.text,
+        // Ekran okuyucu çıplak sayı yerine "Onay bekleyenler: 3" ipucunu okur.
+        label: ExcludeSemantics(child: Text('${total ?? ''}')),
+        child: const Icon(Icons.pending_actions),
+      ),
+      onPressed: () {
+        ref.read(pendingProvider.notifier).refresh();
+        context.push('/pending');
+      },
+    );
   }
 }
 
@@ -337,59 +368,4 @@ class _DayHeader extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _AppointmentCard extends StatelessWidget {
-  const _AppointmentCard(this.a, {required this.time, this.dentist});
-
-  final Appointment a;
-  final ClinicTime time;
-  final String? dentist;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    final lang = Localizations.localeOf(context).languageCode;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/appointment/${a.id}'),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: a.status.edge, width: 4)),
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${time.hhmm(a.start)}–${time.hhmm(a.end)}',
-                style: text.labelLarge,
-              ),
-              Text(
-                a.patientName,
-                style: text.titleMedium?.copyWith(
-                  decoration:
-                      a.status == AppointmentStatus.noShow ||
-                          a.status == AppointmentStatus.cancelled
-                      ? TextDecoration.lineThrough
-                      : null,
-                ),
-              ),
-              Text(a.treatment.of(lang)),
-              if (dentist != null) Text(dentist!),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: appointmentTags(l10n, a),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -10,6 +10,7 @@ import 'auth/session.dart';
 import 'features/account/account_page.dart';
 import 'features/appointments/agenda_page.dart';
 import 'features/appointments/detail_page.dart';
+import 'features/appointments/pending_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/auth/restore_page.dart';
 import 'l10n/app_localizations.dart';
@@ -133,6 +134,7 @@ class _SignedInAppState extends State<_SignedInApp> {
         path: '/',
         builder: (_, _) => const AgendaPage(),
         routes: [
+          GoRoute(path: 'pending', builder: (_, _) => const PendingPage()),
           GoRoute(path: 'account', builder: (_, _) => const AccountPage()),
           GoRoute(
             path: 'appointment/:id',

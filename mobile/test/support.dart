@@ -95,6 +95,7 @@ const settings = '/api/v1/clinic/settings';
 const dentists = '/api/v1/clinic/dentists';
 const units = '/api/v1/clinic/units';
 const appointments = '/api/v1/clinic/appointments';
+const pending = '$appointments/pending';
 
 /// Kurgusal randevu; [start] UTC ISO metnidir.
 Map<String, Object?> appointmentJson(
@@ -136,9 +137,10 @@ Map<String, Object?> detailJson(
   String? complaint = 'Soğuk içince sızlıyor',
   String? cancelReason,
   bool notes = true,
+  String? email = 'deniz@ornek.test',
 }) => {
   'appointment': appointment,
-  'patientEmail': 'deniz@ornek.test',
+  'patientEmail': email,
   'patientLanguage': 'Tr',
   'complaintText': complaint,
   'cancelReason': cancelReason,
@@ -189,4 +191,5 @@ Map<String, FutureOr<http.Response> Function(http.Request)> clinicHandlers({
     {'id': 'u1', 'name': 'Ünite 1', 'isActive': true},
   ]),
   appointments: (_) => json(200, <Object>[]),
+  pending: (_) => json(200, {'total': 0, 'items': <Object>[]}),
 };

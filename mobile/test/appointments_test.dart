@@ -539,6 +539,10 @@ void main() {
           items.add(appointmentJson('s$i', '2027-01-04T1$i:00:00Z', status: s));
         }
         setServer();
+        server.handlers[pending] = (_) => json(200, {
+          'total': 130,
+          'items': [items[1]],
+        });
         Future<void> audit(String where) async {
           expect(tester.takeException(), isNull, reason: where);
           await expectLater(
@@ -560,7 +564,11 @@ void main() {
 
         /// Listenin tamamını ekran ekran gezer.
         Future<void> auditAll(String where) async {
-          final list = find.byType(ListView).last;
+          final list = find
+              .byWidgetPredicate(
+                (w) => w is ListView || w is SingleChildScrollView,
+              )
+              .last;
           await tester.drag(list, const Offset(0, 9000));
           await tester.pumpAndSettle();
           final position = tester
@@ -573,6 +581,20 @@ void main() {
           for (var at = 0.0; ; at += 400) {
             position.jumpTo(at.clamp(0, position.maxScrollExtent));
             await tester.pumpAndSettle();
+            // Üst kenarda yarısı kesilen düğme küçük görünür (yanlış alarm): tamamı görünecek kadar geri kaydırılır.
+            final top = tester.getTopLeft(list).dy;
+            final buttons = find.descendant(
+              of: list,
+              matching: find.bySubtype<ButtonStyleButton>(),
+            );
+            for (final e in buttons.evaluate()) {
+              final box = tester.getRect(find.byWidget(e.widget));
+              if (box.top < top && box.bottom > top) {
+                position.jumpTo(position.pixels - (top - box.top));
+                await tester.pumpAndSettle();
+                break;
+              }
+            }
             await audit('$where @$at');
             if (at >= position.maxScrollExtent) break;
           }
@@ -602,9 +624,29 @@ void main() {
         );
         await tap(tester, find.byKey(const Key('notes')));
         await auditAll('ayrıntı');
+        final actions = find.byKey(const Key('statusActions'));
+        final buttons = find.descendant(
+          of: actions,
+          matching: find.bySubtype<ButtonStyleButton>(),
+        );
+        // Geldi, gelmedi, iptal; iptal penceresi gerekçe alanıyla.
+        expect(buttons, findsNWidgets(3));
+        await tap(tester, buttons.last);
+        await audit('iptal penceresi');
+        await tap(tester, find.text(lang == 'tr' ? 'Vazgeç' : 'Go back'));
+        final detailHandler = server.handlers['$appointments/a1']!;
+        server.handlers['$appointments/a1'] = offline;
+        await tester.tap(find.byIcon(Icons.refresh).last);
+        await tester.pumpAndSettle();
+        await auditAll('ayrıntı çevrimdışı');
+        server.handlers['$appointments/a1'] = detailHandler;
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await tester.drag(find.byType(ListView), const Offset(0, 9000));
+        await tester.pumpAndSettle();
+        await tap(tester, find.byIcon(Icons.pending_actions));
+        await auditAll('onay bekleyenler');
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await tap(tester, find.text(lang == 'tr' ? 'Hafta' : 'Week'));
         await auditAll('hafta');

@@ -70,6 +70,7 @@ class Appointment {
     required this.isOutsideWorkingHours,
     required this.sessionNo,
     required this.sessionCount,
+    required this.version,
   });
 
   factory Appointment.fromJson(Json json) => Appointment(
@@ -87,6 +88,7 @@ class Appointment {
     isOutsideWorkingHours: json['isOutsideWorkingHours'] as bool? ?? false,
     sessionNo: json['sessionNo'] as int?,
     sessionCount: json['sessionCount'] as int?,
+    version: json['version'] as String,
   );
 
   final String id;
@@ -103,6 +105,9 @@ class Appointment {
   final bool isOutsideWorkingHours;
   final int? sessionNo;
   final int? sessionCount;
+
+  /// Yazma isteğiyle geri gönderilir; bu arada başkası değiştirdiyse sunucu isteği reddeder.
+  final String version;
 }
 
 /// API anları UTC'dir. Saat dilimi yazmayan bir metin telefonun saati sanılmasın diye UTC okunur.
@@ -131,12 +136,14 @@ class AppointmentDetail {
     required this.complaint,
     required this.cancelReason,
     required this.notes,
+    required this.hasEmail,
   });
 
   factory AppointmentDetail.fromJson(Json json) => AppointmentDetail(
     appointment: Appointment.fromJson(json['appointment'] as Json),
     complaint: json['complaintText'] as String?,
     cancelReason: json['cancelReason'] as String?,
+    hasEmail: (json['patientEmail'] as String? ?? '').trim().isNotEmpty,
     notes: [
       for (final n in json['notes'] as List)
         AppointmentNote.fromJson(n as Json),
@@ -147,6 +154,22 @@ class AppointmentDetail {
   final String? complaint;
   final String? cancelReason;
   final List<AppointmentNote> notes;
+
+  /// Adresin kendisi ekranda gerekmediği için tutulmaz.
+  final bool hasEmail;
+}
+
+class PendingAppointments {
+  const PendingAppointments(this.total, this.items);
+  factory PendingAppointments.fromJson(Json json) => PendingAppointments(
+    json['total'] as int,
+    [for (final a in json['items'] as List) Appointment.fromJson(a as Json)],
+  );
+
+  final int total;
+
+  /// En yakın tarihli ilk 100.
+  final List<Appointment> items;
 }
 
 class Dentist {

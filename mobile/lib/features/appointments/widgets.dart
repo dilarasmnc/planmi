@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/api_error.dart';
@@ -8,6 +9,73 @@ import '../../theme/app_theme.dart';
 import '../../time/clinic_time.dart';
 import '../../widgets/notice_box.dart';
 import 'models.dart';
+
+class AppointmentCard extends StatelessWidget {
+  const AppointmentCard(
+    this.a, {
+    super.key,
+    required this.time,
+    this.dentist,
+    this.showDay = false,
+  });
+
+  final Appointment a;
+  final ClinicTime time;
+  final String? dentist;
+
+  /// Birden çok günün karışık olduğu listelerde tarih de yazılır.
+  final bool showDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    final lang = Localizations.localeOf(context).languageCode;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push('/appointment/${a.id}'),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: a.status.edge, width: 4)),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                [
+                  if (showDay) formatDay(time.dayOf(a.start), lang),
+                  '${time.hhmm(a.start)}–${time.hhmm(a.end)}',
+                ].join(', '),
+                style: text.labelLarge,
+              ),
+              Text(
+                a.patientName,
+                style: text.titleMedium?.copyWith(
+                  decoration:
+                      a.status == AppointmentStatus.noShow ||
+                          a.status == AppointmentStatus.cancelled
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+              Text(a.treatment.of(lang)),
+              if (dentist != null) Text(dentist!),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: appointmentTags(l10n, a),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 String statusText(AppLocalizations l10n, AppointmentStatus status) =>
     switch (status) {

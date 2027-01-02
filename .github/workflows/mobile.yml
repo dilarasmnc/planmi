@@ -47,6 +47,6 @@ jobs:
       # Telefonun saat dilimi klinikten farklıyken de saatler klinik saatidir.
       - name: flutter test (telefon Auckland ve New York saatinde)
         run: |
-          TZ=Pacific/Auckland flutter test test/clinic_time_test.dart test/appointments_test.dart
-          TZ=America/New_York flutter test test/clinic_time_test.dart test/appointments_test.dart
+          TZ=Pacific/Auckland flutter test test/clinic_time_test.dart test/appointments_test.dart test/status_test.dart
+          TZ=America/New_York flutter test test/clinic_time_test.dart test/appointments_test.dart test/status_test.dart
       - run: flutter build apk --debug

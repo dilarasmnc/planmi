@@ -110,5 +110,71 @@
   "cancelledByPatient": "Hasta iptal etti",
   "cancelledWithSeries": "Tedavi serisiyle birlikte iptal edildi",
   "cancelledByDataRequest": "Veri silme talebi nedeniyle iptal edildi",
-  "errorAppointmentNotFound": "Randevu bulunamadı veya size ait değil."
+  "errorAppointmentNotFound": "Randevu bulunamadı veya size ait değil.",
+  "pending": "Onay bekleyenler",
+  "pendingCount": "Onay bekleyenler: {count}",
+  "@pendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noPending": "Onay bekleyen randevu yok.",
+  "pendingMore": "En yakın {shown} randevu gösteriliyor (toplam {total}).",
+  "@pendingMore": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingDentistHint": "Randevuları klinik yöneticisi veya sekreter onaylar.",
+  "actionConfirm": "Onayla",
+  "actionCancel": "İptal et",
+  "actionComplete": "Geldi",
+  "actionNoShow": "Gelmedi",
+  "back": "Vazgeç",
+  "confirmApproveTitle": "Randevu onaylansın mı?",
+  "confirmCancelTitle": "Randevu iptal edilsin mi?",
+  "confirmCancelAction": "Randevuyu iptal et",
+  "emailWillBeSent": "Hastaya e-posta gönderilecek.",
+  "emailNotSentNoAddress": "Hastaya e-posta gönderilmeyecek: kayıtlı e-postası yok.",
+  "emailNotSentPast": "Hastaya e-posta gönderilmeyecek: randevunun saati geçti.",
+  "cancelReasonOptional": "Gerekçe (isteğe bağlı)",
+  "cancelReasonHelp": "Yalnızca klinik personeli görür, e-postada yer almaz.",
+  "saving": "Kaydediliyor…",
+  "offlineNoChanges": "Bağlantı yokken değişiklik yapılamaz. Yenileyip tekrar deneyin.",
+  "surveyHint": "\"Geldi\" işaretlenince hastaya memnuniyet anketi e-postası gidebilir.",
+  "changeSaved": "Kaydedildi. Randevunun durumu: {status}.",
+  "@changeSaved": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "changeStale": "Randevuyu bu arada başkası değiştirdi; değişikliğiniz kaydedilmedi. Güncel durum: {status}.",
+  "@changeStale": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "changeLostThenRead": "Sunucunun yanıtı alınamadı, randevu yeniden okundu. Güncel durum: {status}.",
+  "@changeLostThenRead": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "changeUnknown": "Sunucunun yanıtı alınamadı; değişikliğin kaydedilip kaydedilmediği bilinmiyor. Bağlantı gelince yenileyin.",
+  "errorAppointmentStale": "Randevuyu bu arada başkası değiştirdi. Yenileyip tekrar deneyin.",
+  "errorInvalidTransition": "Randevu bu duruma geçirilemez.",
+  "errorNotStartedYet": "Randevu saati gelmeden \"geldi\" veya \"gelmedi\" işaretlenemez."
 }

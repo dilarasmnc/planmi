@@ -6,14 +6,20 @@ enum NoticeKind { error, info, warning }
 
 /// Hata, bilgi ve uyarı kutusu. Ekran okuyucu, kutu görününce metni okur.
 class NoticeBox extends StatelessWidget {
-  const NoticeBox(this.text, {super.key, this.kind = NoticeKind.error});
+  const NoticeBox(
+    this.text, {
+    super.key,
+    this.kind = NoticeKind.error,
+    this.icon,
+  });
 
   final String text;
   final NoticeKind kind;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final (background, icon) = switch (kind) {
+    final (background, defaultIcon) = switch (kind) {
       NoticeKind.error => (const Color(0xFFFDE7E7), Icons.error_outline),
       NoticeKind.info => (Colors.white, Icons.info_outline),
       NoticeKind.warning => (AppColors.secondary, Icons.cloud_off_outlined),
@@ -30,7 +36,7 @@ class NoticeBox extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: AppColors.text),
+            Icon(icon ?? defaultIcon, size: 20, color: AppColors.text),
             const SizedBox(width: 10),
             Expanded(
               child: Text(text, style: const TextStyle(color: AppColors.text)),

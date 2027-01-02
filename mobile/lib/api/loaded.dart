@@ -24,6 +24,9 @@ abstract class LoadNotifier<T> extends Notifier<Loaded<T>> {
 
   Future<void>? _running;
 
+  /// Artınca süren okuma yok sayılır: kayıttan önce başlamış bir okuma, yeni durumun üstüne eskisini yazamaz.
+  int _generation = 0;
+
   @override
   Loaded<T> build() {
     Future.microtask(() {
@@ -32,10 +35,32 @@ abstract class LoadNotifier<T> extends Notifier<Loaded<T>> {
     return Loaded<T>(loading: true);
   }
 
-  Future<void> refresh() =>
-      _running ??= _load().whenComplete(() => _running = null);
+  Future<void> refresh() {
+    final running = _running;
+    if (running != null) return running;
+    late final Future<void> current;
+    current = _load().whenComplete(() {
+      if (identical(_running, current)) _running = null;
+    });
+    return _running = current;
+  }
+
+  /// Süren okumayı beklemeden yeniden okur (veri az önce değişti).
+  Future<void> reload() {
+    _generation++;
+    _running = null;
+    return refresh();
+  }
+
+  /// Sunucunun kayıt yanıtıyla gelen güncel değer.
+  void put(T value) {
+    _generation++;
+    _running = null;
+    state = Loaded(value: value, updatedAt: ref.read(nowProvider)());
+  }
 
   Future<void> _load() async {
+    final generation = _generation;
     state = Loaded(
       value: state.value,
       updatedAt: state.updatedAt,
@@ -45,7 +70,7 @@ abstract class LoadNotifier<T> extends Notifier<Loaded<T>> {
     ApiError error;
     try {
       final value = await fetch();
-      if (ref.mounted) {
+      if (ref.mounted && generation == _generation) {
         state = Loaded(value: value, updatedAt: ref.read(nowProvider)());
       }
       return;
@@ -58,7 +83,7 @@ abstract class LoadNotifier<T> extends Notifier<Loaded<T>> {
     } on LocationNotFoundException {
       error = ApiError.unexpected;
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted || generation != _generation) return;
     final keep =
         error.status == 0 || error.status == 429 || error.status >= 500;
     state = Loaded(
