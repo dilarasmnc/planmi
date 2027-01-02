@@ -171,7 +171,11 @@
     "role": "Role",
     "status": "Status",
     "invite": "Send invitation / password reset",
-    "invited": "Email sent."
+    "invited": "Email sent.",
+    "closeSessions": "Sign out everywhere",
+    "closeSessionsConfirm": "Sign {{name}} out on all devices? Their password stays the same and they can sign in again. Open screens close within 15 minutes.",
+    "sessionsClosed": "All sessions of {{name}} were closed.",
+    "noOpenSessions": "{{name}} had no open sessions."
   },
   "dashboard": {
     "title": "Overview",
@@ -1335,6 +1339,9 @@
     "sessionsNote": "For security, changing your password signs you out everywhere; you then sign in with the new password.",
     "done": "Your password has been changed and all your sessions were signed out. Sign in again with your new password.",
     "relogin": "Sign in again",
-    "viewSession": "You can't change your password in a clinic view session. Exit the view first."
+    "viewSession": "You can't change your password in a clinic view session. Exit the view first.",
+    "logoutAll": "Sign out on all devices",
+    "logoutAllHelp": "Use this if you lost your phone or left yourself signed in on a shared computer. All your sessions are closed, including this one; open screens on other devices close within 15 minutes.",
+    "logoutAllConfirm": "Close your sessions on all devices, including this one?"
   }
 }

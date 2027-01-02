@@ -171,7 +171,11 @@
     "role": "Rol",
     "status": "Durum",
     "invite": "Davet / şifre sıfırlama gönder",
-    "invited": "E-posta gönderildi."
+    "invited": "E-posta gönderildi.",
+    "closeSessions": "Oturumlarını kapat",
+    "closeSessionsConfirm": "{{name}} tüm cihazlarda oturumdan çıkarılsın mı? Şifresi değişmez, yeniden giriş yapabilir. Açık ekranlar en geç 15 dakika içinde kapanır.",
+    "sessionsClosed": "{{name}} için tüm oturumlar kapatıldı.",
+    "noOpenSessions": "{{name}} için açık oturum yoktu."
   },
   "dashboard": {
     "title": "Özet",
@@ -1335,6 +1339,9 @@
     "sessionsNote": "Şifre değişince güvenlik için tüm oturumlarınız kapatılır; yeni şifrenizle tekrar giriş yaparsınız.",
     "done": "Şifreniz değiştirildi ve tüm oturumlarınız kapatıldı. Yeni şifrenizle tekrar giriş yapın.",
     "relogin": "Yeniden giriş yap",
-    "viewSession": "Klinik görüntüleme oturumunda şifre değiştirilemez. Önce görüntülemeden çıkın."
+    "viewSession": "Klinik görüntüleme oturumunda şifre değiştirilemez. Önce görüntülemeden çıkın.",
+    "logoutAll": "Tüm cihazlardan çıkış",
+    "logoutAllHelp": "Telefonunuzu kaybettiyseniz veya ortak bir bilgisayarda oturumunuz açık kaldıysa kullanın. Bu cihaz dahil tüm oturumlarınız kapanır; diğer cihazlardaki açık ekranlar en geç 15 dakika içinde kapanır.",
+    "logoutAllConfirm": "Bu cihaz dahil tüm cihazlardaki oturumlarınız kapatılsın mı?"
   }
 }

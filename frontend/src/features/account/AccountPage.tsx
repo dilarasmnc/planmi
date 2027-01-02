@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -75,6 +76,24 @@ export function AccountPage() {
           <button className="btn btn-cta" data-testid="account-submit" disabled={busy || !current || !pw || pw !== pw2}>{t('account.submit')}</button>
         </form>
       )}
+      {!viewSession && !done && <LogoutAllCard />}
     </div>
+  )
+}
+
+/** Cihaz kaybı (F2.2): bu oturum dahil tüm cihazlardaki oturumlar kapanır. */
+function LogoutAllCard() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { logoutAll } = useAuth()
+  const m = useMutation({ mutationFn: logoutAll, onSuccess: () => navigate('/login') })
+  return (
+    <section className="card" data-testid="logout-all">
+      <h2 style={{ marginTop: 0 }}>{t('account.logoutAll')}</h2>
+      <ErrorAlert error={m.error} />
+      <p>{t('account.logoutAllHelp')}</p>
+      <button type="button" className="btn btn-danger" disabled={m.isPending}
+        onClick={() => { if (window.confirm(t('account.logoutAllConfirm'))) m.mutate() }}>{t('account.logoutAll')}</button>
+    </section>
   )
 }

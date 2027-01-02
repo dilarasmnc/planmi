@@ -186,6 +186,9 @@ export async function toApiError(res: Response): Promise<ApiError> {
   }
 }
 
+/** Giriş, yenileme ve çıkış uçlarında 401 "yenile ve tekrarla" anlamına gelmez; oturum isteyen iki hesap işleminde gelir. */
+const refreshable = (path: string) => !path.startsWith('/api/v1/auth/') || /\/auth\/(change-password|logout-all)$/.test(path)
+
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.json !== undefined) headers.set('Content-Type', 'application/json')
@@ -204,7 +207,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     throw new ApiError(0, 'common.network')
   }
 
-  if (res.status === 401 && retry && startedIn === generation && !path.startsWith('/api/v1/auth/')) {
+  if (res.status === 401 && retry && startedIn === generation && refreshable(path)) {
     const view = viewSessionStore.get()
     if (view && token === view.accessToken) {
       expireViewSession()

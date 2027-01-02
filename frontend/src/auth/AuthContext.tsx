@@ -15,6 +15,8 @@ interface AuthState {
   viewSession: ViewSessionResult | null
   login: (email: string, password: string) => Promise<UserDto>
   logout: () => Promise<void>
+  /** Tüm cihazlardaki oturumları kapatır. Sunucu onaylamadan bu oturum da kapanmaz: kullanıcı kapandı sanmamalı. */
+  logoutAll: () => Promise<void>
   startViewSession: (v: ViewSessionResult) => void
   endViewSession: () => void
 }
@@ -114,6 +116,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [endSession])
 
+  const logoutAll = useCallback(async () => {
+    await api('/api/v1/auth/logout-all', { method: 'POST' })
+    endSession()
+  }, [endSession])
+
   // startTransition: çağıranın hemen ardından yaptığı navigate() ile aynı anda çizilir (BrowserRouter da geçişle günceller); eski sayfa
   // yeni yetkiyle yeniden kurulup 403 almaz.
   const startViewSession = useCallback((v: ViewSessionResult) => {
@@ -129,8 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resetCache])
 
   const value = useMemo(
-    () => ({ user, loading, viewSession, login, logout, startViewSession, endViewSession }),
-    [user, loading, viewSession, login, logout, startViewSession, endViewSession],
+    () => ({ user, loading, viewSession, login, logout, logoutAll, startViewSession, endViewSession }),
+    [user, loading, viewSession, login, logout, logoutAll, startViewSession, endViewSession],
   )
   return (
     <AuthContext.Provider value={value}>

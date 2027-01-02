@@ -166,6 +166,12 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   await sa.page.click('.modal button.btn-cta')
   await sa.page.waitForSelector('.view-banner')
   const viewLinks = await visitMenu(sa.page, sa.seen, 'süper admin (salt okunur oturum)')
+  await sa.page.goto(WEB + '/panel/staff')
+  await settled(sa.page)
+  check(await sa.page.locator('[data-testid=close-sessions]').count() === 0, 'salt okunur oturumda "Oturumlarını kapat" yok')
+  await sa.page.goto(WEB + '/panel/account')
+  await settled(sa.page)
+  check(await sa.page.locator('[data-testid=logout-all]').count() === 0, 'görüntüleme oturumunda "Tüm cihazlardan çıkış" yok')
   check(viewLinks.includes('/panel/settings') && !viewLinks.includes('/panel/admin/clinics'), 'görüntüleme oturumunda klinik menüsü gezildi')
   await sa.page.click('nav.sidebar a[href="/panel"]')
   await settled(sa.page)
@@ -180,6 +186,15 @@ run('Roller: panel sayfaları hatasız açılır', async () => {
   for (const [who, email] of [['yönetici', c.email], ['hekim', staff['Elif Kaya']], ['sekreter', staff['Sena Sekreter']]]) {
     const x = await open(email, c.password)
     await visitMenu(x.page, x.seen, who)
+    await x.page.goto(WEB + '/panel/account')
+    await settled(x.page)
+    check(await x.page.locator('[data-testid=logout-all] button').isVisible(), `${who}: "Tüm cihazlardan çıkış" görünüyor`)
+    if (who === 'yönetici') {
+      await x.page.goto(WEB + '/panel/staff')
+      await x.page.waitForSelector('[data-testid=close-sessions]')
+      check(await x.page.locator('[data-testid=close-sessions]').count() === 3
+        && await x.page.locator('tr', { hasText: 'Ayşe Yönetici' }).locator('[data-testid=close-sessions]').count() === 0, 'yönetici: "Oturumlarını kapat" kendi satırı dışındaki 3 personelde')
+    }
     await x.context.close()
   }
 

@@ -24,6 +24,11 @@ export function StaffPage() {
     mutationFn: (id: string) => api(`/api/v1/clinic/staff/${id}/password-reset`, { method: 'POST' }),
     onSuccess: () => setNotice(t('staff.invited')),
   })
+  const closeSessions = useMutation({
+    mutationFn: (s: StaffItem) => api<{ closedSessions: number }>(`/api/v1/clinic/staff/${s.id}/revoke-sessions`, { method: 'POST' }),
+    onMutate: () => setNotice(null),
+    onSuccess: (r, s) => setNotice(t(r.closedSessions > 0 ? 'staff.sessionsClosed' : 'staff.noOpenSessions', { name: s.fullName })),
+  })
   const refresh = () => qc.invalidateQueries({ queryKey: ['staff'] })
 
   return (
@@ -33,8 +38,8 @@ export function StaffPage() {
         <span className="spacer" />
         {!readOnly && <button className="btn btn-cta" onClick={() => setAdding(true)}>+ {t('staff.new')}</button>}
       </div>
-      {notice && <div className="alert alert-success">{notice}</div>}
-      <ErrorAlert error={error ?? invite.error} />
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
+      <ErrorAlert error={error ?? invite.error ?? closeSessions.error} />
       <div className="card table-wrap">
         {isLoading ? <p className="muted">{t('common.loading')}</p> : (
           <table className="table">
@@ -49,6 +54,8 @@ export function StaffPage() {
                   <td><div className="row" style={{ gap: '.4rem' }}>
                     {!readOnly && <button className="btn btn-outline btn-sm" onClick={() => setEditing(s)} disabled={s.id === user?.id}>{t('common.edit')}</button>}
                     {!readOnly && <button className="btn btn-outline btn-sm" onClick={() => invite.mutate(s.id)}>{t('staff.invite')}</button>}
+                    {!readOnly && s.id !== user?.id && <button className="btn btn-outline btn-sm" disabled={closeSessions.isPending} data-testid="close-sessions"
+                      onClick={() => { if (window.confirm(t('staff.closeSessionsConfirm', { name: s.fullName }))) closeSessions.mutate(s) }}>{t('staff.closeSessions')}</button>}
                   </div></td>
                 </tr>
               ))}
