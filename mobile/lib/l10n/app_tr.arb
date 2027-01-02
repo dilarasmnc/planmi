@@ -19,7 +19,6 @@
   "roleClinicAdmin": "Klinik yöneticisi",
   "roleDentist": "Hekim",
   "roleReceptionist": "Sekreter",
-  "appointmentsComing": "Randevular sonraki sürümde burada görünecek.",
   "offlineBanner": "Bağlantı yok, son güncelleme {time}",
   "@offlineBanner": {
     "placeholders": {
@@ -36,5 +35,80 @@
   "errorClinicSuspended": "Kliniğinizin hesabı askıya alınmış.",
   "errorSessionExpired": "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
   "errorForbidden": "Bu işlem için yetkiniz yok.",
-  "errorUnexpected": "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin."
+  "errorUnexpected": "Beklenmeyen bir sorun oluştu. Lütfen yeniden deneyin.",
+  "appointments": "Randevular",
+  "appointment": "Randevu",
+  "account": "Hesabım",
+  "viewDay": "Gün",
+  "viewWeek": "Hafta",
+  "today": "Bugün",
+  "thisWeek": "Bu hafta",
+  "previousDay": "Önceki gün",
+  "nextDay": "Sonraki gün",
+  "previousWeek": "Önceki hafta",
+  "nextWeek": "Sonraki hafta",
+  "pickDate": "tarih seç",
+  "dentist": "Hekim",
+  "allDentists": "Tüm hekimler",
+  "showCancelled": "İptalleri göster",
+  "noAppointmentsDay": "Bu gün için randevu yok.",
+  "noAppointmentsWeek": "Bu hafta için randevu yok.",
+  "appointmentCount": "{count} randevu",
+  "@appointmentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dentistNotLinked": "Hesabınız henüz bir hekim profiline bağlı değil. Klinik yöneticinizden Hekimler sayfasında hesabınızı bağlamasını isteyin.",
+  "statusPending": "Onay bekliyor",
+  "statusConfirmed": "Onaylı",
+  "statusCompleted": "Geldi",
+  "statusNoShow": "Gelmedi",
+  "statusCancelled": "İptal",
+  "statusUnknown": "Bilinmiyor",
+  "emergency": "Acil",
+  "outsideHours": "Mesai dışı",
+  "sessionOf": "Seans {no}/{count}",
+  "@sessionOf": {
+    "placeholders": {
+      "no": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "when": "Zaman",
+  "treatment": "Tedavi",
+  "unit": "Ünite",
+  "source": "Kaynak",
+  "sourceOnline": "Online",
+  "sourcePhone": "Telefon",
+  "sourceWalkIn": "Randevusuz geldi",
+  "sourceStaff": "Personel",
+  "phone": "Telefon",
+  "noPhone": "Kayıtlı telefon yok",
+  "callPatient": "Hastayı ara",
+  "callHint": "Numara, telefonunuzun arama geçmişinde kalır.",
+  "callFailed": "Arama ekranı açılamadı.",
+  "complaint": "Şikâyet",
+  "noComplaint": "Şikâyet yazılmamış",
+  "notesCount": "Notlar ({count})",
+  "@notesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noNotes": "Not yok",
+  "tapToShow": "Açmak veya kapatmak için dokunun",
+  "cancelReason": "İptal gerekçesi",
+  "cancelledByPatient": "Hasta iptal etti",
+  "cancelledWithSeries": "Tedavi serisiyle birlikte iptal edildi",
+  "cancelledByDataRequest": "Veri silme talebi nedeniyle iptal edildi",
+  "errorAppointmentNotFound": "Randevu bulunamadı veya size ait değil."
 }

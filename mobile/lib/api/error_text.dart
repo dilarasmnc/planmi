@@ -12,6 +12,7 @@ String errorText(AppLocalizations l10n, Object error) =>
       'auth.clinicSuspended' => l10n.errorClinicSuspended,
       'auth.invalidRefreshToken' ||
       'auth.unauthorized' => l10n.errorSessionExpired,
+      'appointment.notFound' => l10n.errorAppointmentNotFound,
       'auth.forbidden' => l10n.errorForbidden,
       _ => l10n.errorUnexpected,
     };

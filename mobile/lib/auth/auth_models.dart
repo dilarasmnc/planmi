@@ -24,17 +24,20 @@ enum StaffRole {
 
 class StaffUser {
   const StaffUser({
+    required this.id,
     required this.fullName,
     required this.role,
     required this.clinicName,
   });
 
   factory StaffUser.fromJson(Map<String, dynamic> json) => StaffUser(
+    id: json['id'] as String,
     fullName: json['fullName'] as String,
     role: StaffRole.parse(json['role']),
     clinicName: json['clinicName'] as String? ?? '',
   );
 
+  final String id;
   final String fullName;
   final StaffRole role;
   final String clinicName;

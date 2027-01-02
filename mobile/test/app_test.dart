@@ -18,7 +18,7 @@ void main() {
     server = FakeServer({
       login: (_) => json(200, authJson(1)),
       refresh: (_) => json(200, authJson(2)),
-      me: (_) => json(200, {'user': userJson()}),
+      ...clinicHandlers(),
       logout: (_) => http.Response('', 204),
     });
   });
@@ -41,6 +41,14 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('signIn')));
     await tester.tap(find.byKey(const Key('signIn')));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> signOut(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Hesabım'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ayşe Yönetici'), findsOneWidget);
+    expect(find.text('Klinik yöneticisi'), findsOneWidget);
+    await tester.tap(find.text('Çıkış yap'));
   }
 
   testWidgets(
@@ -73,12 +81,11 @@ void main() {
     await open(tester);
     await signIn(tester);
     expect(server.lastBody(login), {'email': 'a@b.test', 'password': 'gizli'});
-    expect(find.text('Ayşe Yönetici'), findsOneWidget);
-    expect(find.text('Klinik yöneticisi'), findsOneWidget);
-    await tester.tap(find.byTooltip('Çıkış yap'));
+    expect(find.text('Randevular'), findsOneWidget);
+    await signOut(tester);
     await tester.pumpAndSettle();
     expect(find.text('Personel girişi'), findsOneWidget);
-    expect(find.text('Ayşe Yönetici'), findsNothing);
+    expect(find.text('Randevular'), findsNothing);
     expect(find.text('gizli'), findsNothing);
     expect(store.token, isNull);
   });
@@ -160,7 +167,7 @@ void main() {
     server.handlers[login] = (_) => json(200, authJson(1));
     await tester.tap(find.byKey(const Key('signIn')));
     await tester.pumpAndSettle();
-    expect(find.text('Ayşe Yönetici'), findsOneWidget);
+    expect(find.text('Randevular'), findsOneWidget);
   });
 
   testWidgets('süper admin açıklama görür, token iptal edilir', (tester) async {
@@ -183,7 +190,7 @@ void main() {
     server.handlers[refresh] = (_) => json(200, authJson(2));
     await tester.tap(find.text('Yeniden dene'));
     await tester.pumpAndSettle();
-    expect(find.text('Ayşe Yönetici'), findsOneWidget);
+    expect(find.text('Randevular'), findsOneWidget);
   });
 
   testWidgets('açılışta yükleniyor göstergesi', (tester) async {
@@ -195,7 +202,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     gate.complete(json(200, authJson(2)));
     await tester.pumpAndSettle();
-    expect(find.text('Ayşe Yönetici'), findsOneWidget);
+    expect(find.text('Randevular'), findsOneWidget);
   });
 
   testWidgets(
@@ -203,7 +210,7 @@ void main() {
     (tester) async {
       await open(tester);
       await signIn(tester);
-      server.handlers[me] = offline;
+      server.handlers[appointments] = offline;
       await tester.tap(find.byTooltip('Yenile'));
       await tester.pumpAndSettle();
       expect(
@@ -212,8 +219,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Ayşe Yönetici'), findsOneWidget);
-      server.handlers[me] = (_) => json(200, {'user': userJson()});
+      expect(find.text('Randevular'), findsOneWidget);
+      server.handlers[appointments] = (_) => json(200, <Object>[]);
       await tester.tap(find.byTooltip('Yenile'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Bağlantı yok'), findsNothing);
@@ -226,7 +233,7 @@ void main() {
   ) async {
     await open(tester);
     await signIn(tester);
-    server.handlers[me] = (_) => http.Response('', 401);
+    server.handlers[appointments] = (_) => http.Response('', 401);
     server.handlers[refresh] = (_) => error(401, 'auth.invalidRefreshToken');
     await tester.tap(find.byTooltip('Yenile'));
     await tester.pumpAndSettle();
@@ -234,14 +241,14 @@ void main() {
       find.text('Oturumunuz sona erdi. Lütfen yeniden giriş yapın.'),
       findsOneWidget,
     );
-    expect(find.text('Ayşe Yönetici'), findsNothing);
+    expect(find.text('Randevular'), findsNothing);
   });
 
   testWidgets('bağlantısız çıkış uyarısı', (tester) async {
     await open(tester);
     await signIn(tester);
     server.handlers[logout] = offline;
-    await tester.tap(find.byTooltip('Çıkış yap'));
+    await signOut(tester);
     await tester.pumpAndSettle();
     expect(find.textContaining('sunucuya bildirilemedi'), findsOneWidget);
   });
@@ -271,7 +278,7 @@ void main() {
         await audit();
         server.handlers[login] = (_) => json(200, authJson(1));
         await signIn(tester);
-        server.handlers[me] = offline;
+        server.handlers[appointments] = offline;
         await tester.tap(find.byIcon(Icons.refresh));
         await tester.pumpAndSettle();
         await audit();
