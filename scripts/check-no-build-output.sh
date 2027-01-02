@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Repo temizliği (CI'da ve push öncesi çalıştırın):
-#  1) build çıktısı veya gizli dosya izlenmiyor,
+#  1) build çıktısı, gizli dosya veya Android imza anahtarı izlenmiyor,
 #  2) yalnızca harf büyüklüğüyle ayrılan dosya/klasör adı yok (Windows ve macOS bunları karıştırır).
 set -euo pipefail
-bad=$(git ls-files | grep -E '(^|/)(bin|obj|node_modules|dist|TestResults|publish)/|project\.assets\.json$|\.nuget\.(cache|dgspec\.json|g\.props|g\.targets)$|(^|/)\.env$|local\.settings\.json$' || true)
+bad=$(git ls-files | grep -E '(^|/)(bin|obj|node_modules|dist|TestResults|publish)/|project\.assets\.json$|\.nuget\.(cache|dgspec\.json|g\.props|g\.targets)$|(^|/)\.env$|local\.settings\.json$|(^|/)(\.dart_tool|\.gradle|\.kotlin)/|^mobile/(.*/)?build/|(^|/)(local|key)\.properties$|\.(apk|aab|jks|keystore)$' || true)
 if [ -n "$bad" ]; then
   echo "HATA: Repoda olmaması gereken dosyalar izleniyor:"; echo "$bad"; exit 1
 fi
-echo "OK: build çıktısı veya .env izlenmiyor."
+echo "OK: build çıktısı, .env veya imza anahtarı izlenmiyor."
 
 # Tam yollar ve klasörler karşılaştırılır. JS/TS dosyaları uzantısız da karşılaştırılır, çünkü import'larda uzantı yazılmaz:
 # LegalText.tsx + legalText.ts Windows'ta aynı modüle çözülür.

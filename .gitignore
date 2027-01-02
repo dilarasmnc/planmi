@@ -42,3 +42,18 @@ Thumbs.db
 
 # Lokal dosya depolama
 uploads/
+
+# Flutter / Android (mobile/)
+.dart_tool/
+.flutter-plugins-dependencies
+mobile/build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+
+# Android imza anahtarı — ASLA commit etme
+*.jks
+*.keystore
+key.properties

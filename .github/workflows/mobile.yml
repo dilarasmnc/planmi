@@ -1,0 +1,47 @@
+name: Mobile (Flutter)
+
+# APK yalnızca derlendiğini kanıtlamak için üretilir; repo public olduğu için artifact olarak YAYINLANMAZ.
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Yerelde kullanılan sürümle aynı (README → "Mobil uygulama").
+  FLUTTER_VERSION: "3.50.4"
+  FLUTTER_SHA: fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/flutter
+            ~/.pub-cache
+          key: flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('mobile/pubspec.lock') }}
+      - name: Flutter (resmî depo, sabit sürüm)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          [ -d ~/flutter ] || git clone -q --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git ~/flutter
+          test "$(git -C ~/flutter rev-parse HEAD)" = "$FLUTTER_SHA"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          ~/flutter/bin/flutter --disable-analytics
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --debug

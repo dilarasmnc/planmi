@@ -1,0 +1,5 @@
+# Metinler: lib/l10n/app_{tr,en}.arb. Dart kodu `flutter pub get` ile üretilir (repoda tutulmaz).
+arb-dir: lib/l10n
+template-arb-file: app_tr.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false
