@@ -44,10 +44,10 @@ kurulu. Aynı gün eklenenler:
   (Groq, `reasoning_effort=low`) ve `gemini-3.5-flash-lite`; `.env`'de model satırı gerekmez. Acil listesi, içerik kuralları ve denetim genişletildi
   (3.6, 3.7). Demo `.env`'de `Ai__Provider=Groq` ile **gerçek AI** kullanır; E2E ve CI sahte sağlayıcıyla çalışır.
 
-Testler: 432 birim + 130 entegrasyon + 26 Vitest + 14 E2E betiği. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Testler: 432 birim + 148 entegrasyon + 26 Vitest + 15 E2E betiği + 51 mobil. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
-**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum ve iskelet, `mobile/`) tamamlandı; F2.2'ye ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
+**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum, iskelet) ve F2.2 (oturum) tamamlandı; F2.3'e ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -185,7 +185,7 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
   Projede `btn-primary` sınıfı **yok**: birincil düğme `btn btn-cta`, tehlikeli işlem `btn btn-danger`.
 - **Panel paketleri:** panel sayfaları `App.tsx`'te `lazy` ile ayrı paketlerdedir (Suspense: `AppLayout`). Panel CSS'i ise `src/panel-styles.ts` ile
   ana pakette ve sabit sırada kalır, çünkü sayfalar birbirinin sınıflarını kullanır; yeni panel CSS dosyası oraya da eklenir. Yeni sürümden sonra
-  eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 494 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
+  eski paket bulunamazsa sayfa bir kez yenilenir (`main.tsx`, `vite:preloadError`). Ana paket 496 kB, uyarı sınırı 500 kB: yaklaşık 130 kB'ı TR/EN
   metinleridir; sınır yine aşılırsa ilk aday dil dosyalarını ayırmaktır.
 - **Terimler:** hasta tarafında ve e-postalarda yalnızca "Tedavi" / "Treatment" ("işlem", "randevu türü" yazılmaz; istisna: birebir onaylı AI uyarısı ve AI
   onay metni). Hesap sayfası her yerde "Hesabım" / "My account". Gün düğmesi "29 Ara" / "29 Dec" (`booking/time.ts` → `monthShort`).
@@ -244,7 +244,8 @@ e2e/                               Playwright uçtan uca betikleri (*.e2e.js, ru
 
 ## Güvenlik kuralları
 - Şifreler PBKDF2 ile hash'lenir (en az 10 karakter, harf + rakam); 5 hatalı girişte 15 dk kilit.
-  Refresh token'lar hash'li saklanır, her kullanımda döner; yeniden kullanım tespitinde tüm oturumlar iptal.
+  Refresh token'lar hash'li saklanır, her kullanımda döner; yeniden kullanım tespitinde tüm oturumlar iptal
+  (tek istisna: 5 dk içinde tek tekrar; "Faz 2 planı" → F2.2 sonucu).
 - Rol tabanlı yetkilendirme; hiçbir klinik başka kliniğin verisini göremez (tenant filtresi + yazma koruması).
 - Gizli bilgiler yalnızca ortam değişkeni / `.env`; `.env` asla commit edilmez (`.env.example` şablondur).
 - CORS yalnızca `Cors__AllowedOrigins` içindeki origin'lere açık.
@@ -474,6 +475,7 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 | 11 | Hasta bağlantı belirteçleri (`AppointmentAccessTokens`: yönetim, anket, vazgeçme, silme talebi) | Silinir | Süresi dolduktan 30 gün sonra silinir |
 | 12 | Randevu satırı (tarih, hekim, ünite, tedavi, durum, kaynak) ve anket puanı | **Kalır** (istatistikler: randevu sayısı, iptal/gelmeme oranı, doluluk, anket ortalaması değişmez; testli) | — |
 | 13 | **Veritabanı yedekleri** (Azure SQL otomatik yedek, PITR) | Anonimleştirilen veri yedekte saklama süresi dolana kadar kalır; en geç **7 gün** içinde kendiliğinden kalkar (KVKK metninde yazılı) | Azure yönetir; LTR kapalı |
+| 14 | **Mobil cihaz** (personel uygulaması, F2.2) | **Hasta verisi saklanmaz** (yalnızca bellekte); telefonda yalnızca şifreli refresh token ve dil seçimi durur | Çıkışta ve oturum bitince refresh token silinir |
 
 ## Faz 1 kilometre taşları
 1. Altyapı, kimlik doğrulama, roller, süper admin, audit log
@@ -482,7 +484,7 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 4. Bildirimler (Functions), anket, KVKK saklama işleri, test, deploy
 
 ## Faz 2 planı (onaylandı)
-**Durum: onaylandı (Dilara, 02.01.2027); F2.1 tamamlandı, F2.2 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
+**Durum: onaylandı (Dilara, 02.01.2027); F2.1 ve F2.2 tamamlandı, F2.3 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
 resmî kaynaklardan okundu; "tahmini" yazanlar ölçülmedi. Faz 1'in 2.1–2.4 aşamalarıyla karışmasın diye aşamalar **F2.x** diye adlandırılır.
 
 **Karar (Dilara):** Flutter ile **personel** uygulaması (yönetici, sekreter, hekim); hasta tarafı web'de kalır. Önce Android, mağaza yok, ücret yok;
@@ -623,7 +625,21 @@ istatistikleri kapalı; Defender'a istisna eklenmez.
   Varsayılan olarak istatistik gönderir; `~/.androidrc` içindeki `--no-metrics` kapatır. Emülatör `-no-metrics` ile başlatılır. `android init` çalıştırılmaz.
 - Flutter 3.50'de Material bileşenleri ayrı pakettedir: `package:material_ui/material_ui.dart` (`flutter/material.dart` değil).
 - `lib/l10n/*.dart` üretilir, repoda yoktur; TR/EN eşitliğini `l10n_parity_test.dart` denetler. Inter fontu ve uygulama simgesi henüz yok (Flutter varsayılanı).
+- Gradle eksik SDK paketini **sormadan kurar** (F2.2'de `flutter_secure_storage` için Platform 35); yeni eklenti eklenince Dilara'ya söylenir.
 - Emülatör + Docker + Gradle birlikte 16 GB RAM'i doldurur (boş 0,8 GB): tam doğrulamadan önce emülatör kapatılır, `gradlew --stop` çalıştırılır.
+
+**F2.2 sonucu (02.01.2027):**
+- **Refresh toleransı** (`AuthService.RotateAsync`, `RefreshRetryWindow` 5 dk; web dahil): değiştirilmiş token, yerine verilen hiç kullanılmamışsa bir kez daha
+  kabul edilir, yerine verilen iptal edilir. İkinci deneme, 5 dk sonrası, yerine verilen kullanılmışsa veya çıkış/şifre/yönetici iptali → tolerans yok. Yenileme
+  ve tüm iptaller kullanıcı satırı kilidiyle sıralıdır (`IAppDbContext.InSessionTransactionAsync`). Migration yok. Audit: `auth.refreshRetry`, `auth.refreshReuse`.
+- **Yeni uçlar:** `POST /auth/logout-all` (görüntüleme oturumunda 403; audit `auth.logoutAll`), `POST /clinic/staff/{id}/revoke-sessions` (yönetici; audit
+  `clinic.staff.revokeSessions`), `GET /clinic/appointments/pending` (en fazla 100 + toplam; arayüzü F2.4'te). Kapatılan cihazda açık ekran en geç 15 dk (access
+  token ömrü) çalışır; web metinlerinde yazar. Web: Hesabım → "Tüm cihazlardan çıkış", Personel → "Oturumlarını kapat" (`e2e/devices.e2e.js`).
+- **Mobil:** `Session` (Riverpod dışında, oturumun tek sahibi) → her `SignedIn` için yeni `ProviderScope` + `MaterialApp`; `ApiClient` (sıralı yenileme, önce yaz sonra
+  kullan, `generation`); `DeviceStore`: telefonda yalnızca refresh token ve dil. Gövdesinde `errorCode` olmayan 4xx (ağ giriş sayfası) oturumu kapatmaz. Süper admin
+  ve bilinmeyen rolün token'ı telefona yazılmaz, hemen iptal edilir. Bağlantısız çıkış telefonda tamamlanır, kullanıcıya söylenir. `API_BASE_URL`: yayında yalnızca https.
+- `go_router` ve `timezone` henüz eklenmedi (tek ekran var); F2.3'te gelir. `GET /auth/me` yanıtı kullanıcıyı `user` alanında taşır.
+- Emülatörde E2E ortamına karşı üç rol, süper admin, yeniden açılış ve çevrimdışı elle denendi; otomatik mobil E2E F2.5'te.
 
 ## Komutlar
 ```bash
@@ -1002,6 +1018,8 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
       kullanır; gerçek hastanın şikâyeti ücretsiz katmana **gitmez** (yedek Gemini anahtarı dahil). Groq'un katman koşulları da teyit edilir.
 - [ ] **AI model kapanış tarihlerini dönemsel kontrol** (3 ayda bir ve her sunum/canlı öncesi; sonraki: Mart 2027):
       console.groq.com/docs/deprecations ve ai.google.dev/gemini-api/docs/deprecations; varsayılanlar `AiOptions.Default*Model`.
+- [ ] Hukukçu teyidi (mobil uygulama gerçek hasta verisiyle kullanılmadan önce zorunlu): personelin **kişisel telefonundan** hasta verisine erişmesi, klinik içi
+      kullanım kuralı ve telefon kaybında ihlal değerlendirmesi.
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): şablondaki yurt dışına aktarım paragrafı (Brevo, Azure).
 - [ ] Hukukçu teyidi (canlıya geçiş öncesi zorunlu): silinen/anonimleştirilen verinin **yedeklerde 7 gün kalması** ve KVKK metnindeki
       "yedeklerden en geç 7 gün içinde kalkar" ifadesi; saklama süresi dolan hastanın 30 gün ön bildirimle otomatik anonimleştirilmesi.

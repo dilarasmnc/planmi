@@ -331,7 +331,7 @@ sormadan kabul kaydını yazar, bu yüzden **önce koşulları okuyun**):
 flutter --disable-analytics; dart --disable-analytics
 Set-Content -Encoding ascii "$HOME\.androidrc" "--no-metrics"
 $android = "$env:LOCALAPPDATA\Android\Sdk\cmdline-tools\latest\bin\android.exe"
-& $android sdk install platform-tools platforms/android-36 build-tools/36.0.0 cmake/3.22.1 ndk/28.2.13676358 emulator system-images/android-36/google_apis/x86_64
+& $android sdk install platform-tools platforms/android-36 platforms/android-35 build-tools/36.0.0 cmake/3.22.1 ndk/28.2.13676358 emulator system-images/android-36/google_apis/x86_64
 flutter config --jdk-dir "C:\Program Files\Android\Android Studio\jbr" --android-sdk "$env:LOCALAPPDATA\Android\Sdk"
 flutter doctor
 ```
@@ -344,8 +344,13 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"; $sdk = "$env:LOC
 İkinci bir pencerede uygulamayı açın:
 ```powershell
 cd mobile
+& "$sdk\platform-tools\adb.exe" reverse tcp:5080 tcp:5080    # uygulama bilgisayardaki API'ye ulaşsın (emülatör her açıldığında)
 flutter run                                          # kaydedince "r" ile anında yenilenir, "q" ile kapanır
 ```
+Uygulama varsayılan olarak demo API'sine (`http://localhost:5080`) bağlanır; personel hesabıyla giriş yapılır, süper admin desteklenmez. E2E
+ortamıyla denemek için `adb reverse tcp:5081 tcp:5081` ve `flutter run --dart-define=API_BASE_URL=http://localhost:5081` kullanın. Yayın
+derlemesi yalnızca `https` adres kabul eder. Çevrimdışı durumu denerken `adb reverse --remove` açık bağlantıyı kesmez; ~20 sn bekleyin.
+
 Emülatör açıkken yaklaşık 2 GB ek bellek kullanılır; 16 GB RAM'de Docker ile birlikte yavaşlık olursa birini kapatın.
 
 Testler (APK repoya eklenmez ve dağıtılmaz; şimdilik geçici geliştirme anahtarıyla imzalanır):
@@ -803,7 +808,7 @@ PlanMi'nin hiçbir katmanı Azure'a özel bir koda bağımlı değildir. Azure'a
 
 ## Güvenlik ve KVKK notları
 - **Şifreler:** ASP.NET Identity `PasswordHasher` (PBKDF2) ile hash'lenir. Politika: en az 10 karakter, harf ve rakam. 5 hatalı denemeden sonra hesap 15 dakika kilitlenir.
-- **Token'lar:** Access token 15 dakika geçerlidir ve tarayıcıda yalnızca bellekte tutulur. Refresh token her kullanımda yenilenir; daha önce kullanılmış bir refresh token tekrar gelirse kullanıcının tüm oturumları kapatılır. Giriş, çıkış, oturumun sona ermesi ve görüntüleme oturumu geçişlerinde tarayıcıdaki veri önbelleği ve sekme verileri silinir, yalnızca dil tercihi kalır. Refresh token tarayıcıda `localStorage`'da tutulur. Bu, frontend ve API farklı alan adlarında çalıştığı için seçilmiş pratik bir çözümdür ve XSS riskine karşı hassastır. Canlıya özel alan adıyla geçildiğinde httpOnly cookie'ye geçiş değerlendirilecek.
+- **Token'lar:** Access token 15 dakika geçerlidir ve tarayıcıda yalnızca bellekte tutulur. Refresh token her kullanımda yenilenir; daha önce kullanılmış bir refresh token tekrar gelirse kullanıcının tüm oturumları kapatılır (yanıtı ağda kaybolan yenileme için 5 dakika içinde tek bir tekrar kabul edilir). Kullanıcı "Hesabım"dan tüm cihazlarından çıkabilir, yönetici personelinin oturumlarını kapatabilir. Giriş, çıkış, oturumun sona ermesi ve görüntüleme oturumu geçişlerinde tarayıcıdaki veri önbelleği ve sekme verileri silinir, yalnızca dil tercihi kalır. Refresh token tarayıcıda `localStorage`'da tutulur. Bu, frontend ve API farklı alan adlarında çalıştığı için seçilmiş pratik bir çözümdür ve XSS riskine karşı hassastır. Canlıya özel alan adıyla geçildiğinde httpOnly cookie'ye geçiş değerlendirilecek.
 - **Veritabanındaki token'lar:** Şifre sıfırlama ve diğer tüm link token'ları veritabanında yalnızca SHA-256 hash'i olarak saklanır.
 - **Audit log:** Süper adminin tüm değiştirici işlemleri ve klinik paneline her erişimi; ayrıca giriş, şifre değişikliği ve personel değişiklikleri.
 - **Hatalar:** Kullanıcıya yalnızca `errorCode` ve `traceId` döner. Ayrıntılar sunucu loglarına yazılır.
