@@ -44,10 +44,10 @@ kurulu. Aynı gün eklenenler:
   (Groq, `reasoning_effort=low`) ve `gemini-3.5-flash-lite`; `.env`'de model satırı gerekmez. Acil listesi, içerik kuralları ve denetim genişletildi
   (3.6, 3.7). Demo `.env`'de `Ai__Provider=Groq` ile **gerçek AI** kullanır; E2E ve CI sahte sağlayıcıyla çalışır.
 
-Testler: 432 birim + 148 entegrasyon + 26 Vitest + 15 E2E betiği + 51 mobil. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
+Testler: 432 birim + 148 entegrasyon + 26 Vitest + 15 E2E betiği + 88 mobil. Bağımlılıklarda bilinen güvenlik açığı yok (npm + NuGet, 27.12.2026).
 Açık kodlama görevi yok.
 
-**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum, iskelet) ve F2.2 (oturum) tamamlandı; F2.3'e ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
+**Faz 2 (Flutter personel uygulaması):** plan onaylandı (02.01.2027), F2.1 (kurulum, iskelet), F2.2 (oturum) ve F2.3 (randevular, okuma) tamamlandı; F2.4'e ayrıca onayla geçilir → "Faz 2 planı (onaylandı)".
 
 **Demo / Azure kararı (onaylı, Aralık 2026).**
 - Şimdilik demo **yerelde** gösterilir: `docker compose up -d sqlserver mailpit` + `seed-demo` + API + web (README → "Demo sunumu"). Canlı demo yok.
@@ -484,7 +484,7 @@ ile testleri güncellenir. "Talep" = silme talebi onayı veya saklama süresi do
 4. Bildirimler (Functions), anket, KVKK saklama işleri, test, deploy
 
 ## Faz 2 planı (onaylandı)
-**Durum: onaylandı (Dilara, 02.01.2027); F2.1 ve F2.2 tamamlandı, F2.3 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
+**Durum: onaylandı (Dilara, 02.01.2027); F2.1–F2.3 tamamlandı, F2.4 onay bekliyor.** Her aşamanın sonunda rapor verilip durulur, sonrakine onayla geçilir. Sürümler, boyutlar ve kurallar bu tarihte
 resmî kaynaklardan okundu; "tahmini" yazanlar ölçülmedi. Faz 1'in 2.1–2.4 aşamalarıyla karışmasın diye aşamalar **F2.x** diye adlandırılır.
 
 **Karar (Dilara):** Flutter ile **personel** uygulaması (yönetici, sekreter, hekim); hasta tarafı web'de kalır. Önce Android, mağaza yok, ücret yok;
@@ -638,8 +638,24 @@ istatistikleri kapalı; Defender'a istisna eklenmez.
 - **Mobil:** `Session` (Riverpod dışında, oturumun tek sahibi) → her `SignedIn` için yeni `ProviderScope` + `MaterialApp`; `ApiClient` (sıralı yenileme, önce yaz sonra
   kullan, `generation`); `DeviceStore`: telefonda yalnızca refresh token ve dil. Gövdesinde `errorCode` olmayan 4xx (ağ giriş sayfası) oturumu kapatmaz. Süper admin
   ve bilinmeyen rolün token'ı telefona yazılmaz, hemen iptal edilir. Bağlantısız çıkış telefonda tamamlanır, kullanıcıya söylenir. `API_BASE_URL`: yayında yalnızca https.
-- `go_router` ve `timezone` henüz eklenmedi (tek ekran var); F2.3'te gelir. `GET /auth/me` yanıtı kullanıcıyı `user` alanında taşır.
+- `GET /auth/me` yanıtı kullanıcıyı `user` alanında taşır.
 - Emülatörde E2E ortamına karşı üç rol, süper admin, yeniden açılış ve çevrimdışı elle denendi; otomatik mobil E2E F2.5'te.
+
+**F2.3 sonucu (02.01.2027; yalnızca okuma, backend değişmedi):**
+- **Ekranlar** (`lib/features/appointments`): gün ve hafta listesi, tarih seçici (pazartesiden başlar), hekim süzgeci ve "İptalleri göster" (yalnızca yönetici/sekreter),
+  ayrıntı, `features/account` (ad, rol, dil, çıkış). Hekimde süzgeç yoktur ve istek hekim kimliği taşımaz (kural sunucuda); profile bağlı olmayan hekimde randevu
+  ucu çağrılmaz. Liste, uygulama öne gelince de yenilenir. Değişiklik geçmişi ve hasta e-postası mobilde gösterilmez.
+- **Saat** (`lib/time/clinic_time.dart`): her gün ve saat `ClinicTime`'dan geçer (`GET /clinic/settings` → `timeZoneId`; çevrimdışı bandındaki saat dahil). `lib/` içinde
+  `toLocal`, `DateTime.now()`, `TimeOfDay` kullanılmaz (testli; şimdiki an `nowProvider`). Bilinmeyen saat diliminde yanlış saat yerine hata gösterilir. CI testleri
+  `TZ=Pacific/Auckland` ve `America/New_York` ile de koşar; emülatör New York saatindeyken denendi.
+- **Veri** (`lib/api/loaded.dart` → `LoadNotifier`): bağlantı yok/429/5xx'te eski veri bantla kalır, 403/404'te kalmaz. Gün ve ayrıntı verisi `autoDispose`: ekrandan
+  çıkınca bellekten düşer. Çıkışta ve oturum bitince hasta nesnelerinin bellekten silindiği çöp toplayıcı zorlanarak test edilir (`appointments_test.dart`).
+  `go_router` adreslerinde yalnızca randevu kimliği bulunur.
+- **Arama:** `url_launcher` (`tel:`) yalnızca telefonun arama ekranını açar, arama izni istenmez.
+- **Bilinen sınır:** `FLAG_SECURE` F2.5'te geldiği için Android'in "son uygulamalar" önizlemesi randevu ekranını gösterebilir; o zamana kadar yalnızca kurgusal veri.
+- **E2E veritabanına `seed-demo` kurulursa** `lib.js` orayı demo sanıp bütün betikleri durdurur: mobil deneme bitince `demo` kliniği süper admin ile askıya
+  alınır (F2.3'te yapıldı; `PlanMiE2E`'de askıda duruyor).
+- `flutter pub add/remove` üretilen `lib/l10n/*.dart` dosyalarını siler: ardından `flutter gen-l10n`.
 
 ## Komutlar
 ```bash
@@ -1016,6 +1032,7 @@ dotnet ef migrations add <Ad> -p backend/src/PlanMi.Infrastructure -s backend/sr
       taslakları ve elle yazılan metin).
 - [ ] **Canlıda AI için ücretli katman** (canlıya geçiş öncesi zorunlu, hukukçu teyidiyle): Gemini'nin ücretsiz katmanı içeriği ürün geliştirmede
       kullanır; gerçek hastanın şikâyeti ücretsiz katmana **gitmez** (yedek Gemini anahtarı dahil). Groq'un katman koşulları da teyit edilir.
+- [ ] **Web ana paketi 496 kB, uyarı sınırı 500 kB** (acil değil; sınır aşılmadan ele alınır): ilk aday TR/EN dil dosyalarını ayrı paketlere ayırmak.
 - [ ] **AI model kapanış tarihlerini dönemsel kontrol** (3 ayda bir ve her sunum/canlı öncesi; sonraki: Mart 2027):
       console.groq.com/docs/deprecations ve ai.google.dev/gemini-api/docs/deprecations; varsayılanlar `AiOptions.Default*Model`.
 - [ ] Hukukçu teyidi (mobil uygulama gerçek hasta verisiyle kullanılmadan önce zorunlu): personelin **kişisel telefonundan** hasta verisine erişmesi, klinik içi
